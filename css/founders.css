@@ -257,3 +257,41 @@
 @media (max-width: 640px) { .f-merch-4, .f-merch-3 { grid-template-columns: 1fr; } .f-merch-3 .f-item, .f-merch-3 .f-item:last-child { grid-column: 1 / -1; } .f-item svg { height: 190px; } }
 .f-tier.is-founder a { color: var(--f-ink); }
 .f-tier.is-founder a:hover { color: var(--f-ink); }
+
+
+/* ---------- Compact seat display (lane T) --------------------- */
+.f-hero-one { grid-template-columns: minmax(0, 720px); }
+.f-seatline { margin-top: 34px; padding-top: 22px; border-top: 1px solid var(--f-line); max-width: 460px; }
+.f-seatline-t { margin: 0 0 12px; font: 700 15px var(--font-head); letter-spacing: .04em; color: #94a3b8; }
+.f-seatline-t b { font: 900 30px/1 var(--font-head); color: #fff; font-variant-numeric: tabular-nums; margin-right: 4px; }
+.f-marks { display: grid; grid-template-columns: repeat(20, 1fr); gap: 5px; }
+.f-marks i { display: block; aspect-ratio: 3 / 4; clip-path: var(--f-shield); background: rgba(255, 255, 255, .16); }
+.f-marks i.is-taken { background: linear-gradient(160deg, var(--f-gold-hi), var(--f-gold-2)); }
+.f-seatline .f-seat-note { margin-top: 12px; }
+
+/* ---------- The one founder level ------------------------------ */
+.f-level { display: grid; grid-template-columns: 1fr 1.1fr; gap: 56px; align-items: start; }
+.f-level-amt { margin: 26px 0 22px; display: flex; flex-direction: column; gap: 4px; }
+.f-level-amt b { font: 900 clamp(38px, 4.4vw, 56px)/1 var(--font-head); color: var(--brand-navy); font-variant-numeric: tabular-nums; }
+.f-level-amt span { font-size: 14.5px; color: var(--slate-600); }
+.f-level-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--slate-200); }
+.f-level-list li { padding: 18px 0; border-bottom: 1px solid var(--slate-200); }
+.f-level-list b { display: block; font: 800 17px var(--font-head); color: var(--brand-navy); }
+.f-level-list span { display: block; margin-top: 4px; color: var(--slate-600); font-size: 15px; line-height: 1.55; }
+.f-sec .f-tier-note { color: var(--slate-600); text-align: left; margin: 36px 0 0; max-width: 680px; }
+.f-wall-sec { padding: 64px 0; text-align: center; }
+.f-wall-sec .lead { margin-inline: auto; }
+@media (max-width: 860px) { .f-level { grid-template-columns: 1fr; gap: 32px; } }
+@media (max-width: 480px) { .f-marks { gap: 3px; } }
+
+/* ---------- Merch: notify form (lane T) ------------------------ */
+.m-notify { margin: 40px 0 8px; max-width: 560px; padding: 26px 28px; border-radius: 16px; background: #fff; border: 1px solid var(--slate-200); }
+.m-notify h3 { margin: 0 0 6px; font: 800 20px var(--font-head); color: var(--brand-navy); text-transform: none; }
+.m-notify p { margin: 0 0 14px; color: var(--slate-600); font-size: 15px; line-height: 1.55; }
+.m-notify-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.m-notify-row input[type="email"] { flex: 1 1 220px; min-width: 0; padding: 13px 14px; border-radius: 12px; border: 1.5px solid var(--slate-300); font: 500 16px var(--font-main); }
+.m-notify-row input[type="email"]:focus { outline: 3px solid rgba(217, 119, 6, .3); border-color: var(--f-gold-2); }
+.m-notify-row .btn { border: 0; cursor: pointer; }
+.m-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.m-notify .m-notify-msg { margin: 12px 0 0; min-height: 1.4em; font-weight: 600; color: var(--brand-navy); }

@@ -190,3 +190,12 @@
 .d-404 h1 { text-shadow: none; }
 .d-404-actions .btn:not(.gold) { background: #fff; color: var(--brand-navy); border: 1.5px solid var(--slate-300); box-shadow: none; }
 .d-404-actions .btn:not(.gold):hover { border-color: var(--x-gold-2); background: #fffbeb; }
+
+/* Larger gifts: secondary, compact (lane T) */
+.d-larger { padding: 22px 24px; }
+.d-larger h3 { font-size: 16px; margin: 0 0 8px; }
+.d-sponsor summary { cursor: pointer; font: 700 14.5px var(--font-head); color: var(--brand-navy); padding: 6px 0; }
+.d-sponsor-list { list-style: none; margin: 8px 0 4px; padding: 0; }
+.d-sponsor-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--slate-200); font-size: 14px; color: var(--slate-600); }
+.d-sponsor-list b { color: var(--brand-navy); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.d-larger .s { margin-top: 12px; font-size: 13.5px; }

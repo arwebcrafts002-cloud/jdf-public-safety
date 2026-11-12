@@ -65,15 +65,17 @@ test('db/funds.sql: hats, shirts and patches are off every level; founders keep 
 test('merch.html: coming soon, Supporter wording, no prices, no checkout, 911 shell intact', () => {
   const html = read('merch.html'), main = body(html);
   assert.match(main, /Coming soon/); assert.match(main, /Supporter hat/); assert.match(main, /Supporter shirt/); assert.match(main, /Supporter sticker/); assert.match(main, /Supporter patch set/);
-  assert.ok(!/\$\s?\d/.test(main), 'no prices'); assert.ok(!/<form|add to cart|checkout|buy now/i.test(main), 'no checkout');
-  assert.ok(!/<script/.test(main));
+  assert.ok(!/\$\s?\d/.test(main), 'no prices'); assert.ok(!/add to cart|checkout|buy now/i.test(main), 'no checkout');
+  // Lane T: the only form is the "tell me when merch is available" newsletter sign-up, and the only script is its handler.
+  assert.equal((main.match(/<form/g) || []).length, 1); assert.match(main, /<form class="m-notify"/); assert.match(main, /\/api\/email-subscribe/);
+  assert.equal((main.match(/<script/g) || []).length, 1);
   assert.match(html, /Call 911/i); assert.ok(!/—/.test(html));
   assert.ok(!/js\/(donate|square-pay|config)\.js/.test(html), 'no payment scripts on a coming-soon page');
 });
 
 test('founders.html: hats, shirts and patches are not part of any level; coin, pin and plaque are', () => {
   const main = body(read('founders.html'));
-  const tiers = main.slice(main.indexOf('id="tiers"'), main.indexOf('f-tier-note'));
+  const tiers = main.slice(main.indexOf('id="founder-level"'), main.indexOf('id="tiers"')); // Lane T: one founder level, not five tiles
   assert.ok(!/hat|shirt|patch set/i.test(tiers.replace(/Hats, shirts and patches are not part of any level/, '')), 'no hat, shirt or patch in a level');
   assert.match(tiers, /Numbered founder challenge coin/); assert.match(tiers, /Founder lapel pin/); assert.match(tiers, /Founders Wall plaque/);
   assert.match(main, /href="merch\.html"/); assert.ok(!/—/.test(main));

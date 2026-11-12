@@ -1,13 +1,8 @@
 /* ============================================================
    JDF PUBLIC SAFETY: FOUNDERS CLUB
-   One honest source of truth for the seat count.
-
-   FOUNDERS_TAKEN is the number of founding seats that have
-   actually been filled by a completed founder-level gift.
-   It is 0 until real gifts exist. Do not raise it to create
-   urgency: the counter is only worth something if it is true.
-   When the database is live this constant is replaced by a
-   fetch of the real count.
+   One honest source of truth for the seat count and the founder amount: GET /api/donation-settings
+   (founders_taken() and giving_levels in the database). The numbers in the page are only the fallback.
+   Do not raise FOUNDERS_TAKEN to create urgency: the count is only worth something if it is true.
    ============================================================ */
 (function () {
   'use strict';
@@ -16,61 +11,45 @@
   var FOUNDERS_TAKEN = 0;
 
   var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
-  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  var money = function (n) { return '$' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }); };
 
-  function paint(FOUNDERS_TOTAL, FOUNDERS_TAKEN) {
-  var taken = Math.max(0, Math.min(FOUNDERS_TOTAL, FOUNDERS_TAKEN));
-  var open = FOUNDERS_TOTAL - taken;
-  /* Shared with js/donate.js so the donate form never offers a founding seat that does not exist. */
-  window.JDF_FOUNDERS = { total: FOUNDERS_TOTAL, taken: taken, open: open };
+  function paint(total, takenIn) {
+    var taken = Math.max(0, Math.min(total, takenIn));
+    var open = total - taken;
+    /* Shared with js/donate.js so the donate form never offers a founding seat that does not exist. */
+    window.JDF_FOUNDERS = { total: total, taken: taken, open: open };
 
-  each('[data-f-open]', function (el) { el.textContent = open; });
-  each('[data-f-taken]', function (el) { el.textContent = taken; });
-  each('[data-f-total]', function (el) { el.textContent = FOUNDERS_TOTAL; });
-  each('[data-f-status]', function (el) {
-    el.textContent = open === 0 ? 'All ' + FOUNDERS_TOTAL + ' founding seats are filled'
-      : open === FOUNDERS_TOTAL ? 'All ' + FOUNDERS_TOTAL + ' founding seats are open'
-      : open + ' of ' + FOUNDERS_TOTAL + ' founding seats open';
-  });
+    each('[data-f-open]', function (el) { el.textContent = open; });
+    each('[data-f-taken]', function (el) { el.textContent = taken; });
+    each('[data-f-total]', function (el) { el.textContent = total; });
+    each('[data-f-status]', function (el) {
+      el.textContent = open === 0 ? 'All ' + total + ' founding seats are filled'
+        : open === total ? 'All ' + total + ' founding seats are open'
+        : open + ' of ' + total + ' founding seats open';
+    });
 
-  /* Seat grid in the hero */
-  each('.f-seats', function (grid) {
-    var html = '';
-    for (var n = 1; n <= FOUNDERS_TOTAL; n++) {
-      var t = n <= taken;
-      html += '<div class="f-seat ' + (t ? 'is-taken' : 'is-open') + '" style="--n:' + (n - 1) + '" role="listitem" aria-label="Founder seat ' + n + (t ? ', taken' : ', open') + '"><div><b>' + pad(n) + '</b><i>' + (t ? 'Founder' : 'Open') + '</i></div></div>';
-    }
-    grid.setAttribute('role', 'list');
-    grid.innerHTML = html;
-  });
+    /* One compact row of small marks, one per seat */
+    each('[data-f-marks]', function (row) {
+      var html = '';
+      for (var n = 1; n <= total; n++) html += '<i class="' + (n <= taken ? 'is-taken' : '') + '"></i>';
+      row.innerHTML = html;
+      row.setAttribute('aria-label', total + ' founding seats, ' + taken + ' taken, ' + open + ' open');
+    });
   }
   paint(FOUNDERS_TOTAL, FOUNDERS_TAKEN);
-  /* Real count from the database (number only, no names). */
+
+  /* Real count and the founder amount from the database (numbers only, no names). */
   if (window.fetch) fetch('/api/donation-settings').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-    var f = d && d.founders; if (f && typeof f.taken === 'number' && typeof f.total === 'number') paint(f.total, f.taken);
-  }).catch(function () {});
-
-  /* Founders Wall plaques. Names come from the database later; never invented here. */
-  each('.f-wall', function (wall) {
-    var html = '';
-    for (var n = 1; n <= FOUNDERS_TOTAL; n++) {
-      html += '<div class="f-plaque" style="--n:' + (n - 1) + '"><b>No. ' + pad(n) + '</b><span>Reserved for founder No. ' + n + '</span></div>';
+    if (!d) return;
+    var f = d.founders;
+    if (f && typeof f.taken === 'number' && typeof f.total === 'number') paint(f.total, f.taken);
+    var lv = (d.levels || []).filter(function (l) { return l.slug === 'founder'; })[0];
+    var min = lv ? lv.min : (f && f.minimum);
+    if (typeof min === 'number' && min > 0) {
+      each('[data-f-min]', function (el) { el.textContent = money(min); });
+      each('[data-f-claim]', function (el) { el.setAttribute('href', 'donate.html?amount=' + min + '&tier=founder'); });
     }
-    wall.innerHTML = html;
-    if (!('IntersectionObserver' in window)) { wall.classList.add('is-in'); return; }
-    var io = new IntersectionObserver(function (e) {
-      if (e[0].isIntersecting) { wall.classList.add('is-in'); io.disconnect(); }
-    }, { threshold: 0.12 });
-    io.observe(wall);
-  });
-
-  /* Challenge coin: hover flips it on desktop, tap or Enter toggles it everywhere */
-  each('.f-coin', function (coin) {
-    coin.addEventListener('click', function () {
-      var on = coin.classList.toggle('is-flipped');
-      coin.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
-  });
+  }).catch(function () {});
 
   /* Tier links carry ?amount=&tier= to the donate page. If donate.js has not
      picked the amount up itself, preselect it here without touching donate.js. */

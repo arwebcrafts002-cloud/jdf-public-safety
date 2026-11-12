@@ -136,10 +136,48 @@
           <p class="hero-sub">Self-defense training led by current and former special forces operators.</p>
           <p class="hero-copy">Ongoing training for community members and JDF personnel alike: martial arts, practical self-defense, awareness, and firearms safety, with dedicated sessions for kids and for women.</p>
           <div class="actions">
-            <a href="account.html" class="btn gold">Sign Up for Training</a>
-            <a href="donate.html" class="btn outline">Sponsor Training</a>
+            <a href="account.html#signup" class="btn gold">Create an account</a>
+            <a href="account.html" class="btn outline">Already a member? Sign in</a>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- HOW IT WORKS (before the login wall) -->
+    <style>
+      .t-steps{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:18px;counter-reset:s}
+      .t-steps li{counter-increment:s;padding:22px 22px 20px;border:1px solid var(--slate-200,#e2e8f0);border-radius:16px;background:#fff}
+      .t-steps li::before{content:counter(s);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--brand-navy,#0b1329);color:#fff;font:800 14px var(--font-head);margin-bottom:12px}
+      .t-steps b{display:block;font:800 18px var(--font-head);color:var(--brand-navy,#0b1329)}
+      .t-steps span{display:block;margin-top:6px;color:var(--slate-600,#475569);font-size:15px;line-height:1.55}
+      .t-classes{margin-top:30px}.t-classes h3{margin:0 0 10px;font-size:18px}
+      .t-classes ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:10px}
+      .t-classes li{padding:8px 16px;border-radius:999px;background:var(--slate-100,#f1f5f9);font:700 14px var(--font-head);color:var(--brand-navy,#0b1329)}
+      .t-dates{margin:14px 0 0;color:var(--slate-600,#475569);font-size:15px}
+      .t-cta{margin:30px 0 0;display:flex;flex-wrap:wrap;gap:18px;align-items:center}
+      .t-signin{font-weight:700;text-decoration:underline;text-underline-offset:3px;color:var(--brand-navy,#0b1329)}
+      @media(max-width:760px){.t-steps{grid-template-columns:1fr}}
+    </style>
+    <section class="section t-how" aria-labelledby="how-heading">
+      <div class="container">
+        <p class="kicker">How it works</p>
+        <h2 id="how-heading">Three steps to a seat</h2>
+        <ol class="t-steps">
+          <li><b>Create an account</b><span>It takes a minute. Confirm your email.</span></li>
+          <li><b>Staff approve you</b><span>JDF reviews every new account before it can register for a class.</span></li>
+          <li><b>Register for a class</b><span>Pick a session and confirm your seat. The location is shared with confirmed members before class.</span></li>
+        </ol>
+        <div class="t-classes">
+          <h3>Classes</h3>
+          <ul>
+            <li>Self-defense for women</li>
+            <li>Self-defense for kids</li>
+            <li>Situational awareness</li>
+            <li>Firearms safety</li>
+          </ul>
+          <p class="t-dates">Dates are posted for approved members.</p>
+        </div>
+        <p class="t-cta"><a href="account.html#signup" class="btn gold">Create an account</a> <a class="t-signin" href="account.html">Already a member? Sign in</a></p>
       </div>
     </section>
 
@@ -203,7 +241,7 @@
           <p>Deterrence costs less than response. A community that can spot surveillance early, knows who to call, and knows how to protect itself is harder to target. JDF patrols the street. Training prepares the people who walk it.</p>
           <div class="closing-block">
             <p><strong>TRAINED TODAY. PREPARED TOMORROW.</strong></p>
-            <p><a href="account.html" class="btn gold" style="margin-top:8px;">Sign Up for Training</a></p>
+            <p><a href="account.html#signup" class="btn gold" style="margin-top:8px;">Create an account</a></p>
           </div>
         </div>
       </div>
@@ -218,7 +256,7 @@
           <details><summary>Who leads the training?</summary><p>Current and former special forces operators.</p></details>
           <details><summary>Who can take part?</summary><p>Training is for community members and JDF personnel alike. There are dedicated sessions for kids and for women.</p></details>
           <details><summary>What can I learn?</summary><p>Martial arts, practical self-defense, awareness (spotting surveillance and threats early), and responsible firearms handling and safety.</p></details>
-          <details><summary>How do I sign up or find the schedule?</summary><p>Use the <a href="contact.html" style="color:var(--gold);font-weight:700;">contact page</a> or call (213) 260-0061 and tell us which training you are interested in. We will reply with upcoming sessions.</p></details>
+          <details><summary>How do I sign up or find the schedule?</summary><p>Create an account, wait for staff approval, then register from the Classes section of your account. Dates are posted for approved members. Questions? Use the <a href="contact.html" style="color:var(--gold);font-weight:700;">contact page</a> or call (213) 260-0061.</p></details>
           <details><summary>What should I do if I see something concerning?</summary><p>For an emergency or a crime in progress, call 911 first. Then call the JDF Public Safety Hotline at (213) 260-0061, or <a href="report-concern.html" style="color:var(--gold);font-weight:700;">report a concern online</a>.</p></details>
         </div>
       </div>
@@ -252,9 +290,9 @@
     <section class="notice" aria-label="Call to Action">
       <div class="container">
         <strong>PREPARED. VIGILANT. UNITED.</strong>
-        <p>Tell us which training you want, for yourself, your family, or your institution, and we will be in touch with upcoming sessions.</p>
+        <p>Create an account, get approved, and register for a class. Dates are posted for approved members.</p>
         <div class="notice-actions">
-          <a href="account.html" class="btn btn-banner">Sign Up for Training</a>
+          <a href="account.html#signup" class="btn btn-banner">Create an account</a>
           <a href="donate.html" class="btn btn-banner">Sponsor Training</a>
         </div>
       </div>
