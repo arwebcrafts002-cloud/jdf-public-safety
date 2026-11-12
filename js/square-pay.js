@@ -32,6 +32,7 @@
   var sdkPromise = null;
   var payments = null;   // the Square payments object made by mount(); verifyBuyer() lives on it
   var attemptKey = null; // one idempotency key per donation attempt, reused on retry
+  var lastTokenSaved = false;
   var lastToken = null;  // the card token of an attempt whose outcome is unknown; a retry must reuse it with the same key
 
   function fail(message, code) {
@@ -263,16 +264,29 @@
    */
   function pay(opts) {
     opts = opts || {};
+    // Lane AF: a signed-in donor's saved card goes by id (opts.savedCardId) with their Supabase access token
+    // (opts.accessToken). The server re-checks both; a guest is refused there whatever this page does.
+    if (opts.savedCardId) opts.token = opts.savedCardId;
     if (!opts.token) return Promise.reject(fail('Please enter your payment details.', 'no_token'));
     if (!opts.intentId) return Promise.reject(fail('We could not find your gift details. Please go back and start again.', 'no_intent'));
     if (!attemptKey) attemptKey = uuid();
     // After a dropped connection the charge may have happened. Retrying with the same key AND the same
     // token lets Square return the original result instead of charging again.
-    if (lastToken) opts.token = lastToken;
-    lastToken = opts.token;
+    // A saved card id and a card token are different sources: switching between them after an unknown outcome starts a new attempt.
+    if (opts.savedCardId) {
+      if (lastToken && lastToken !== opts.savedCardId) { attemptKey = uuid(); lastVerification = null; }
+      lastToken = opts.savedCardId;
+    } else {
+      if (lastToken && lastTokenSaved) { attemptKey = uuid(); lastVerification = null; lastToken = null; }
+      if (lastToken) opts.token = lastToken;
+      lastToken = opts.token;
+    }
+    lastTokenSaved = !!opts.savedCardId;
 
     var body = {
-      token: opts.token,
+      token: opts.savedCardId ? undefined : opts.token,
+      savedCardId: opts.savedCardId || undefined,
+      saveCard: opts.saveCard === true && !opts.savedCardId && opts.method === 'card' && !!opts.accessToken ? true : undefined,
       amount: Number(opts.amount),
       intentId: opts.intentId,
       idempotencyKey: attemptKey,
@@ -281,10 +295,10 @@
     };
 
     // Buyer verification (3-D Secure) is for cards only. Bank and wallet tokens are authorized in their own windows.
-    if (/^(bauth|bnon):/.test(opts.token) || opts.method === 'wallet') return send(body);
+    if (/^(bauth|bnon):/.test(opts.token) || opts.method === 'wallet') return send(body, opts.accessToken);
     return verify(opts).then(function (vt) {
       if (vt) body.verificationToken = vt;
-      return send(body);
+      return send(body, opts.accessToken);
     });
   }
 
@@ -298,10 +312,16 @@
   function verify(opts) {
     if (lastVerification && lastVerification.token === opts.token) return Promise.resolve(lastVerification.value);
     if (!payments || typeof payments.verifyBuyer !== 'function') {
-      return Promise.reject(fail('The secure card form could not confirm your card. Please refresh the page and try again.', 'verify_unavailable'));
+      // A saved-card payment can be the first thing done on the page: start the Square object, then verify.
+      var unavailable = function () { return fail('The secure card form could not confirm your card. Please refresh the page and try again.', 'verify_unavailable'); };
+      return getPayments().then(function () {
+        if (!payments || typeof payments.verifyBuyer !== 'function') throw unavailable();
+        return verify(opts);
+      }, function () { throw unavailable(); });
     }
     var pressed = document.querySelector('[data-freq][aria-pressed="true"]');
-    var monthly = (opts.frequency || (pressed && pressed.getAttribute('data-freq'))) === 'monthly';
+    // A saved card is always verified as a CHARGE of today's amount (VERIFY for monthly: the first month is charged now).
+    var monthly = !opts.savedCardId && (opts.frequency || (pressed && pressed.getAttribute('data-freq'))) === 'monthly';
     var billing = opts.billing || {};
     var details = {
       amount: Number(opts.amount).toFixed(2),
@@ -323,8 +343,10 @@
     });
   }
 
-  function send(body) {
-    return fetch(PAY_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  function send(body, accessToken) {
+    var headers = { 'Content-Type': 'application/json' };
+    if (accessToken) headers.Authorization = 'Bearer ' + accessToken;
+    return fetch(PAY_URL, { method: 'POST', headers: headers, body: JSON.stringify(body) })
       .then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (json) {
           if (res.ok && json.ok) { attemptKey = null; lastToken = null; lastVerification = null; return json; }
@@ -337,6 +359,7 @@
             lastToken = null; lastVerification = null;
             throw fail(json.message || 'Your card was declined. Please try another card or contact your bank.', 'card_declined');
           }
+          if (res.status === 401 && json.error === 'not_signed_in') { attemptKey = uuid(); lastToken = null; lastVerification = null; throw fail('Your sign-in has ended. Please refresh the page and sign in again, or choose a different card.', 'not_signed_in'); }
           if (json.error === 'invalid_fields') { attemptKey = uuid(); lastToken = null; lastVerification = null; }
           if (json.error === 'invalid_fields') throw fail(json.message || 'Please check the amount and your details.', 'invalid_fields');
           throw fail('We could not confirm your payment. Before trying again, check your email for a receipt, or call (213) 260-0061.', 'unknown_outcome');
@@ -347,7 +370,30 @@
       });
   }
 
+  /* ---------- saved cards (lane AF) ----------
+     /api/donor-cards lists, saves and removes a signed-in donor's cards. The server checks the Supabase token and that the
+     card belongs to that donor; this only carries the request. Never rejects: resolves { ok:false, error } on failure. */
+  function cardsApi(accessToken, body) {
+    return fetch('/api/donor-cards', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (accessToken || '') }, body: JSON.stringify(body) })
+      .then(function (res) { return res.json().catch(function () { return {}; }).then(function (j) { j.status = res.status; return j; }); },
+        function () { return { ok: false, error: 'network', status: 0 }; });
+  }
+  /** Buyer verification for STORING a card (intent 'STORE'). Resolves the verification token, or rejects with .donorMessage. */
+  function verifyStore(token, billing) {
+    if (!payments || typeof payments.verifyBuyer !== 'function') return Promise.reject(fail('The secure card form could not confirm your card. Please refresh the page and try again.', 'verify_unavailable'));
+    billing = billing || {};
+    return payments.verifyBuyer(token, {
+      intent: 'STORE', currencyCode: 'USD',   // VERIFY: no amount for STORE
+      billingContact: { givenName: billing.givenName || 'Donor', familyName: billing.familyName || 'Donor', email: billing.email || undefined }
+    }).then(function (r) {
+      var v = r && (typeof r === 'string' ? r : r.token);
+      if (!v) throw fail('Your bank could not confirm this card. Please try another card or contact your bank.', 'verify_failed');
+      return v;
+    }, function () { throw fail('Your bank could not confirm this card. Please try another card or contact your bank.', 'verify_failed'); });
+  }
+
   window.JDFSquare = {
+    cardsApi: cardsApi, verifyStore: verifyStore, uuid: uuid,
     isEnabled: isEnabled, mount: mount, pay: pay,
     achTokenize: achTokenize, prepareAch: prepareAch, probeWallets: probeWallets, showWallet: showWallet, clearWallet: clearWallet, WALLETS: WALLETS,
     feeFor: feeFor, totalFor: totalFor, ACH_FEE_CAP_CENTS: ACH_FEE_CAP_CENTS

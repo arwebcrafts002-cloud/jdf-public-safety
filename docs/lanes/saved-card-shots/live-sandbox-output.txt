@@ -1,0 +1,25 @@
+PASS first-ever card: $1.00 gift with Save this card keeps the card (source_id = payment id)  http 200 cardSaved=true
+PASS and it is listed  Visa ending 5858
+PASS save a card from cnon:card-nonce-ok (no buyer verification token)  http 200 {"ok":true,"card":{"id":"ccof:<id>","brand":"Visa","last4":"5858","exp_month":11,"exp_year":2028,"expired":false,"label":"Visa ending 
+     saved: Visa ending 5858 11/2028
+PASS list shows the saved card  Visa ending 5858
+PASS pointer row holds only brand, last4 and expiry  id,created_at,disabled_at,profile_id,square_customer_id,square_card_id,brand,last4,exp_month,exp_year
+PASS Square customer for the card has the member email
+PASS charge $1.00 with the saved card  http 200 {"ok":true,"frequency":"once","token":"78afd5ee2e2295e753ed11c150dc10b4","intentId":"d32b0529-cb6d-471e-b274-e63f66c578a3","status":"pending","recorded":true,"cardSaved":false,"receiptUrl":"https://sq
+PASS Square payment is COMPLETED for $1.00 on that card and customer  COMPLETED 5858
+PASS gift recorded as a card gift, pending until the webhook
+PASS another person's real Square card id is refused before any charge  http 422
+PASS a guest naming that card is refused  http 401
+PASS new card $1.00 gift with Save this card ticked  http 200
+PASS the same card is already on file, so no second copy is made  cardSaved=true
+PASS list after: still one card  Visa ending 5858
+PASS monthly $1.00 gift with the saved card creates a subscription  http 200 {"ok":true,"frequency":"monthly","token":"96dc5e26737895e5d4528d6372604066","intentId":"d4016e35-b214-493d-ab32-df8db72bbc72","status":"pending","recorded":true
+PASS Square subscription bills that card  ccof:<id>
+PASS no extra card was created for the monthly gift
+PASS remove warns that the card pays a monthly gift  http 409 card_pays_monthly
+PASS remove (confirmed) disables the card  http 200
+PASS Square shows the card as disabled  enabled=false
+PASS row marked disabled
+PASS a removed card can no longer be charged  http 422
+PASS a removed card is gone from the list
+all live checks passed

@@ -324,6 +324,95 @@
         say(msg, r.ok ? 'Your statement was downloaded.' : 'We could not prepare that statement just now. Try again, or write to info@lajdf.com.', !r.ok);
       });
     });
+    /* ---- Payment methods (lane AF) ----
+       Lists the donor's saved cards from /api/donor-cards (which re-checks the sign-in and that each card is theirs),
+       removes one (Square is told first), and adds one through Square's own card field: the card number is typed into
+       Square's iframe and only a one-time token comes back here. */
+    (function paymentMethods() {
+      var sec = $('#g-methods'), list = $('#g-cards'), cmsg = $('#g-cards-msg'), addBtn = $('#g-card-add'), form = $('#g-card-form'), box = $('#g-card-box');
+      if (!sec) return;
+      var mounted = null, pendingRemove = '';
+      var cardText = function (c) { return (c.brand || 'Card') + (c.last4 ? ' ending ' + c.last4 : ''); };
+      var expText = function (c) { return c.exp_month && c.exp_year ? (c.expired ? 'Expired ' : 'Expires ') + ('0' + c.exp_month).slice(-2) + '/' + String(c.exp_year).slice(-2) : ''; };
+      var cardErr = function (j) {
+        if (j.error === 'email_not_confirmed') return 'Confirm your email address first, then you can save a card.';
+        if (j.message && (j.error === 'card_declined' || j.error === 'too_many_cards' || j.error === 'invalid_fields')) return j.message;
+        return 'That did not work. Please try again, or write to info@lajdf.com.';
+      };
+      function draw(cards) {
+        if (!cards.length) { list.innerHTML = '<li class="af-empty">No saved cards yet. Add one to give again in one step.</li>'; return; }
+        list.innerHTML = cards.map(function (c) {
+          var asking = pendingRemove === c.id;
+          return '<li><span><b>' + esc(cardText(c)) + '</b><small>' + esc(expText(c)) + '</small></span><span class="af-row-actions">' +
+            (asking ? '<button type="button" class="m-btn small" data-card-remove-yes="' + esc(c.id) + '" aria-label="Yes, remove ' + esc(cardText(c)) + '">Yes, remove</button><button type="button" class="m-text-link" data-card-remove-no>Keep it</button>'
+              : '<button type="button" class="m-text-link" data-card-remove="' + esc(c.id) + '" aria-label="Remove ' + esc(cardText(c)) + '">Remove</button>') + '</span></li>';
+        }).join('');
+      }
+      var cards = [];
+      function load() {
+        return call('/api/donor-cards', { action: 'list' }).then(function (j) {
+          if (j.error === 'not_configured' || j.status === 404) { sec.hidden = true; return; }   // cards are not switched on here
+          sec.hidden = false;
+          if (!j.ok) { cards = []; list.innerHTML = '<li class="af-empty">Your saved cards could not be loaded right now.</li>'; if (j.error === 'email_not_confirmed') say(cmsg, cardErr(j), true); return; }
+          cards = j.cards || []; draw(cards);
+        });
+      }
+      function closeForm() {
+        form.hidden = true; addBtn.hidden = false;
+        if (mounted) { try { mounted.destroy(); } catch (e) { /* gone */ } mounted = null; }
+        box.innerHTML = '';
+      }
+      addBtn.addEventListener('click', function () {
+        say(cmsg, '');
+        form.hidden = false; addBtn.hidden = true;
+        if (app.demo) { box.innerHTML = '<span class="p-empty">Demo: the secure Square card field appears here. Press Save card to add a sample card.</span>'; return; }
+        if (!window.JDFSquare || !JDFSquare.isEnabled()) { closeForm(); return say(cmsg, 'Saving a card is not available right now. Write to info@lajdf.com.', true); }
+        box.innerHTML = '<span class="p-empty">Loading the secure card form&hellip;</span>';
+        JDFSquare.mount(box).then(function (c) { box.querySelectorAll('.p-empty').forEach(function (n) { n.remove(); }); mounted = c; }, function (e) { closeForm(); say(cmsg, (e && e.donorMessage) || 'The secure card form could not load.', true); });
+      });
+      $('#g-card-cancel').addEventListener('click', function () { closeForm(); say(cmsg, ''); });
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var go = $('#g-card-save'); if (go.disabled) return;
+        if (!app.demo && !mounted) return;
+        go.disabled = true; say(cmsg, 'Saving your card…');
+        var meta = (session.user && session.user.user_metadata) || {}, parts = String(meta.full_name || '').trim().split(/\s+/);
+        var billing = { givenName: parts[0] || 'Member', familyName: parts.slice(1).join(' ') || parts[0] || 'Member', email: session.user && session.user.email };
+        var fail = function (m) { go.disabled = false; say(cmsg, m, true); };
+        var key = (window.JDFSquare && JDFSquare.uuid) ? JDFSquare.uuid() : '';
+        var tokenP = app.demo ? Promise.resolve('cnon:demo-token') : mounted.tokenize();
+        tokenP.then(function (token) {
+          return (app.demo ? Promise.resolve('demo') : JDFSquare.verifyStore(token, billing)).then(function (vt) {
+            return call('/api/donor-cards', { action: 'save', token: token, verificationToken: vt, idempotencyKey: key });
+          });
+        }).then(function (j) {
+          if (!j.ok) return fail(cardErr(j));
+          go.disabled = false; closeForm(); say(cmsg, cardText(j.card) + ' was saved.'); load();
+        }, function (err) { fail((err && err.donorMessage) || 'We could not read that card. Please check the details and try again.'); });
+      });
+      list.addEventListener('click', function (e) {
+        var t = e.target.closest ? e.target.closest('button') : null; if (!t) return;
+        if (t.hasAttribute('data-card-remove')) { pendingRemove = t.getAttribute('data-card-remove'); say(cmsg, ''); draw(cards); var y = list.querySelector('[data-card-remove-yes]'); if (y) y.focus(); return; }
+        if (t.hasAttribute('data-card-remove-no')) { pendingRemove = ''; draw(cards); return; }
+        var id = t.getAttribute('data-card-remove-yes'); if (!id) return;
+        t.disabled = true; say(cmsg, 'Removing…');
+        var send = function (confirmed) {
+          return call('/api/donor-cards', { action: 'remove', id: id, confirm: confirmed ? true : undefined }).then(function (j) {
+            if (j.ok) { pendingRemove = ''; say(cmsg, 'The card was removed.'); return load(); }
+            t.disabled = false;
+            if (j.error === 'card_pays_monthly') {
+              // The server asks for a second, explicit yes before it disables a card that pays a monthly gift.
+              if (window.confirm(j.message || 'This card pays your monthly gift. Remove it anyway?')) { t.disabled = true; return send(true); }
+              pendingRemove = ''; draw(cards); return say(cmsg, 'The card was kept.');
+            }
+            say(cmsg, cardErr(j), true);
+          });
+        };
+        send(false);
+      });
+      load();
+    })();
+
     $('#g-close').addEventListener('click', function () { $('#g-viewer').hidden = true; $('#g-frame').srcdoc = ''; });
     $('#g-print').addEventListener('click', function () { var f = $('#g-frame'); try { f.contentWindow.focus(); f.contentWindow.print(); } catch (err) { window.print(); } });
 

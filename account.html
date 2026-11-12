@@ -19,6 +19,19 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <!-- /seo -->
+  <style>
+    /* Payment methods card (lane AF). Uses the member app's own colours. */
+    .af-cards { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
+    .af-cards li { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border: 1px solid var(--m-line); border-radius: 12px; background: #fff; }
+    .af-cards li.af-empty { border: 0; padding: 4px 0; color: var(--m-muted); background: none; }
+    .af-cards b { font-weight: 700; }
+    .af-cards small { display: block; color: var(--m-muted); font-size: 13px; }
+    .af-row-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .af-label { display: block; font-weight: 700; font-size: 14px; margin: 14px 0 6px; }
+    .af-box { min-height: 96px; border: 1.5px solid var(--m-line); border-radius: 12px; padding: 12px 14px; background: #fff; }
+    .af-actions { display: flex; gap: 10px; margin: 14px 0; flex-wrap: wrap; }
+    .af-methods > .m-btn { margin-top: 4px; }
+  </style>
 </head>
 <!-- The member app. Signed out: a sign-in screen. Signed in: the member app shell (css/member-app.css, js/member-app.js),
      with its own bar, sections and phone tab bar instead of the public header, footer, sticky bar and help widget.
@@ -190,6 +203,21 @@
           <p class="m-note">A change to the amount starts with your next payment. Pausing starts at your next billing date. Cancelling stops future payments and does not refund payments already made. Questions? Write to <a href="mailto:info@lajdf.com">info@lajdf.com</a>.</p>
         </div>
 
+        <div class="m-section" id="g-methods" aria-labelledby="g-methods-h" hidden>
+          <div class="m-section-head"><h2 id="g-methods-h">Payment methods</h2><p>Give again in one step</p></div>
+          <div class="m-card af-methods">
+            <ul class="af-cards" id="g-cards" aria-live="polite"><li class="af-empty">Loading your saved cards&hellip;</li></ul>
+            <p id="g-cards-msg" class="p-msg" role="status" aria-live="polite"></p>
+            <form class="af-add" id="g-card-form" hidden novalidate>
+              <label class="af-label" for="g-card-box">Card details</label>
+              <div id="g-card-box" class="af-box" aria-live="polite"></div>
+              <div class="af-actions"><button type="submit" class="m-btn" id="g-card-save">Save card</button><button type="button" class="m-btn ghost" id="g-card-cancel">Cancel</button></div>
+            </form>
+            <button type="button" class="m-btn ghost" id="g-card-add">Add a card</button>
+            <p class="m-note">When you are signed in, a saved card lets you give again on the donate page with one click. Square keeps the card securely and JDF never sees the number. Remove a card here any time. A card you used for a monthly gift also appears here.</p>
+          </div>
+        </div>
+
         <div class="m-section" id="g-gifts" hidden>
           <div class="m-section-head"><h2>Gifts and receipts</h2></div>
           <div class="m-card">
@@ -291,6 +319,7 @@
   <script src="js/config.js" defer></script>
   <script src="js/member-app.js" defer></script>
   <script src="js/calendar.js" defer></script>
+  <script src="js/square-pay.js" defer></script>
   <script src="js/portal.js" defer></script>
 </body>
 </html>
