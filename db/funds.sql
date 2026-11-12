@@ -118,3 +118,49 @@ drop policy if exists settings_read on donation_settings;
 create policy settings_read on donation_settings for select to anon, authenticated using (true);
 drop policy if exists settings_staff on donation_settings;
 create policy settings_staff on donation_settings for all to authenticated using (is_staff()) with check (is_staff());
+
+-- ---------- Lane Q: more funds and the donate-page gift buttons ----------------
+-- New funds so a donor can give to something specific. Existing funds are untouched. Safe to run twice.
+insert into funds (slug, label, description, sort) values
+  ('classes',  'Community classes and self-defense', null, 72),
+  ('fuel',     'Patrol vehicles and fuel',           null, 42),
+  ('team',     'Our team in the field',              null, 22),
+  ('dispatch', 'Dispatch, 24/7',                     null, 52)
+on conflict (slug) do nothing;
+
+-- gift_presets: the six tiles on donate.html. Staff can edit them (label, sub line, fund, order, on/off).
+-- No dollar costs are stated in any text here; the labels describe what a gift supports.
+create table if not exists gift_presets (
+  id           bigint generated always as identity primary key,
+  amount_cents integer not null check (amount_cents >= 100),
+  label        text not null,          -- big text under the amount, e.g. 'Sponsor a community class'
+  sub          text,                   -- optional second line
+  fund         text not null default 'general',   -- funds.slug preselected when the tile is clicked
+  impact       text,                   -- sentence under the tiles when chosen; null = built from the label
+  sort         integer not null default 100,
+  active       boolean not null default true,
+  created_at   timestamptz not null default now()
+);
+create unique index if not exists gift_presets_amount_uidx on gift_presets (amount_cents) where active;
+
+insert into gift_presets (amount_cents, label, sub, fund, impact, sort)
+select * from (values
+  (1800,   'Chai',                            null::text, 'general', 'A small gift that goes where it is needed most.', 10),
+  (3600,   'Double chai',                     null,       'general', 'A gift that goes where it is needed most.', 20),
+  (18000,  'Patrol hours',                    null,       'patrol',  null, 30),
+  (61800,  'Sponsor a community class',       null,       'classes', 'Sponsors a community class or self-defense session for neighbors.', 40),
+  (180000, 'Keep a patrol truck on the road', null,       'fuel',    'Keeps our patrol vehicles fueled and running.', 50),
+  (360000, 'Support our team',                null,       'team',    'Supports the people who patrol and respond in the field.', 60)
+) as v(amount_cents, label, sub, fund, impact, sort)
+where not exists (select 1 from gift_presets);
+
+alter table gift_presets enable row level security;
+grant select, insert, update, delete on gift_presets to service_role;
+grant select on gift_presets to anon, authenticated;
+grant insert, update, delete on gift_presets to authenticated;
+drop policy if exists gift_presets_read_anon on gift_presets;
+create policy gift_presets_read_anon on gift_presets for select to anon using (active);
+drop policy if exists gift_presets_read on gift_presets;
+create policy gift_presets_read on gift_presets for select to authenticated using (active or is_staff());
+drop policy if exists gift_presets_staff on gift_presets;
+create policy gift_presets_staff on gift_presets for all to authenticated using (is_staff()) with check (is_staff());
