@@ -33,6 +33,12 @@ export function buildDemo(now = new Date()) {
     return people.get(email);
   };
 
+  // Lane AD: how each invented gift was paid. Chosen by position, not by the random stream, so the rest of the demo data is unchanged.
+  const PAID = [
+    ['card', 'Visa ending 4242', '4242', 'Visa'], ['card', 'Mastercard ending 5454', '5454', 'Mastercard'], ['applepay', 'Apple Pay (Visa ending 1881)', '1881', 'Visa'],
+    ['card', 'American Express ending 0005', '0005', 'American Express'], ['googlepay', 'Google Pay (Mastercard ending 1234)', '1234', 'Mastercard'],
+    ['ach', 'Bank transfer (Chase checking ending 6789)', '6789', ''], ['cashapp', 'Cash App Pay', null, ''], ['card', 'Visa ending 0119', '0119', 'Visa'],
+  ];
   let founderNo = 0;
   const addGift = (donor, daysBack, cents, o = {}) => {
     const paid = daysAgo(daysBack);
@@ -40,6 +46,9 @@ export function buildDemo(now = new Date()) {
       frequency: 'once', fund: pick(r, FUNDS), tier: null, founder_number: null, source: daysBack > 200 ? 'square-import' : 'website', is_anonymous: r() < 0.12, dedication_type: null, dedication_name: null,
       receipt_sent_at: iso(paid), receipt_url: 'https://squareup.com/receipt/preview/demo', square_payment_id: 'demo-' + n, subscription_id: null }, o);
     if (g.frequency === 'once' && cents >= 360000 && !g.founder_number && g.status === 'completed') { g.founder_number = ++founderNo; g.tier = 'founder'; g.fund = 'founders'; }
+    const pay = g.source === 'square-import' && donations.length % 5 === 0 ? null : PAID[(donations.length * 3 + 1) % PAID.length];   // some imported gifts have no method recorded
+    Object.assign(g, { payment_method: pay ? pay[0] : null, payment_label: pay ? pay[1] : null, card_last4: pay ? pay[2] : null, card_brand: pay && pay[3] ? pay[3] : null, fee_covered: false, fee_cents: 0 });
+    if (pay && g.frequency === 'once' && donations.length % 4 === 0) { g.fee_covered = true; g.fee_cents = pay[0] === 'ach' ? Math.min(500, Math.round(cents * 0.008)) : Math.round(cents * 0.029 + 30); }
     donations.push(g);
     return g;
   };

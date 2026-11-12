@@ -21,3 +21,12 @@ exception when duplicate_object then null; end $$;
 do $$ begin
   alter table donations add constraint donations_fee_cents_check check (fee_cents >= 0 and (fee_covered or fee_cents = 0));
 exception when duplicate_object then null; end $$;
+
+-- Lane AD: how the donor paid, in words, stored when the payment is confirmed (api/square-webhook.js, tools/square-import.mjs).
+-- payment_label is what the receipt and the staff screens print, e.g. 'Visa ending 4242', 'Apple Pay (Visa ending 4242)',
+-- 'Cash App Pay', 'Bank transfer (Chase checking ending 6789)'. card_last4 and card_brand are the same facts for filtering.
+-- ALTER only; existing table policies cover new columns. The code reads and writes these columns only when they exist,
+-- so applying this file late loses nothing: run 'node tools/square-import.mjs ... --backfill-methods --write' afterwards.
+alter table donations add column if not exists payment_label text;
+alter table donations add column if not exists card_last4    text;
+alter table donations add column if not exists card_brand    text;

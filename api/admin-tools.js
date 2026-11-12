@@ -26,6 +26,7 @@
  */
 'use strict';
 const T = require('./training-notify.js').lib;
+const PM = require('./_lib/pay-method.js');   // lane AD: how the donor paid
 
 /* ------------------------------------------------------------------ */
 /* Lane A's donation settings tables. Each role is matched against a   */
@@ -647,11 +648,15 @@ async function subscribersList(ctx, b) {
 /* Donations and donors                                               */
 /* ------------------------------------------------------------------ */
 const DON_REQUIRED = ['id', 'paid_at', 'amount_cents', 'currency', 'frequency', 'status', 'is_anonymous', 'dedication_type', 'dedication_name', 'donor_id', 'receipt_sent_at'];
-const DON_OPTIONAL = ['fund', 'donor_email', 'source', 'refunded_cents', 'tier', 'founder_number', 'square_payment_id', 'subscription_id', 'donors(first_name,last_name,email,phone)'];
+const DON_OPTIONAL = ['fund', 'donor_email', 'source', 'refunded_cents', 'tier', 'founder_number', 'square_payment_id', 'subscription_id', 'payment_label', 'payment_method', 'fee_cents', 'fee_covered', 'donors(first_name,last_name,email,phone)'];
 
 function donationView(d) {
   const donor = T.one(d.donors) || {};
+  const fee = Number(d.fee_cents) || 0, covered = d.fee_covered === true && fee > 0;
   return {
+    // Lane AD: how they paid, and whether they covered the processing fee (db/payments.sql).
+    payment_label: PM.labelForRow(d), payment_method: d.payment_method || '', payment_kind: PM.kindOfRow(d), fee_cents: fee, fee_covered: covered,
+    fee_note: covered ? 'Includes ' + '$' + dollars(fee).toFixed(2) + ' to cover processing' : '',
     id: d.id, paid_at: d.paid_at, amount_cents: d.amount_cents, refunded_cents: d.refunded_cents || 0, currency: d.currency, frequency: d.frequency,
     status: d.status, fund: d.fund || '', source: d.source || '', tier: d.tier || '', founder_number: d.founder_number || null,
     is_anonymous: !!d.is_anonymous, dedication: d.dedication_type ? d.dedication_type + ': ' + (d.dedication_name || '') : '',
@@ -662,14 +667,15 @@ function donationView(d) {
 
 const DON_SORTS = {
   paid_at: (d) => d.paid_at || '', amount: (d) => Number(d.amount_cents) || 0, donor: (d) => lower(d.donor_name || d.donor_email), fund: (d) => lower(d.fund),
-  frequency: (d) => d.frequency || '', status: (d) => lower(d.status), source: (d) => lower(d.source),
+  frequency: (d) => d.frequency || '', status: (d) => lower(d.status), source: (d) => lower(d.source), method: (d) => lower(d.payment_label),
 };
 
-// Donations table filters: fund, once/monthly, status (counted | refunded | an exact status), source, free text.
+// Donations table filters: method (card | applepay | googlepay | wallet | cashapp | ach | none), fund, once/monthly, status (counted | refunded | an exact status), source, free text.
 function filterDonations(rows, b) {
   b = b || {};
-  const fund = str(b.fund, 40), source = str(b.source, 40), status = lower(b.status);
+  const fund = str(b.fund, 40), source = str(b.source, 40), status = lower(b.status), method = lower(b.method);
   return rows.filter((d) =>
+    (!method || method === 'all' || (method === 'none' ? !d.payment_kind : d.payment_kind === method)) &&
     (!fund || fund === 'all' || (fund === '(not recorded)' ? !d.fund : d.fund === fund)) &&
     (!b.frequency || b.frequency === 'all' || d.frequency === b.frequency) &&
     (!source || source === 'all' || (source === '(none)' ? !d.source : d.source === source)) &&
@@ -696,7 +702,7 @@ async function donationsList(ctx, b) {
     await audit(ctx, 'export', 'donations', null, { count: rows.length });
     return csvReply('donations', [['paid_at', 'Paid'], ['donor_name', 'Donor'], ['donor_email', 'Email'], ['donor_phone', 'Phone'], ['fund', 'Fund'],
       [(d) => dollars(d.amount_cents).toFixed(2), 'Amount'], [(d) => dollars(d.refunded_cents).toFixed(2), 'Refunded'], ['currency', 'Currency'], ['frequency', 'Frequency'],
-      ['status', 'Status'], ['source', 'Source'], ['tier', 'Level'], ['founder_number', 'Founder seat'], [(d) => (d.is_anonymous ? 'yes' : ''), 'Anonymous'],
+      ['payment_label', 'Paid with'], ['fee_note', 'Processing fee'], ['status', 'Status'], ['source', 'Source'], ['tier', 'Level'], ['founder_number', 'Founder seat'], [(d) => (d.is_anonymous ? 'yes' : ''), 'Anonymous'],
       ['dedication', 'Dedication'], ['square_payment_id', 'Square payment']], rows);
   }
   const p = pageOf(rows, b, { def: 100, max: 500 });

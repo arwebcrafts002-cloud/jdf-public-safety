@@ -600,7 +600,8 @@
     function giftRow(g) {
       var st = g.status === 'completed' ? u.pill('Completed', 'ok') : /refund/.test(g.status) ? u.pill(g.status === 'refunded' ? 'Refunded' : 'Part refunded', 'wait') : u.pill(g.status, 'bad');
       return html`<tr><td class="nowrap">${u.day(g.paid_at)}</td><td>${g.fund_label || 'Not recorded'}${g.founder_number ? html` ${u.pill('Founders seat ' + g.founder_number, 'info')}` : ''}${g.source === 'square-import' ? html` ${u.pill('imported', 'muted')}` : ''}</td>
-        <td>${g.frequency === 'monthly' ? 'Monthly' : 'One-time'}</td><td class="num"><b>${u.money(g.amount_cents)}</b>${g.refunded_cents ? html`<span class="sub">refunded ${u.money(g.refunded_cents)}</span>` : ''}</td><td>${st}</td>
+        <td>${g.frequency === 'monthly' ? 'Monthly' : 'One-time'}</td><td class="num"><b>${u.money(g.amount_cents)}</b>${g.refunded_cents ? html`<span class="sub">refunded ${u.money(g.refunded_cents)}</span>` : ''}${g.fee_covered ? html`<span class="sub">Includes ${u.money(g.fee_cents)} to cover processing</span>` : ''}</td>
+        <td>${g.payment_label || html`<span class="muted">Not recorded</span>`}</td><td>${st}</td>
         <td>${g.receipt_url ? html`<a href="${g.receipt_url}" target="_blank" rel="noopener noreferrer">Receipt</a>` : html`<span class="muted">${g.receipt_sent_at ? 'Emailed' : 'None'}</span>`}</td></tr>`;
     }
     // The profile already holds every gift (newest first), so the gift pages are cut here.
@@ -611,7 +612,7 @@
       var key = focusKey(box);
       if (gs.all) gs.page = u.pageInfo(gs.page, gs.size, gifts.length).page;
       var rows = gs.all ? gifts.slice(gs.page * gs.size, (gs.page + 1) * gs.size) : gifts.slice(0, RECENT);
-      put(box, html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Fund</th><th>Type</th><th class="num">Amount</th><th>Status</th><th>Receipt</th></tr></thead><tbody>${rows.map(giftRow)}</tbody></table></div>${moreBar('gifts', gifts.length, gs)}`);
+      put(box, html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Fund</th><th>Type</th><th class="num">Amount</th><th>Paid with</th><th>Status</th><th>Receipt</th></tr></thead><tbody>${rows.map(giftRow)}</tbody></table></div>${moreBar('gifts', gifts.length, gs)}`);
       refocus(box, key);
     }
     function emailRow(m) {

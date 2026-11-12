@@ -16,6 +16,9 @@
 //   --write                    without it NOTHING is written (dry run): the counts say what would be.
 //   --allow-sandbox-write      needed to combine --sandbox with --write, because the database is shared with production
 //                              and sandbox payments are not real gifts. Do not use it on the live project.
+//   --backfill-methods         fill "how they paid" (payment_label, card_last4, card_brand: lane AD) on donations that have none,
+//                              from Square's own payment record. Re-runnable. Dry run unless --write. Needs db/payments.sql applied.
+//                              Also runs by itself at the end of an import with --write, so imported gifts are labelled.
 //   --founders-preview         list who would earn a Founders seat from imported giving (changes nothing)
 //   --assign-founders --confirm  hand those seats out, oldest gift first. Staff confirmation, never automatic.
 //
@@ -24,6 +27,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const sync = require('../api/admin-square-sync.js').lib;
+const PM = require('../api/_lib/pay-method.js');
 const TN = require('../api/training-notify.js').lib;
 
 const argv = process.argv.slice(2);
@@ -77,7 +81,25 @@ if (flag('founders-preview') || flag('assign-founders')) {
 
 if (!token || !version) die('The Square access token and API version are missing from the environment.');
 const square = sync.squareReader({ token, environment: sandbox ? 'sandbox' : 'production', version });
+async function backfill() {
+  let r;
+  try {
+    r = await PM.backfillMethods({
+      db, write,
+      readPayment: async (id) => (await square.get('/v2/payments/' + encodeURIComponent(id))).payment,
+      log: (c) => console.log('  ...payment methods: looked at ' + c.scanned + ', ' + (write ? 'labelled ' : 'would label ') + c.labelled),
+    });
+  } catch (e) {
+    if (e && (e.code === '42703' || e.code === 'PGRST204')) die('donations.payment_label does not exist yet. Apply db/payments.sql first.');
+    throw e;
+  }
+  console.log('Payment methods: looked at ' + r.scanned + ', ' + (write ? 'labelled ' : 'would label ') + r.labelled + ', no card or bank details on the payment ' + r.no_details + ', could not read from Square ' + r.unreadable + '.');
+  if (!write) console.log('Dry run only. Add --write to save these.');
+}
+
 console.log((write ? 'WRITING' : 'DRY RUN (nothing is written)') + ' - Square ' + (sandbox ? 'SANDBOX' : 'PRODUCTION') + (location ? '' : ', all locations'));
+
+if (flag('backfill-methods')) { await backfill(); process.exit(0); }
 
 let state, total = sync.blankCounts(), rounds = 0;
 for (;;) {
@@ -90,4 +112,6 @@ for (;;) {
 console.log('Done in ' + rounds + ' round(s).');
 console.log(JSON.stringify(total, null, 2));
 if (!write) console.log('Dry run only. Add --write to save these.');
-else console.log('Imported gifts carry no receipt and no seat. Run --founders-preview to see who would qualify for a Founders seat.');
+else {
+  await backfill();
+  console.log('Imported gifts carry no receipt and no seat. Run --founders-preview to see who would qualify for a Founders seat.');}
