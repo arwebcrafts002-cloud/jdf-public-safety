@@ -12,3 +12,5 @@ tools/
 .env.*
 *.env
 package-lock.json
+emails/
+images/logo/src/

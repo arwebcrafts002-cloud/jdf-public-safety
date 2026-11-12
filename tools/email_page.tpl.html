@@ -1,0 +1,325 @@
+<title>JDF Email Templates</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap">
+<style>
+/* Layout: a working bench. Template list on the left, one live email preview on the right, then the sending plan as a plain document. */
+:root {
+  --bg: #f3f5f9; --surface: #ffffff; --stage: #e6eaf2; --ink: #0b1329; --text: #2a3550; --muted: #5b6680;
+  --line: #d9dfeb; --navy: #0b1329; --on-navy: #ffffff; --on-navy-muted: #b9c4dc;
+  --gold: #d97706; --gold-text: #a85a04; --gold-soft: #fdf1dc; --alert: #b42318; --alert-soft: #fdecea;
+  --head: 'Outfit', 'Inter', system-ui, sans-serif; --body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, 'SF Mono', Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #070d1e; --surface: #0f1830; --stage: #050a17; --ink: #f1f4fa; --text: #cdd5e6; --muted: #94a1bd;
+  --line: #24304f; --navy: #16224a; --on-navy: #ffffff; --on-navy-muted: #b9c4dc;
+  --gold: #f0a020; --gold-text: #f5b041; --gold-soft: #2a2110; --alert: #ff8a7a; --alert-soft: #2b1512; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #070d1e; --surface: #0f1830; --stage: #050a17; --ink: #f1f4fa; --text: #cdd5e6; --muted: #94a1bd;
+  --line: #24304f; --navy: #16224a; --on-navy: #ffffff; --on-navy-muted: #b9c4dc;
+  --gold: #f0a020; --gold-text: #f5b041; --gold-soft: #2a2110; --alert: #ff8a7a; --alert-soft: #2b1512; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--text); font-family: var(--body); font-size: 15px; line-height: 1.6; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-block: 0; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--head); color: var(--ink); text-wrap: balance; margin: 0; line-height: 1.15; }
+a { color: var(--gold-text); }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.top { background: var(--navy); color: var(--on-navy); border-bottom: 4px solid var(--gold); }
+.top .wrap { padding-block: 36px 32px; display: flex; flex-direction: column; gap: 12px; }
+.kicker { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; font-weight: 700; color: var(--gold); }
+.top h1 { color: var(--on-navy); font-size: clamp(28px, 4.2vw, 44px); font-weight: 800; }
+.top p { margin: 0; max-width: 66ch; color: var(--on-navy-muted); font-size: 16px; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 22px; padding-top: 6px; font-size: 13px; color: var(--on-navy-muted); }
+.facts b { color: var(--on-navy); font-variant-numeric: tabular-nums; }
+
+main.wrap { padding-block: 28px 64px; display: flex; flex-direction: column; gap: 56px; }
+.bench { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 24px; align-items: start; }
+.list { display: flex; flex-direction: column; gap: 4px; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); }
+.list h2, .sec-h { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; font-family: var(--body); font-weight: 700; color: var(--muted); padding: 0 0 8px; }
+.pick { all: unset; cursor: pointer; display: grid; grid-template-columns: 26px 1fr; gap: 2px 8px; padding: 10px 12px; border-radius: 8px; border: 1px solid transparent; }
+.pick:hover { background: var(--surface); }
+.pick[aria-pressed="true"] { background: var(--surface); border-color: var(--line); box-shadow: inset 3px 0 0 var(--gold); }
+.pick:focus-visible { outline: 2px solid var(--gold); }
+.pick .n { font-family: var(--mono); font-size: 12px; color: var(--muted); padding-top: 3px; }
+.pick .t { font-weight: 600; color: var(--ink); line-height: 1.3; }
+.pick .k { grid-column: 2; font-size: 12px; color: var(--muted); }
+
+.view { min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.meta { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.meta h3 { font-size: 22px; font-weight: 700; }
+.meta dl { margin: 0; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 6px 14px; }
+.meta dt { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding-top: 3px; }
+.meta dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.meta dd.subj { font-weight: 600; }
+.badge { display: inline-block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--gold-soft); color: var(--gold-text); }
+.tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.tags code { font-family: var(--mono); font-size: 11.5px; padding: 1px 6px; border-radius: 4px; background: var(--bg); border: 1px solid var(--line); color: var(--text); }
+.note { font-size: 13px; color: var(--muted); border-left: 3px solid var(--gold); padding-left: 10px; }
+
+.bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button { all: unset; cursor: pointer; padding: 7px 13px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--navy); color: var(--on-navy); }
+.seg button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.copy { all: unset; cursor: pointer; padding: 8px 16px; border-radius: 8px; background: var(--gold); color: #0b1329; font-weight: 700; font-size: 13px; }
+.copy:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.file { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-left: auto; overflow-wrap: anywhere; }
+.stage { background: var(--stage); border: 1px solid var(--line); border-radius: 10px; padding: 18px 0; display: flex; justify-content: center; }
+.stage iframe { border: 0; width: 100%; max-width: 660px; height: 900px; background: #eef1f6; display: block; transition: max-width .25s ease; }
+.stage.phone iframe { max-width: 390px; border-radius: 22px; box-shadow: 0 0 0 8px var(--navy); margin-block: 8px; }
+@media (prefers-reduced-motion: reduce) { .stage iframe { transition: none; } }
+#src { width: 100%; height: 180px; font-family: var(--mono); font-size: 12px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+.hint { font-size: 13px; color: var(--muted); margin: 0; }
+
+.plan { display: flex; flex-direction: column; gap: 36px; }
+.plan > header { display: flex; flex-direction: column; gap: 8px; border-top: 4px solid var(--gold); padding-top: 22px; }
+.plan > header h2 { font-size: clamp(24px, 3vw, 32px); font-weight: 800; }
+.plan > header p { margin: 0; max-width: 66ch; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 32px 40px; }
+.blk { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.blk h3 { font-size: 19px; font-weight: 700; }
+.blk p { margin: 0; max-width: 62ch; }
+.blk ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 7px; max-width: 62ch; }
+.blk li::marker { color: var(--gold); }
+.blk strong { color: var(--ink); }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table.map { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 14px; }
+table.map th { text-align: left; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 11px 14px; border-bottom: 1px solid var(--line); }
+table.map td { padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.map tr:last-child td { border-bottom: 0; }
+table.map td:first-child { color: var(--ink); font-weight: 600; }
+.need { background: var(--navy); color: var(--on-navy-muted); border-radius: 12px; padding: 24px 26px; display: flex; flex-direction: column; gap: 12px; }
+.need h3 { color: var(--on-navy); font-size: 20px; }
+.need ol { margin: 0; padding-left: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px 36px; }
+.need li::marker { color: var(--gold); font-weight: 700; }
+.need b { color: var(--on-navy); }
+.flag { background: var(--alert-soft); color: var(--alert); border-radius: 8px; padding: 10px 14px; font-size: 14px; max-width: 80ch; }
+
+@media (max-width: 860px) {
+  .bench { grid-template-columns: minmax(0, 1fr); }
+  .list { position: static; flex-direction: row; overflow-x: auto; padding-bottom: 6px; }
+  .list h2 { display: none; }
+  .pick { flex: 0 0 210px; border-color: var(--line); background: var(--surface); }
+  .meta dl { grid-template-columns: minmax(0, 1fr); gap: 0 0; }
+  .meta dd { padding-bottom: 8px; }
+  .file { margin-left: 0; width: 100%; }
+}
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <div class="kicker">JDF Public Safety &middot; Email program</div>
+    <h1>Nine emails, written and ready to wire up</h1>
+    <p>Every message the website needs to send once it starts collecting donors, subscribers and reports. Each one is a finished, table-based HTML file with merge tags. Pick a template, check it at desktop and phone width, and copy the source.</p>
+    <div class="facts">
+      <span><b>9</b> templates</span><span><b>5</b> triggered by a site action, <b>3</b> scheduled broadcasts, <b>1</b> internal</span><span>Built for Gmail, Apple Mail and Outlook</span><span>No sends yet. Nothing is connected.</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="bench" aria-label="Template previews">
+    <nav class="list" id="list" aria-label="Templates"><h2>Templates</h2></nav>
+    <div class="view">
+      <div class="meta">
+        <div><span class="badge" id="m-kind"></span></div>
+        <h3 id="m-name"></h3>
+        <dl>
+          <dt>Subject</dt><dd class="subj" id="m-subject"></dd>
+          <dt>Preheader</dt><dd id="m-pre"></dd>
+          <dt>Fires</dt><dd id="m-fires"></dd>
+        </dl>
+        <div class="note" id="m-note"></div>
+        <div class="tags" id="m-tags" aria-label="Merge tags used"></div>
+      </div>
+      <div class="bar">
+        <div class="seg" role="group" aria-label="Preview width">
+          <button type="button" id="w-desktop" aria-pressed="true">Desktop</button>
+          <button type="button" id="w-phone" aria-pressed="false">Phone</button>
+        </div>
+        <div class="seg" role="group" aria-label="Preview content">
+          <button type="button" id="d-sample" aria-pressed="true">Sample values</button>
+          <button type="button" id="d-tags" aria-pressed="false">Merge tags</button>
+        </div>
+        <button type="button" class="copy" id="copy">Copy HTML</button>
+        <span class="file" id="m-file"></span>
+      </div>
+      <textarea id="src" hidden readonly aria-label="Template HTML source"></textarea>
+      <div class="stage" id="stage"><iframe id="frame" title="Email preview"></iframe></div>
+      <p class="hint">Sample values are made up for the preview only. Figures that must come from JDF records (hours, sweeps, calls, amount raised) stay as visible merge tags so nobody mistakes a sample for a real number. The progress bar is drawn half full for layout; its real width comes from <code>{{phase1_percent}}</code>. Copy HTML always gives the raw template with merge tags.</p>
+    </div>
+  </section>
+
+  <section class="plan" aria-label="Sending plan">
+    <header>
+      <div class="kicker">Plan</div>
+      <h2>How these get sent, and what has to exist first</h2>
+      <p>The site collects nothing today: forms show a success message and discard the data, and Donate hands off to Square with no record on our side. These emails only work once there is a database row behind each one.</p>
+    </header>
+
+    <div class="cols">
+      <div class="blk">
+        <h3>Sending stack</h3>
+        <ul>
+          <li><strong>Resend now.</strong> One API key in the Vercel environment and a small serverless function per form. It is the fastest path from a static site to real transactional email.</li>
+          <li><strong>Works before the domain is ready.</strong> Resend's test sender delivers to the account owner's inbox, which is enough to prove every template on a preview deployment.</li>
+          <li><strong>Sending from @lajdf.com needs DNS access.</strong> Three records: SPF, DKIM and DMARC. Without them, donor receipts land in spam or get rejected.</li>
+          <li><strong>Broadcasts</strong> (briefing, appeal, year-end) go through Resend Audiences so unsubscribes are handled for us.</li>
+          <li><strong>GoHighLevel later, only if needed.</strong> It earns its place when JDF wants donor pipelines, SMS or call tracking. Contacts can sync from the database at that point.</li>
+        </ul>
+      </div>
+      <div class="blk">
+        <h3>List and consent</h3>
+        <ul>
+          <li><strong>Collect:</strong> email, first and last name, phone (optional), an anonymous flag, and the source page or form.</li>
+          <li><strong>SMS consent is its own checkbox,</strong> unchecked by default, with the disclosure text beside it. A phone number alone is not permission to text.</li>
+          <li><strong>Double opt-in for the newsletter.</strong> A two-line confirm email first; the welcome goes out after the click. Donors are added as donors, and offered the newsletter rather than enrolled silently.</li>
+          <li><strong>Every marketing email carries</strong> an unsubscribe link and a physical mailing address (CAN-SPAM), plus the one-click List-Unsubscribe header Gmail and Yahoo now expect.</li>
+          <li><strong>Receipts and confirmations are transactional.</strong> No unsubscribe link, and no fundraising content inside them.</li>
+          <li><strong>Reporter privacy.</strong> Report data lives in its own table with tighter access than the donor list, and is never used for marketing.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="blk">
+      <h3>Trigger map</h3>
+      <div class="scroll">
+        <table class="map">
+          <thead><tr><th>What happens on the site</th><th>Email to the person</th><th>Email to staff</th><th>Saved to</th></tr></thead>
+          <tbody>
+            <tr><td>One-time donation succeeds</td><td>Donation thank-you and receipt</td><td>Internal notification</td><td>donors, donations</td></tr>
+            <tr><td>Monthly gift starts</td><td>Monthly donor welcome</td><td>Internal notification</td><td>donors, subscriptions</td></tr>
+            <tr><td>Monthly gift renews</td><td>Receipt (same template, gift type Monthly)</td><td>None</td><td>donations</td></tr>
+            <tr><td>Newsletter form submitted</td><td>Confirm request, then Newsletter welcome</td><td>None</td><td>contacts</td></tr>
+            <tr><td>Report a Concern submitted</td><td>Report confirmation (if email given)</td><td>Internal notification, marked urgent</td><td>reports</td></tr>
+            <tr><td>Training or volunteer signup</td><td>Sign-up confirmation</td><td>Internal notification</td><td>signups</td></tr>
+            <tr><td>Contact form submitted</td><td>Short auto-reply (reuse the confirmation layout)</td><td>Internal notification</td><td>messages</td></tr>
+            <tr><td>First week of the month</td><td>Monthly safety briefing</td><td>None</td><td>broadcast log</td></tr>
+            <tr><td>Before the High Holidays</td><td>Campaign appeal</td><td>None</td><td>broadcast log</td></tr>
+            <tr><td>December, or 11 months after last gift</td><td>Year-end impact note</td><td>None</td><td>broadcast log</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="cols">
+      <div class="blk">
+        <h3>Ideas nobody asked for yet</h3>
+        <ul>
+          <li><strong>Shabbat-eve coverage note.</strong> A three-line Friday email: units are out, here is the hotline, Shabbat shalom. Short, regular, and it reminds people the work is happening.</li>
+          <li><strong>Zone alerts.</strong> An opt-in by street or zone so people hear about something near them, and only that.</li>
+          <li><strong>Donor wall with an anonymous option.</strong> The recognition field in the receipt already carries the choice.</li>
+          <li><strong>Dedications.</strong> In honor of, in memory of, with an optional notice sent to the family.</li>
+          <li><strong>Matching-gift weeks.</strong> One donor matches every gift for seven days. The appeal template takes this with a changed headline and band.</li>
+          <li><strong>Annual giving statement.</strong> One email each January listing the year's gifts for tax records.</li>
+          <li><strong>Quarterly briefing for the board and major donors.</strong> Built from the deck's own measures: hours deployed, cost per hour, share to program services, Phase I progress.</li>
+        </ul>
+      </div>
+      <div class="blk">
+        <h3>What is a placeholder right now</h3>
+        <p class="flag">Do not send the receipt, monthly welcome or year-end note until the tax line is replaced. They do not claim tax-exempt status; they hold a marked box where that statement goes.</p>
+        <ul>
+          <li><strong>Giving levels</strong> are chai multiples: $18, $36, $180, $360, $618, $1,800, $3,600. The hour equivalents are arithmetic from the deck's $90.50 per deployed hour. The price of a sponsored patrol day is not known yet.</li>
+          <li><strong>Monthly and yearly figures</strong> are merge tags. Dispatch has to supply them before each send.</li>
+          <li><strong>Signature</strong> is a merge tag. It should be a named person once David decides who signs.</li>
+          <li><strong>Testimonials</strong> are left out on purpose until real ones from rabbis and community leaders are recorded.</li>
+          <li><strong>Manage or cancel link</strong> for monthly gifts depends on Square access.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="need">
+      <h3>Needed from David and Armand</h3>
+      <ol>
+        <li><b>Resend access:</b> an API key or an invite to the account.</li>
+        <li><b>DNS access</b> for lajdf.com, or someone who will add three records.</li>
+        <li><b>The from-address</b> and reply-to, for example info@lajdf.com.</li>
+        <li><b>A physical mailing address</b> for the footer.</li>
+        <li><b>Legal entity name, EIN and tax status,</b> with the exact receipt wording.</li>
+        <li><b>Real costs for giving levels:</b> a patrol day, a K-9 sweep, a month of dispatch.</li>
+        <li><b>Square access</b> so a payment can trigger the receipt.</li>
+        <li><b>A staff inbox</b> for internal notifications, and who is on call for reports.</li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<script type="application/json" id="data">/*__DATA__*/</script>
+<script>
+(function () {
+  var D = JSON.parse(document.getElementById('data').textContent);
+  var T = D.templates, cur = 0, phone = false, sample = true;
+  var $ = function (id) { return document.getElementById(id); };
+  var KIND = { transactional: 'Transactional', marketing: 'Marketing, with unsubscribe', internal: 'Internal, to staff' };
+  var list = $('list');
+
+  T.forEach(function (t, i) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'pick'; b.id = 'pick-' + t.id;
+    b.innerHTML = '<span class="n">' + (i + 1) + '</span><span class="t"></span><span class="k"></span>';
+    b.querySelector('.t').textContent = t.name;
+    b.querySelector('.k').textContent = KIND[t.kind];
+    b.addEventListener('click', function () { cur = i; render(); });
+    list.appendChild(b);
+  });
+
+  function fill(s, all) {
+    return s.replace(/\{\{(\w+)\}\}/g, function (m, k) {
+      if (k === 'phase1_percent') return D.sample[k];
+      return all && D.sample[k] != null ? D.sample[k] : m;
+    });
+  }
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+
+  function render() {
+    var t = T[cur];
+    list.querySelectorAll('.pick').forEach(function (b, i) { b.setAttribute('aria-pressed', i === cur ? 'true' : 'false'); });
+    $('m-kind').textContent = KIND[t.kind];
+    $('m-name').textContent = t.name;
+    $('m-subject').textContent = fill(t.subject, sample);
+    $('m-pre').textContent = fill(t.preheader, sample);
+    $('m-fires').textContent = t.fires;
+    $('m-note').textContent = t.note; $('m-note').hidden = !t.note;
+    $('m-file').textContent = 'emails/' + t.file + ' · ' + (t.bytes / 1024).toFixed(1) + ' KB';
+    $('m-tags').innerHTML = t.tags.map(function (x) { return '<code>{{' + esc(x) + '}}</code>'; }).join('');
+    $('src').hidden = true; $('copy').textContent = 'Copy HTML';
+    var doc = fill(t.html, sample).split(D.logoUrl).join(D.logoData)
+      .replace('</head>', '<style>a{pointer-events:none}html{overflow:hidden}</style></head>');
+    var f = $('frame');
+    f.onload = size;
+    f.srcdoc = doc;
+    $('stage').classList.toggle('phone', phone);
+    $('w-desktop').setAttribute('aria-pressed', String(!phone)); $('w-phone').setAttribute('aria-pressed', String(phone));
+    $('d-sample').setAttribute('aria-pressed', String(sample)); $('d-tags').setAttribute('aria-pressed', String(!sample));
+  }
+  function size() {
+    var f = $('frame');
+    try { f.style.height = '200px'; f.style.height = f.contentDocument.documentElement.scrollHeight + 'px'; }
+    catch (e) { f.style.height = '1400px'; }
+  }
+  $('w-desktop').addEventListener('click', function () { phone = false; render(); });
+  $('w-phone').addEventListener('click', function () { phone = true; render(); });
+  $('d-sample').addEventListener('click', function () { sample = true; render(); });
+  $('d-tags').addEventListener('click', function () { sample = false; render(); });
+  $('stage').addEventListener('transitionend', size);
+  window.addEventListener('resize', size);
+
+  $('copy').addEventListener('click', function () {
+    var html = T[cur].html, btn = $('copy');
+    function fallback() {
+      var ta = $('src'); ta.value = html; ta.hidden = false; ta.focus(); ta.select();
+      btn.textContent = 'Selected below. Press Ctrl or Cmd + C';
+    }
+    try {
+      navigator.clipboard.writeText(html).then(function () {
+        btn.textContent = 'Copied';
+        setTimeout(function () { btn.textContent = 'Copy HTML'; }, 1800);
+      }, fallback);
+    } catch (e) { fallback(); }
+  });
+
+  render();
+})();
+</script>
