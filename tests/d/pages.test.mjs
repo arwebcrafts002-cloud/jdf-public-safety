@@ -20,7 +20,7 @@ for (const p of PAGES) {
   if (/class="x-stats"/.test(b)) statPages++;
   // 5. no fours
   ok(!/class="grid four|card-grid four/.test(b), `${p}: four-up grid`);
-  ok(!/zero tolerance|special forces|firearms safety|Secure and confidential/i.test(b), `${p}: removed claim back`);
+  ok(!/Matching gifts|check with your HR/i.test(b), `${p}: matching-gifts line back`);
   // 6. 911 first on reporting pages and band present
   if (p !== 'founders') ok(/class="x-911"/.test(b) && /href="tel:911"/.test(b), `${p}: no 911 band`);
   // 7. shared header and footer untouched: compare to git HEAD
@@ -39,6 +39,21 @@ ok((cn.match(/Video coming soon/g) || []).length === 3, 'testimonial slots chang
 // programs mention self-defense, kids, women
 const pr = fs.readFileSync('programs.html', 'utf8');
 ok(/Self-defense/.test(pr) && /kids/i.test(pr) && /women/i.test(pr), 'programs: self-defense missing');
+// lane E: confirmed claims restored
+const has = (f, re, m) => ok(re.test(fs.readFileSync(f, 'utf8')), m);
+has('training.html', /led by current and former special forces operators/i, 'training: special forces hero');
+has('training.html', /<summary>Who leads the training\?/, 'training: who leads FAQ');
+has('training.html', /Firearms safety<i>/, 'training: firearms track');
+has('training.html', /Special forces instructors/, 'training: SF fact card');
+has('programs.html', /special forces operators/, 'programs: special forces');
+has('programs.html', /Firearms safety/, 'programs: firearms');
+has('programs.html', /advisory-board\.html/, 'programs: advisory board card');
+has('index.html', /Units on patrol in Zone 1 right now/, 'index: units on patrol');
+has('report-concern.html', /trained professionals will evaluate every report seriously and discreetly/, 'report-concern: evaluate line');
+has('report-concern.html', /Secure and confidential/, 'report-concern: secure');
+has('contact.html', /Secure and confidential/, 'contact: secure');
+has('operational-models.html', /Every alternative covers a piece/, 'op-models: alternatives');
+has('advisory-board.html', /OUR ADVISORY BOARD/, 'advisory-board: content restored');
 // header/footer unchanged vs HEAD
 import { execSync } from 'node:child_process';
 const hf = h => h.slice(0, h.indexOf('<main')) + h.slice(h.indexOf('</main>'));
