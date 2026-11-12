@@ -1,8 +1,13 @@
 // Offline checks for lane D page bodies. Plain node, no dependencies.
 import fs from 'node:fs';
 const PAGES = ['index','about','programs','training','support','contact','community-network','operational-models','operational-procedures','technology','advisory-board','report-concern','founders'];
+// Lane O: the member app has its own shell (app bar, 911 footer line, phone tab bar) instead of the shared header and
+// footer, so these pages are deliberately left out of the shared-shell checks below. trainings.html only forwards to
+// account.html#classes. Their own checks are in tests/o/.
+const APP_PAGES = ['account', 'trainings'];
 let fail = 0;
 const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); } };
+ok(!PAGES.some((p) => APP_PAGES.includes(p)), 'member app pages are not checked against the shared shell');
 const body = h => h.slice(h.indexOf('<main'), h.indexOf('</main>') + 7);
 let statPages = 0;
 for (const p of PAGES) {
