@@ -176,6 +176,8 @@ create table if not exists registrations (
 );
 alter table registrations add column if not exists promoted_at      timestamptz;
 alter table registrations add column if not exists reminder_sent_at timestamptz;
+-- QA L5: how many times this member has registered for this session after cancelling. Capped in register_for_session().
+alter table registrations add column if not exists signup_count integer not null default 1;
 create index if not exists registrations_session_status_idx on registrations (session_id, status);
 
 -- When the address of a session becomes visible to its confirmed members. PostgREST exposes this as a
@@ -297,12 +299,22 @@ begin
   select count(*) into v_taken from registrations where session_id = p_session and status = 'confirmed';
   v_status := case when v_taken < v_cap then 'confirmed' else 'waitlist' end;
 
+  -- QA L5: a member who keeps cancelling and re-registering would trigger a confirmation email to themselves and
+  -- staff every cycle. At most 3 sign-ups per member per session; after that they ask staff.
+  if exists (select 1 from registrations where session_id = p_session and user_id = auth.uid()
+                and status = 'cancelled' and signup_count >= 3) then
+    raise exception 'too_many_attempts';
+  end if;
+
   insert into registrations (session_id, user_id, status, payment_status)
   values (p_session, auth.uid(), v_status, case when v_price > 0 then 'unpaid' else 'not_required' end)
   on conflict (session_id, user_id) do update
     set status = excluded.status,
         payment_status = case when registrations.payment_status = 'paid' then 'paid' else excluded.payment_status end,
-        notified_at = null,
+        -- QA L5: coming back from a cancel does not re-arm the confirmation email; it was already sent once.
+        -- A waitlist row that has not been told anything yet (notified_at null) still gets its first email.
+        notified_at = case when registrations.status = 'cancelled' then registrations.notified_at else null end,
+        signup_count = registrations.signup_count + case when registrations.status = 'cancelled' then 1 else 0 end,
         promoted_at = null,
         reminder_sent_at = null,
         created_at = case when registrations.status = 'cancelled' then now() else registrations.created_at end

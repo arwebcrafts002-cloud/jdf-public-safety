@@ -30,6 +30,7 @@
     ? 'https://sandbox.web.squarecdn.com/v1/square.js'
     : 'https://web.squarecdn.com/v1/square.js';
   var sdkPromise = null;
+  var payments = null;   // the Square payments object made by mount(); verifyBuyer() lives on it
   var attemptKey = null; // one idempotency key per donation attempt, reused on retry
   var lastToken = null;  // the card token of an attempt whose outcome is unknown; a retry must reuse it with the same key
 
@@ -85,7 +86,6 @@
     attemptKey = uuid();
 
     return loadSdk().then(function (Square) {
-      var payments;
       try {
         payments = Square.payments(cfg.SQUARE_APPLICATION_ID, cfg.SQUARE_LOCATION_ID);
       } catch (e) {
@@ -141,18 +141,60 @@
       page: location.pathname
     };
 
+    return verify(opts).then(function (vt) {
+      if (vt) body.verificationToken = vt;
+      return send(body);
+    });
+  }
+
+  // QA H2: buyer verification (SCA / 3-D Secure). Square may show the bank's challenge in a pop-up. The result
+  // goes to the server with the payment. The same token is reused on a retry of the same attempt.
+  var lastVerification = null;
+  function field(name) {
+    var el = document.querySelector('[name="' + name + '"]');
+    return el && typeof el.value === 'string' ? el.value.trim() : '';
+  }
+  function verify(opts) {
+    if (lastVerification && lastVerification.token === opts.token) return Promise.resolve(lastVerification.value);
+    if (!payments || typeof payments.verifyBuyer !== 'function') {
+      return Promise.reject(fail('The secure card form could not confirm your card. Please refresh the page and try again.', 'verify_unavailable'));
+    }
+    var pressed = document.querySelector('[data-freq][aria-pressed="true"]');
+    var monthly = (opts.frequency || (pressed && pressed.getAttribute('data-freq'))) === 'monthly';
+    var billing = opts.billing || {};
+    var details = {
+      amount: Number(opts.amount).toFixed(2),
+      currencyCode: 'USD',
+      intent: monthly ? 'STORE' : 'CHARGE',
+      billingContact: {
+        givenName: billing.givenName || field('first_name') || 'Donor',
+        familyName: billing.familyName || field('last_name') || 'Donor',
+        email: billing.email || field('email') || undefined
+      }
+    };
+    return payments.verifyBuyer(opts.token, details).then(function (r) {
+      var v = r && (typeof r === 'string' ? r : r.token);
+      if (!v) throw fail('Your bank could not confirm this card. Please try another card or contact your bank.', 'verify_failed');
+      lastVerification = { token: opts.token, value: v };
+      return v;
+    }, function () {
+      throw fail('Your bank could not confirm this card. Please try another card or contact your bank.', 'verify_failed');
+    });
+  }
+
+  function send(body) {
     return fetch(PAY_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (json) {
-          if (res.ok && json.ok) { attemptKey = null; lastToken = null; return json; }
+          if (res.ok && json.ok) { attemptKey = null; lastToken = null; lastVerification = null; return json; }
           if (res.status === 503) throw fail('Card payments are not switched on yet.', 'not_configured');
           if (json.error === 'card_declined') {
             // A card token works once. The caller must tokenize again; a fresh key is right because nothing was charged.
             attemptKey = uuid();
-            lastToken = null;
+            lastToken = null; lastVerification = null;
             throw fail(json.message || 'Your card was declined. Please try another card or contact your bank.', 'card_declined');
           }
-          if (json.error === 'invalid_fields') { attemptKey = uuid(); lastToken = null; }
+          if (json.error === 'invalid_fields') { attemptKey = uuid(); lastToken = null; lastVerification = null; }
           if (json.error === 'invalid_fields') throw fail(json.message || 'Please check the amount and your details.', 'invalid_fields');
           throw fail('We could not confirm your payment. Before trying again, check your email for a receipt, or call (213) 260-0061.', 'unknown_outcome');
         });

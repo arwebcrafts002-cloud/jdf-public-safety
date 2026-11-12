@@ -332,9 +332,10 @@
   transform: translateY(140%); transition: transform .5s var(--x-ease);
 }
 .x-sticky.is-on { transform: none; }
-.x-sticky a { flex: 1; text-align: center; padding: 13px 10px; border-radius: 11px; font: 900 12.5px var(--font-head); letter-spacing: .08em; text-transform: uppercase; }
-.x-sticky a:first-child { background: linear-gradient(135deg, #e59a0e, #b87403); color: #fff; flex: 1.6; }
-.x-sticky a:last-child { color: #fff; border: 1px solid rgba(255, 255, 255, .25); }
+.x-sticky a { flex: 1; text-align: center; padding: 13px 6px; border-radius: 11px; font: 900 12px var(--font-head); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.x-sticky .s-911 { background: #b91c1c; color: #fff; }
+.x-sticky .s-hot { color: #fff; border: 1px solid rgba(255, 255, 255, .25); }
+.x-sticky .s-don { background: linear-gradient(135deg, #e59a0e, #b87403); color: #fff; }
 
 /* ============================================================
    DONATE PAGE
@@ -470,6 +471,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .x-hero-bg, .x-ticker-track, .x-map .zone, .x-map .sweep, .x-route::after, .x-911 { animation: none !important; }
+  /* QA L12: these are transitions, which the animation rule above does not stop. */
+  .x-fund i::after { transition: none; transform: none; }
+  .x-sticky { transition: none; }
 }
 
 /* ---------- Header fit between tablet and wide desktop ------- */
@@ -542,3 +546,12 @@ a.op-step:focus-visible { outline: 3px solid var(--x-gold); outline-offset: 3px;
 .op-step .sub { font-size: 12px; color: #64748b; text-align: center; line-height: 1.4; font-weight: 500; text-transform: none; letter-spacing: 0; }
 @media (max-width: 760px) { .op-steps { flex-direction: column; align-items: stretch; } .op-arrow { transform: rotate(90deg); align-self: center; } }
 .x-lead-note { font-size: 14px; color: #64748b; margin: 18px 0 0; }
+
+/* ---------- Red 911 button in the mobile menu (QA M2) ------------
+   Used by the header change in docs/lanes/I-header.md. Harmless until that markup is added to the pages. */
+.mobile-nav-cta .mobile-911 {
+  display: block; margin-bottom: 10px; padding: 14px 16px; border-radius: 12px; text-align: center;
+  background: #b91c1c; color: #fff; border: 1px solid #991b1b;
+  font: 900 15px var(--font-head); letter-spacing: .08em; text-transform: uppercase;
+}
+.mobile-nav-cta .mobile-911:hover, .mobile-nav-cta .mobile-911:focus-visible { background: #991b1b; color: #fff; }

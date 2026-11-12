@@ -45,9 +45,12 @@
 .w-done p { color: var(--slate-600); font-size: 15px; margin: 6px 0 16px; }
 .w-again { all: unset; cursor: pointer; color: #b45309; font-weight: 800; text-decoration: underline; font-size: 14px; }
 
-/* Sit above the sticky mobile give bar. */
+/* Sit above the sticky mobile bar (QA L17), but only on pages that have one (motion.js adds body.has-sticky).
+   .is-away hides the button while the donate form is on screen, where it covered the amount tiles. */
 @media (max-width: 980px) {
-  .w-root { right: 14px; bottom: 86px; }
+  .w-root { right: 14px; bottom: 20px; }
+  body.has-sticky .w-root { bottom: 86px; }
+  .w-root.is-away:not(.is-open) { display: none; }
   .w-fab span { display: none; }
   .w-fab { padding: 13px; }
 }

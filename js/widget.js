@@ -47,6 +47,13 @@
     if (yes) setTimeout(function () { form.elements.message.focus(); }, 60); else fab.focus();
   }
   fab.addEventListener('click', function () { open(panel.hidden); });
+  // QA L17: on phones the button covered the amount tiles of the donate form. Hide it while the form is in view.
+  var giveForm = document.getElementById('give');
+  if (giveForm && 'IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) {
+      root.classList.toggle('is-away', entries[0].isIntersecting);
+    }).observe(giveForm);
+  }
   root.querySelector('.w-x').addEventListener('click', function () { open(false); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) open(false); });
   root.querySelector('.w-again').addEventListener('click', function () { done.hidden = true; form.hidden = false; form.reset(); note.textContent = ''; });

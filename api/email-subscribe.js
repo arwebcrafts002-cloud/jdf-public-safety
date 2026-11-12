@@ -8,9 +8,26 @@
  */
 const { startSubscription, validEmail } = require('./_lib/email.js');
 
+// QA H2/M3: browser-only JSON endpoint. Cross-site form posts (text/plain, urlencoded, multipart) are refused, and
+// an Origin that is not one of our sites is refused. A real browser always sends Origin on a POST; on Vercel a
+// missing Origin or Content-Type is therefore refused too. Off Vercel (local tests) both may be absent.
+const ALLOWED_ORIGINS = ['https://www.lajdf.com', 'https://lajdf.com', 'https://jdf-preview.vercel.app'];
+const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+function requestGuard(req) {
+  const h = (req && req.headers) || {};
+  const strict = !!process.env.VERCEL || process.env.REQUIRE_ORIGIN === '1';
+  const origin = h.origin;
+  if (origin ? !(ALLOWED_ORIGINS.includes(origin) || LOCAL_ORIGIN.test(origin)) : strict) return { status: 403, error: 'bad_origin' };
+  const ct = String(h['content-type'] || '').split(';')[0].trim().toLowerCase();
+  if (ct ? ct !== 'application/json' : (strict || !req.body || typeof req.body !== 'object' || Buffer.isBuffer(req.body))) return { status: 415, error: 'json_only' };
+  return null;
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ ok: false }); }
+  const blocked = requestGuard(req);
+  if (blocked) return res.status(blocked.status).json({ ok: false, error: blocked.error });
   let b = req.body;
   if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = {}; } }
   b = b && typeof b === 'object' ? b : {};
@@ -24,3 +41,4 @@ module.exports = async (req, res) => {
   if (!r.ok) return res.status(502).json({ ok: false, error: 'failed' });
   return res.status(200).json({ ok: true, pending: true });
 };
+module.exports._test = { requestGuard };
