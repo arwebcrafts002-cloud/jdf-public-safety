@@ -4,3 +4,4 @@
 *.ico binary
 *.webp binary
 *.pdf binary
+.well-known/* -text
