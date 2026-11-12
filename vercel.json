@@ -91,6 +91,9 @@
     },
     "api/email-cron.js": {
       "maxDuration": 60
+    },
+    "api/admin-square-sync.js": {
+      "maxDuration": 60
     }
   }
 }
