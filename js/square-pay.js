@@ -188,6 +188,8 @@
         return res.json().catch(function () { return {}; }).then(function (json) {
           if (res.ok && json.ok) { attemptKey = null; lastToken = null; lastVerification = null; return json; }
           if (res.status === 503) throw fail('Card payments are not switched on yet.', 'not_configured');
+          // The site firewall answers 403/429 before our code runs, so nothing was charged.
+          if ((res.status === 403 || res.status === 429) && !json.error) throw fail('Too many attempts from this connection. Please wait a few minutes and try again, or call (213) 260-0061.', 'rate_limited');
           if (json.error === 'card_declined') {
             // A card token works once. The caller must tokenize again; a fresh key is right because nothing was charged.
             attemptKey = uuid();

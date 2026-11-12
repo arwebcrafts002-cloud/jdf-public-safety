@@ -549,9 +549,9 @@ a.op-step:focus-visible { outline: 3px solid var(--x-gold); outline-offset: 3px;
 
 /* ---------- Red 911 button in the mobile menu (QA M2) ------------
    Used by the header change in docs/lanes/I-header.md. Harmless until that markup is added to the pages. */
-.mobile-nav-cta .mobile-911 {
+.mobile-nav .mobile-911, .mobile-nav-cta .mobile-911 {
   display: block; margin-bottom: 10px; padding: 14px 16px; border-radius: 12px; text-align: center;
   background: #b91c1c; color: #fff; border: 1px solid #991b1b;
   font: 900 15px var(--font-head); letter-spacing: .08em; text-transform: uppercase;
 }
-.mobile-nav-cta .mobile-911:hover, .mobile-nav-cta .mobile-911:focus-visible { background: #991b1b; color: #fff; }
+.mobile-nav .mobile-911:hover, .mobile-nav .mobile-911:focus-visible { background: #991b1b; color: #fff; }
