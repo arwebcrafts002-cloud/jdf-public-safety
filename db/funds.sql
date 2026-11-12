@@ -45,6 +45,11 @@ insert into giving_levels (slug, name, min_cents, items, shirt, sort) values
   ('founder',   'Founders Club',360000, 'Numbered challenge coin, lapel pin, Founders Wall plaque, plus hat, shirt, patch set and sticker', true, 10)
 on conflict (slug) do nothing;
 
+-- Estimated fair market value, in cents, of the thank-you items at each level (coin, pin, shirt, hat ...).
+-- Needed for the receipt: the deductible amount is the gift minus this value. Null until the accountant
+-- supplies it; a receipt for a gift with items then says the value is to be confirmed and staff are flagged.
+alter table giving_levels add column if not exists fmv_cents integer check (fmv_cents is null or fmv_cents >= 0);
+
 -- ---------- donation_settings (exactly one row) ------------------------------
 create table if not exists donation_settings (
   id                 boolean primary key default true check (id),

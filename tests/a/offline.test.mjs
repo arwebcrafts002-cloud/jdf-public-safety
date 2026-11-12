@@ -296,10 +296,11 @@ test('monthly: static-price variation per amount, subscription recorded, first p
     assert.equal(d.frequency, 'monthly'); assert.equal(d.status, 'completed'); assert.equal(d.founder_number, null);
     assert.equal(w.sent.filter((s) => s.template === 'donation-receipt').length, 1);
     assert.equal(w.sent.filter((s) => s.template === 'monthly-donor-welcome').length, 1);
-    // second month: receipt again (new payment), no second welcome
+    // second month: that month's thank-you (it is the receipt) instead of the receipt, no second welcome
     const bill2 = { ...bill, id: 'PAYM2', order_id: 'ORDM2' };
     await call(hook, webhookReq(paymentEvent(bill2, 'm2')));
-    assert.equal(w.sent.filter((s) => s.template === 'donation-receipt').length, 2);
+    assert.equal(w.sent.filter((s) => s.template === 'donation-receipt').length, 1);
+    assert.equal(w.sent.filter((s) => s.template === 'monthly-thanks-02').length, 1);
     assert.equal(w.sent.filter((s) => s.template === 'monthly-donor-welcome').length, 1);
     // same amount again reuses the cached variation
     const it2 = await makeIntent(w, { amount: 36, frequency: 'monthly', email: 'b@example.org' });

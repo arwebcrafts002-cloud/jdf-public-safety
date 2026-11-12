@@ -4,6 +4,10 @@
  * becomes paid (donations.status = 'completed'); the browser is never trusted for that. When a gift is
  * paid it sends the designed receipt exactly once, alerts staff, assigns a Founders seat for a
  * qualifying one-time gift, and for the first payment of a monthly gift also sends the monthly welcome.
+ * Later payments of a monthly gift (payment 2 onward, counted as completed donations on the subscription)
+ * get monthly-thanks-NN instead of the receipt: payment 2 sends 02, payment 12 sends 12, payment 13 cycles
+ * back to 02. Each of those templates carries that month's receipt facts, so it is the month's receipt.
+ * Receipt wording (goods or no goods, fair market value, signer) comes from api/_lib/statement.js.
  *
  * Event types handled: payment.created, payment.updated, refund.created, refund.updated,
  * invoice.payment_made, subscription.created, subscription.updated. Anything else is answered 200 and
@@ -78,6 +82,15 @@ async function sb(method, path, body, prefer) {
   return text ? JSON.parse(text) : [];
 }
 
+const S = require('./_lib/statement.js');   // receipt wording, signer, goods and fair-market-value text (lane F)
+
+/** Month N of a monthly gift (N >= 2) uses template monthly-thanks-NN. Twelve templates, 02 to 12; month 13 cycles back to 02. */
+const THANKS_FIRST = 2, THANKS_LAST = 12;
+function thanksTemplate(paymentNumber) {
+  const n = THANKS_FIRST + ((paymentNumber - THANKS_FIRST) % (THANKS_LAST - THANKS_FIRST + 1));
+  return 'monthly-thanks-' + String(n).padStart(2, '0');
+}
+
 /* ---------------------------------------------------------------- email (lane B's shared library) */
 let sendTemplateFn = null;
 function getSend() {
@@ -111,6 +124,25 @@ function cardLabel(payment) {
   return brand + ' ending ' + c.last_4;
 }
 
+/** Giving level row, with its estimated fair market value. Never throws: if giving_levels.fmv_cents does not exist
+    yet (db/funds.sql not applied) it is read without it, and if the table is unreadable the gift is treated as having no items. */
+async function givingLevel(slug) {
+  for (const cols of ['slug,items,fmv_cents', 'slug,items']) {
+    try { return (await sb('GET', 'giving_levels?select=' + cols + '&slug=eq.' + encodeURIComponent(slug)))[0] || null; } catch (e) { /* try fewer columns */ }
+  }
+  console.error('square-webhook: giving_levels unreadable, receipt for tier ' + slug + ' says no items');
+  return null;
+}
+async function fundName(slug) {
+  const fallback = S.fundLabel(slug);
+  try { const r = (await sb('GET', 'funds?select=label&slug=eq.' + encodeURIComponent(slug || 'general')))[0]; return (r && r.label) || fallback; } catch (e) { return fallback; }
+}
+/** The address the donor typed for their thank-you items, when there is one. Empty otherwise (the row then disappears). */
+function donorAddress(d) {
+  const line2 = [d.ship_city, [d.ship_state, d.ship_postal].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  return [d.ship_address1, d.ship_address2, line2].filter(Boolean).join(', ');
+}
+
 /**
  * Sends the receipt (and, for a first monthly payment, the welcome) and the staff alert, once per gift.
  * The claim is a single UPDATE that only succeeds while receipt_sent_at is null, so two deliveries racing
@@ -130,20 +162,41 @@ async function notifyOnce(donation, payment, seat) {
 
   const first = (donor && donor.first_name) || '';
   const full = [first, donor && donor.last_name].filter(Boolean).join(' ');
-  const receiptId = 'JDF-' + String(d.id).slice(0, 8).toUpperCase();
+  const receiptId = S.receiptId(d.id);
   const monthly = d.frequency === 'monthly';
   const dedication = d.dedication_type && d.dedication_name
     ? (d.dedication_type === 'honor' ? 'In honor of ' : 'In memory of ') + d.dedication_name : '';
+
+  // Which payment of the subscription is this? Completed gifts on it, this one included.
+  let paymentNumber = 1;
+  if (monthly && d.subscription_id) {
+    const done = await sb('GET', 'donations?select=id&subscription_id=eq.' + d.subscription_id + '&status=eq.completed');
+    paymentNumber = Math.max(1, done.filter((x) => x.id !== d.id).length + 1);
+  }
+  const renewal = monthly && !!d.subscription_id && paymentNumber >= 2;
+
+  // Goods and services wording. Monthly gifts never carry items. A one-time gift carries them only when the
+  // donor did not opt out and the giving level lists items.
+  const level = (!monthly && d.tier && d.merch_opt_out === false) ? await givingLevel(d.tier) : null;
+  const goods = S.goodsInfo({ amountCents: d.amount_cents, items: level ? level.items : '', fmvCents: level ? level.fmv_cents : null });
+  if (goods.unknownValue) console.error('square-webhook: receipt ' + receiptId + ' went out with the fair market value of thank-you items to be confirmed (set giving_levels.fmv_cents for ' + d.tier + ')');
+
   const data = {
-    first_name: first, amount: money(d.amount_cents), date: longDate(d.paid_at),
+    first_name: first, amount: money(d.amount_cents), date: longDate(d.paid_at), receipt_date: longDate(),
     frequency: monthly ? 'Monthly gift' : 'One-time gift', payment_method: cardLabel(payment), receipt_id: receiptId,
-    dedication, display_name: d.is_anonymous ? '' : full,
+    fund: await fundName(d.fund), full_name: full || to, donor_email: to, donor_phone: (donor && donor.phone) || '',
+    donor_address: donorAddress(d), dedication, display_name: d.is_anonymous ? '' : full,
     recognition: d.is_anonymous ? 'Anonymous, as you asked' : (full ? 'Listed as ' + full : ''),
+    goods_statement: goods.statement, goods_value: goods.goods_value, deductible_amount: goods.deductible_amount,
+    signer_name: S.SIGNER.name, signer_title: S.SIGNER.title,
   };
+  if (monthly) data.next_charge_date = nextMonth(d.paid_at);
   // The tax sentence is whatever the accountant approved. Unset: the key is not sent at all.
   if (process.env.RECEIPT_TAX_STATEMENT) data.tax_statement = process.env.RECEIPT_TAX_STATEMENT;
 
-  const r = await send({ template: 'donation-receipt', to, data, idempotencyKey: d.square_payment_id || d.id });
+  // A monthly renewal gets that month's thank-you, which is also its receipt. Everything else gets the receipt.
+  const template = renewal ? thanksTemplate(paymentNumber) : 'donation-receipt';
+  const r = await send({ template, to, data, idempotencyKey: d.square_payment_id || d.id });
   if (!r.ok) {
     await release();
     if (/not configured|library missing/i.test(String(r.error))) { console.error('square-webhook: receipt not sent: ' + r.error); return 'email_unavailable'; }
@@ -151,25 +204,20 @@ async function notifyOnce(donation, payment, seat) {
   }
 
   // First payment of a monthly gift: also the welcome, once per subscription.
-  if (monthly && d.subscription_id) {
-    const earlier = await sb('GET', 'donations?select=id&subscription_id=eq.' + d.subscription_id + '&status=eq.completed&id=neq.' + d.id + '&limit=1');
-    if (!earlier.length) {
-      const w = await send({
-        template: 'monthly-donor-welcome', to, idempotencyKey: 'welcome-' + d.subscription_id,
-        data: {
-          first_name: first, amount: money(d.amount_cents), date: longDate(d.paid_at), next_charge_date: nextMonth(d.paid_at),
-          payment_method: cardLabel(payment), receipt_id: receiptId, recognition: data.recognition,
-          manage_url: 'mailto:info@lajdf.com?subject=' + encodeURIComponent('My monthly gift to JDF'),
-        },
-      });
-      if (!w.ok) console.error('square-webhook: welcome not sent: ' + w.error);
-    }
+  if (monthly && d.subscription_id && paymentNumber === 1) {
+    const w = await send({
+      template: 'monthly-donor-welcome', to, idempotencyKey: 'welcome-' + d.subscription_id,
+      data: Object.assign({}, data, { manage_url: 'mailto:info@lajdf.com?subject=' + encodeURIComponent('My monthly gift to JDF') }),
+    });
+    if (!w.ok) console.error('square-webhook: welcome not sent: ' + w.error);
   }
 
   if (process.env.STAFF_NOTIFY_TO) {
     const fund = d.fund || 'general';
     const summary = money(d.amount_cents) + (monthly ? ' monthly' : '') + ', fund: ' + fund + (seat ? ', Founders seat No. ' + seat : '') +
-      (d.tier === 'founder' && !seat && !monthly ? ', founder-level gift but NO seat assigned (seats full?)' : '');
+      (d.tier === 'founder' && !seat && !monthly ? ', founder-level gift but NO seat assigned (seats full?)' : '') +
+      (goods.unknownValue ? ', RECEIPT NEEDS ATTENTION: thank-you items went out with the fair market value still to be confirmed (set it on the giving level, then send the donor the figure)' : '') +
+      (renewal ? ', month ' + paymentNumber + ' of the subscription' : '');
     const s = await send({
       template: 'internal-staff-notification', idempotencyKey: 'staff-' + (d.square_payment_id || d.id), replyTo: to,
       data: {
@@ -394,4 +442,4 @@ async function handler(req, res) {
 module.exports = handler;
 // Vercel: do not parse the body, so the signed bytes are intact.
 module.exports.config = { api: { bodyParser: false } };
-module.exports._test = { validSignature, expectedSignature, STATUS, cardLabel, nextMonth, _setSend: (fn) => { sendTemplateFn = fn; } };
+module.exports._test = { validSignature, expectedSignature, STATUS, cardLabel, nextMonth, thanksTemplate, donorAddress, _setSend: (fn) => { sendTemplateFn = fn; } };
