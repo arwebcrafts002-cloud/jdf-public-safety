@@ -29,6 +29,10 @@ const SAMPLE = {
   signer_name: 'David Sinai', signer_title: 'Founder', year: '2025', statement_date: 'January 15, 2026', gift_count: '3', total_amount: '$540.00', goods_total: '$45.00',
   deductible_total: '$495.00', goods_note: 'Some gifts included thank-you items.',
   confirm_url: 'https://www.lajdf.com/api/email-confirm?t=abc', unsubscribe_url: 'https://www.lajdf.com/api/email-unsubscribe?t=abc', preferences_url: 'https://www.lajdf.com/api/email-unsubscribe?t=abc',
+  // training emails (lane C tags; lane H templates)
+  session_type: 'Self-defense for women', session_length: '2 hours', area: 'Pico-Robertson', schedule_url: 'https://www.lajdf.com/trainings.html',
+  arrival_notes: 'Use the side door. Sample notes only.', hours_before: '48', seat_status: 'Your seat is still confirmed.',
+  changes: 'New date and time: Sunday, December 13, 2026 at 10:00 AM (Pacific).\nNew length: 2 hours.', reason: 'The instructor is unwell.',
 };
 
 const NOUNSUB = Object.assign({}, SAMPLE); delete NOUNSUB.unsubscribe_url; delete NOUNSUB.preferences_url;

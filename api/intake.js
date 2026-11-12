@@ -46,21 +46,35 @@ const email = (v) => {
   return e && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) ? e.toLowerCase() : undefined;
 };
 
-/* Giving levels come from the catalog (giving_levels table, or the defaults in
-   api/donation-settings.js). The level is always recomputed here from the amount; the browser's
-   value is never trusted. Levels apply to one-time gifts only. Whether a founding seat is
-   actually still open is decided when the gift is paid, by assign_founder_number() in
-   db/founders.sql, not here. */
-const SHIRT_TIERS = ['guardian', 'shield', 'founder'];
+/* Giving levels come from the catalog: the giving_levels table through loadCatalog() in
+   api/donation-settings.js, or its defaults if the table cannot be read. Nothing about the levels is
+   hard-coded here, so staff edits to giving_levels (minimums and on/off on admin-donations.html; the
+   `shirt` flag in the Supabase dashboard) apply to the next gift, after the catalog's 30-second cache.
+   The level is always recomputed here from the amount; the browser's value is never trusted. Levels
+   apply to one-time gifts only. Whether a founding seat is actually still open is decided when the
+   gift is paid, by assign_founder_number() in db/founders.sql, not here. */
 const SHIRT_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
 const MERCH_FIELDS = ['tier', 'merch_opt_out', 'shirt_size', 'ship_name', 'ship_address1', 'ship_address2', 'ship_city', 'ship_state', 'ship_postal', 'wall_display_name'];
 // Columns added by later SQL files. If one is not in the database yet the row is stored without it.
 const OPTIONAL_COLUMNS = MERCH_FIELDS.concat(['fund', 'public_token']);
 
+// Levels with a usable minimum, highest first.
+function levelsOf(cat) {
+  return ((cat && cat.levels) || [])
+    .filter((l) => l && typeof l.slug === 'string' && Number.isFinite(Number(l.min_cents)) && Number(l.min_cents) > 0)
+    .sort((x, y) => Number(y.min_cents) - Number(x.min_cents));
+}
+
 function tierFor(cents, frequency, cat) {
   if (frequency !== 'once') return null;
-  const hit = cat.levels.slice().sort((x, y) => y.min_cents - x.min_cents).find((l) => cents >= l.min_cents);
+  const hit = levelsOf(cat).find((l) => cents >= Number(l.min_cents));
   return hit ? hit.slug : null;
+}
+
+// Does this level include a shirt? Read from the level's `shirt` column, not a fixed list.
+function levelHasShirt(slug, cat) {
+  const l = levelsOf(cat).find((x) => x.slug === slug);
+  return !!(l && l.shirt);
 }
 
 function merch(b, cents, frequency, cat) {
@@ -74,7 +88,7 @@ function merch(b, cents, frequency, cat) {
   const out = {
     tier,
     merch_opt_out: optOut,
-    shirt_size: !optOut && SHIRT_TIERS.includes(tier) && SHIRT_SIZES.includes(size) ? size : null,
+    shirt_size: !optOut && levelHasShirt(tier, cat) && SHIRT_SIZES.includes(size) ? size : null,
     ship_name: optOut ? null : clean(b.ship_name, 120) || null,
     ship_address1: optOut ? null : clean(b.ship_address1, 160) || null,
     ship_address2: optOut ? null : clean(b.ship_address2, 160) || null,
@@ -280,4 +294,4 @@ module.exports = async (req, res) => {
   }
 };
 
-module.exports._test = { row, centsFrom, fundFor, tierFor };
+module.exports._test = { row, centsFrom, fundFor, tierFor, levelHasShirt };

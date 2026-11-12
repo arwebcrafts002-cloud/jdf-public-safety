@@ -14,13 +14,49 @@
    If the card form cannot load (blocked, offline, not configured)
    or our own backend is down, the donor is sent to the hosted
    Square checkout link as before: a gift is never blocked.
+   That link is the one staff set on admin-donations.html
+   (hosted_checkout_url from /api/donation-settings); the link
+   below is the last resort if that cannot be read.
    ============================================================ */
 (function () {
   'use strict';
 
-  var SQUARE_CHECKOUT_URL = 'https://checkout.square.site/merchant/MLJ5PH61AXA6B/checkout/ELKW6BQBBVY4ELAI3QT67YUJ';
+  var SQUARE_CHECKOUT_URL = 'https://checkout.square.site/merchant/MLJ5PH61AXA6B/checkout/ELKW6BQBBVY4ELAI3QT67YUJ'; // built-in last resort
+  var hostedCheckoutUrl = '';      // the staff's link, once /api/donation-settings has answered
   var INTAKE_URL = '/api/intake';
   var COST_PER_PATROL_HOUR = 90.5; // FY2026 budgeted cost of one deployed hour
+
+  /* The staff's hosted checkout link is used only if it is a plain https link on a Square checkout host
+     (the same hosts api/donation-settings.js and the staff screen accept). Returns '' otherwise. */
+  function safeCheckoutUrl(v) {
+    if (typeof v !== 'string') return '';
+    var s = v.trim();
+    if (!s || s.length > 500 || /[\s"'<>\\]/.test(s)) return '';
+    var u;
+    try { u = new URL(s); } catch (e) { return ''; }
+    if (u.protocol !== 'https:' || u.username || u.password || u.port) return '';
+    var h = u.hostname.toLowerCase();
+    var square = /^checkout\.square\.site$/.test(h) || /^square\.link$/.test(h) || /^([a-z0-9-]+\.)*square\.site$/.test(h) ||
+      /^([a-z0-9-]+\.)*squareup\.com$/.test(h) || /^([a-z0-9-]+\.)*squareupsandbox\.com$/.test(h);
+    return square ? u.href : '';
+  }
+  function useSettingsLink(c) { var u = safeCheckoutUrl(c && c.hosted_checkout_url); if (u) hostedCheckoutUrl = u; }
+  function checkoutUrl() { return hostedCheckoutUrl || SQUARE_CHECKOUT_URL; }
+
+  /* Funds on offer: active ones only, in the staff's order (`sort`; the server already sends them in
+     that order, and a fund without a sort value keeps its place). */
+  function activeFunds(list) {
+    var rows = [];
+    (Array.isArray(list) ? list : []).forEach(function (f, i) {
+      if (f && typeof f.slug === 'string' && f.slug && typeof f.label === 'string' && f.label && f.active !== false) {
+        rows.push({ f: f, i: i, s: typeof f.sort === 'number' && isFinite(f.sort) ? f.sort : Infinity });
+      }
+    });
+    rows.sort(function (a, b) { return a.s === b.s ? a.i - b.i : (a.s < b.s ? -1 : 1); });
+    return rows.map(function (r) { return r.f; });
+  }
+  // Offline tests (tests/h) reach the helpers above; nothing is exposed on a normal page.
+  if (window.__JDF_TEST__) window.__JDF_TEST__.donate = { safeCheckoutUrl: safeCheckoutUrl, useSettingsLink: useSettingsLink, checkoutUrl: checkoutUrl, activeFunds: activeFunds };
 
   var thanks = document.getElementById('thanks');
   if (thanks) { thankYou(); return; }
@@ -81,7 +117,7 @@
 
   /* Giving levels. Placeholders pending David's approval. The level is always
      worked out from the amount; a tier name in the page address is ignored.
-     api/intake.js repeats this table and recomputes the level on the server. */
+     api/intake.js recomputes the level on the server from giving_levels. */
   var TIERS = [
     { slug: 'founder',   min: 3600, name: 'Founders Club', items: 'Numbered challenge coin, lapel pin, Founders Wall plaque, plus hat, shirt, patch set and sticker', shirt: true },
     { slug: 'shield',    min: 1800, name: 'Shield',        items: 'Supporter patch set, shirt, hat, sticker and card, and your name on the supporters page', shirt: true },
@@ -291,7 +327,7 @@
     else { btn.removeAttribute('aria-disabled'); setButton(); }
   }
 
-  var leave = function () { window.location.href = SQUARE_CHECKOUT_URL; };
+  var leave = function () { window.location.href = checkoutUrl(); };
 
   /* Stores the gift details. Resolves {id, token}; rejects with .fallback (our backend is down: use the hosted
      checkout) or a message (the donor must fix something). The same intent is reused if nothing changed. */
@@ -345,11 +381,12 @@
 
   /* ---------- what is on offer: funds, levels, Founders seats (GET /api/donation-settings) ---------- */
   function applyCatalog(c) {
-    var sel = byId('g-fund');
-    if (c.funds && c.funds.length && sel) {
+    useSettingsLink(c);
+    var sel = byId('g-fund'), funds = activeFunds(c.funds);
+    if (funds.length && sel) {
       var keep = state.fund;
       sel.innerHTML = '';
-      c.funds.forEach(function (f) {
+      funds.forEach(function (f) {
         if (f.slug === 'founders') return;                 // set by the server for founder-level gifts, never chosen
         var o = document.createElement('option'); o.value = f.slug; o.textContent = f.label; sel.appendChild(o);
       });
