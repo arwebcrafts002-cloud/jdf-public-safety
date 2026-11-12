@@ -165,6 +165,34 @@ function donorAddress(d) {
   return [d.ship_address1, d.ship_address2, line2].filter(Boolean).join(', ');
 }
 
+/* ---------------------------------------------------------------- lane AE: the account line in gift emails */
+/** Does this address have a CONFIRMED member account? true, false, or null when it cannot be told. Server only, with
+    the service key: the profile row (made for every sign-up, db/training.sql) gives the user id, then the auth admin
+    API says whether the email is confirmed. The answer only picks the wording of the email. Never throws. */
+async function hasAccount(email) {
+  const e = String(email || '').trim().toLowerCase();
+  if (!e) return null;
+  try {
+    const rows = await sb('GET', 'profiles?select=id&email=eq.' + encodeURIComponent(e) + '&limit=1');
+    if (!rows.length) return false;
+    const res = await fetch(process.env.SUPABASE_URL + '/auth/v1/admin/users/' + encodeURIComponent(rows[0].id), { headers: sbHeaders(dbKey()) });
+    if (!res.ok) return null;
+    const u = await res.json();
+    return !!(u && (u.email_confirmed_at || u.confirmed_at));
+  } catch (err) { return null; }
+}
+/** The merge fields for the account line. has: true, false or null (unknown).
+      account_cta  the receipt's account line (emails/donation-receipt.html), a link to manage_url
+      manage_url   My giving when there is an account; otherwise the sign-up form with this address filled in. Also the
+                   "Manage your monthly gift" link of emails/monthly-thanks-NN and the button of monthly-donor-welcome. */
+function accountFields(has, email) {
+  const site = SITE(), enc = encodeURIComponent(String(email || '').trim().toLowerCase());
+  if (has === true) return { has_account: true, account_cta: 'View your gifts', manage_url: site + '/account.html#giving' };
+  if (has === false) return { has_account: false, account_cta: 'Create your account to view and manage your gifts', manage_url: site + '/account.html#signup?email=' + enc };
+  // Could not tell: the sign-in form with the address filled in; it also offers Create account.
+  return { has_account: null, account_cta: 'Sign in or create your account to view and manage your gifts', manage_url: site + '/account.html?email=' + enc + '#giving' };
+}
+
 /**
  * Sends the receipt (and, for a first monthly payment, the welcome) and the staff alert, once per gift.
  * The claim is a single UPDATE that only succeeds while receipt_sent_at is null, so two deliveries racing
@@ -215,6 +243,7 @@ async function notifyOnce(donation, payment, seat) {
     signer_name: S.SIGNER.name, signer_title: S.SIGNER.title,
   };
   if (monthly) data.next_charge_date = nextMonth(d.paid_at);
+  Object.assign(data, accountFields(await hasAccount(to), to));   // lane AE: create an account, or view your gifts
   // The tax sentence is whatever the accountant approved. Unset: the key is not sent at all.
   if (process.env.RECEIPT_TAX_STATEMENT) data.tax_statement = process.env.RECEIPT_TAX_STATEMENT;
 
@@ -238,7 +267,7 @@ async function notifyOnce(donation, payment, seat) {
   if (monthly && d.subscription_id && paymentNumber === 1) {
     const w = await send({
       template: 'monthly-donor-welcome', to, idempotencyKey: 'welcome-' + d.subscription_id,
-      data: Object.assign({}, data, { manage_url: 'mailto:info@lajdf.com?subject=' + encodeURIComponent('My monthly gift to JDF') }),
+      data: Object.assign({}, data),   // manage_url: My giving, or create the account first (lane AE)
     });
     if (!w.ok) console.error('square-webhook: welcome not sent: ' + w.error);
   }
@@ -586,3 +615,5 @@ module.exports = handler;
 // Vercel: do not parse the body, so the signed bytes are intact.
 module.exports.config = { api: { bodyParser: false } };
 module.exports._test = { get ITEMS_ARE_TOKEN_BENEFITS() { return ITEMS_ARE_TOKEN_BENEFITS; }, _setTokenBenefits: (v) => { ITEMS_ARE_TOKEN_BENEFITS = !!v; }, validSignature, expectedSignature, STATUS, cardLabel, bankLabel, feeNote, alertFailedTransfer, nextMonth, thanksTemplate, donorAddress, _setSend: (fn) => { sendTemplateFn = fn; }, refundFromPayment, isOurPayment };
+// Lane AE: the account line (pure part and lookup, for tests).
+Object.assign(module.exports._test, { accountFields, hasAccount });

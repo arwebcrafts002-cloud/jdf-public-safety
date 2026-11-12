@@ -156,6 +156,41 @@
     return api;
   }
 
+  /* ------------------------------------------------------------ possible duplicates (lane AE) */
+  // Two addresses that may be one person: the same name, phone or Square customer (api/admin-people.js duplicates.list).
+  // Nothing is joined until staff press Merge, which is the existing merge (both histories kept, can be separated).
+  var DUP_TTL = 60000;   // the list is worked out over everyone, so it is kept for a minute between visits
+  var REASON = { square: 'Same Square customer', phone: 'Same phone number', name: 'Same name' };
+  function dupsLoad(email) {
+    var k = email || '*', hit = memo.dups && memo.dups[k];
+    if (hit && Date.now() - hit.at < DUP_TTL) return Promise.resolve(hit.data);
+    return S.people('duplicates.list', email ? { email: email, limit: 10 } : { limit: 50 }).then(function (r) {
+      memo.dups = memo.dups || {};
+      memo.dups[k] = { at: Date.now(), data: r };
+      return r;
+    });
+  }
+  function dupsForget() { memo.dups = null; }
+  function dupWhy(pr) {
+    return html`${pr.reasons.map(function (r) { return html`${u.pill(REASON[r] || r, r === 'name' ? 'wait' : 'info')} `; })}${pr.strength === 'name' ? html`<span class="sub">Name only: check before merging</span>` : ''}${pr.differs && pr.differs.indexOf('phone') >= 0 ? html`<span class="sub">Different phone numbers on file</span>` : ''}`;
+  }
+  function dupFacts(p) {
+    return (p.gifts === 1 ? '1 gift' : fmt(p.gifts) + ' gifts') + (p.lifetime_cents ? ', ' + u.money(p.lifetime_cents) : '') + (p.has_account ? ', member account' : '');
+  }
+  // Confirm, merge, and say which address stays. Resolves true when merged.
+  function dupMerge(pr) {
+    var both = pr.a.has_account && pr.b.has_account;
+    var text = 'Merge ' + pr.from + ' into ' + pr.into + '?\n\n' + pr.into + ' stays the main email. Both histories are kept and show on one profile, and you can separate them again from the profile.' +
+      (both ? '\n\nBoth have member accounts. They still sign in separately; only their histories are joined here.' : '') +
+      (pr.strength === 'name' ? '\n\nOnly the name matches. Make sure this is the same person.' : '');
+    if (!window.confirm(text)) return Promise.resolve(false);
+    return S.people('merge', { from: pr.from, into: pr.into }).then(function () {
+      dupsForget();
+      S.toast('Merged. ' + pr.from + ' is now part of ' + pr.into + '.');
+      return true;
+    }, function (err) { S.toast(S.errText(err), true); return false; });
+  }
+
   function statusPill(s) {
     if (!s) return html`<span class="muted">No account</span>`;
     return u.pill(s === 'pending' ? 'Waiting' : s.charAt(0).toUpperCase() + s.slice(1), s === 'approved' ? 'ok' : s === 'blocked' ? 'bad' : 'wait');
@@ -188,6 +223,7 @@
     put(el, html`
       <div class="head"><div><h1>People</h1><p class="sub" id="pp-total">Members, donors, subscribers, class attendees and people who wrote in</p></div>
         <div class="actions"><button type="button" class="btn" id="pp-csv">Download CSV</button></div></div>
+      <section class="panel" id="pp-dups" aria-labelledby="pp-dups-h" hidden style="margin-bottom:14px"></section>
       <form class="toolbar" id="pp-filters" autocomplete="off" role="search">
         <label class="f grow">Search<input type="search" name="q" placeholder="Name, email, phone or tag" value="${st.q}"></label>
         <div class="f tp-f"><span id="pp-tag-l">Tags</span><div id="pp-tagpick"></div></div>
@@ -448,6 +484,42 @@
     u.bindSort(head, st, { name: 'asc', email: 'asc', tags: 'asc', status: 'asc', lifetime: 'desc', range: 'desc', last_gift: 'desc' }, load);
     u.bindPager($('#pp-pager'), st, load);
     if (!st.sort) { st.sort = 'lifetime'; st.dir = 'desc'; }
+
+    /* ---- Possible duplicates (lane AE): a closed panel with the count; Show lists the pairs with Merge ---- */
+    var dupBox = $('#pp-dups'), dupPairs = [];
+    function drawDups(r) {
+      dupPairs = (r && r.pairs) || [];
+      if (!dupPairs.length) { dupBox.hidden = true; put(dupBox, ''); return; }
+      var open = !!memo.dupOpen, total = r.total || dupPairs.length;
+      dupBox.hidden = false;
+      put(dupBox, html`<h2 id="pp-dups-h"><span>Possible duplicates <span class="small muted" style="font-weight:400">${total === 1 ? '1 pair to check' : fmt(total) + ' pairs to check'}${r.strong ? ', ' + fmt(r.strong) + ' with a phone or Square match' : ''}</span></span>
+          <button type="button" class="link" id="pp-dups-t" aria-expanded="${open ? 'true' : 'false'}" aria-controls="pp-dups-b">${open ? 'Hide' : 'Show'}</button></h2>
+        <div id="pp-dups-b"${open ? '' : raw(' hidden')}>
+          <p class="small muted" style="margin:0;padding:10px 14px 4px;">Two email addresses that may belong to one person. Nothing is joined until you press Merge. Both histories are kept, and you can separate them again from the profile. Check a name-only match before merging.</p>
+          <div class="tbl-wrap" style="border:0;border-radius:0"><table class="tbl"><thead><tr><th>Person</th><th>May be the same as</th><th>Why</th><th><span class="sr-only">Merge</span></th></tr></thead><tbody>
+          ${dupPairs.map(function (pr, i) {
+            var who = function (p) { return html`<a href="#people/${enc(p.email)}">${p.name || p.email}</a>${p.name ? html`<span class="sub">${p.email}</span>` : ''}<span class="sub">${dupFacts(p)}</span>`; };
+            return html`<tr><td>${who(pr.a)}</td><td>${who(pr.b)}</td><td>${dupWhy(pr)}</td><td class="nowrap"><button type="button" class="btn sm${pr.strength === 'strong' ? ' primary' : ''}" data-dup-merge="${i}">Merge</button><span class="sub">Keeps ${pr.into}</span></td></tr>`;
+          })}</tbody></table></div>
+          ${total > dupPairs.length ? html`<div class="more"><span class="muted">The ${fmt(dupPairs.length)} strongest of ${fmt(total)}. Merge or check these first.</span></div>` : ''}
+        </div>`);
+    }
+    function loadDups() { dupsLoad().then(function (r) { if (dupBox.isConnected) drawDups(r); }, function () { /* an older server or no CRM tables: no panel */ }); }
+    dupBox.addEventListener('click', function (e) {
+      var t = e.target.closest('#pp-dups-t,[data-dup-merge]');
+      if (!t) return;
+      if (t.id === 'pp-dups-t') {
+        memo.dupOpen = t.getAttribute('aria-expanded') !== 'true';
+        t.setAttribute('aria-expanded', memo.dupOpen ? 'true' : 'false'); t.textContent = memo.dupOpen ? 'Hide' : 'Show';
+        $('#pp-dups-b').hidden = !memo.dupOpen;
+        return;
+      }
+      var pr = dupPairs[Number(t.getAttribute('data-dup-merge'))];
+      if (!pr) return;
+      t.disabled = true;
+      dupMerge(pr).then(function (done) { if (!done) { t.disabled = false; return; } optsStale = true; load(); loadDups(); var b = $('#pp-dups-t'); if (b) b.focus(); });
+    });
+    loadDups();
     load();
   });
 
@@ -535,14 +607,45 @@
               <p class="small muted" style="margin-top:8px;">Pick tags others use, or type a new one. Donor, Member and the other tags at the top are set from the data.</p></div></section>
             <section class="panel"><h2>Notes</h2><div class="panel-b"><form id="note-form"><textarea name="note" rows="5" maxlength="8000" aria-label="Note about this person">${p.note}</textarea>
               <div class="inline"><button class="btn sm primary" type="submit">Save note</button><span class="small muted">Only staff see this.</span></div></form></div></section>
-            <section class="panel"><h2>Same person, different email?</h2><div class="panel-b">
+            <section class="panel" id="pf-merge-panel"><h2>Same person, different email?</h2><div class="panel-b">
+              <div id="pf-dups"></div>
               ${aliases.length ? html`<p class="small muted">Joined to this profile:</p><ul style="margin:4px 0 8px;padding-left:18px;">${aliases}</ul>` : ''}
               <p class="small muted">Type the other email address. Its gifts, messages and tags join this profile, and both histories are kept.</p>
               <form class="inline" id="merge-form"><input type="email" name="other" placeholder="other@example.com" aria-label="The other email address" required><button class="btn sm" type="submit">Join into this profile</button></form></div></section>
           </div>
         </div>`);
       tagEditor(p);
+      profileDups(p);
     }
+
+    /* ---- "This may be the same person as X: Merge" (lane AE) ---- */
+    var pfPairs = [];
+    function profileDups(p) {
+      var box = $('#pf-dups', el);
+      if (!box) return;
+      dupsLoad(p.email).then(function (r) {
+        if (!box.isConnected) return;
+        pfPairs = (r && r.pairs) || [];
+        put(box, pfPairs.map(function (pr, i) {
+          var o = pr.a.email === p.email ? pr.b : pr.a;
+          return html`<div class="pf-dup" style="border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:var(--r);padding:10px 12px;margin-bottom:12px;background:#fff;">
+            <p style="margin:0 0 4px;">This may be the same person as <a href="#people/${enc(o.email)}">${o.name || o.email}</a>${o.name ? html` <span class="muted">(${o.email})</span>` : ''}.</p>
+            <p class="small muted" style="margin:0 0 8px;">${pr.reasons.map(function (x) { return REASON[x] || x; }).join(', ')}.${pr.strength === 'name' ? ' Name only: check before merging.' : ''}${pr.differs && pr.differs.indexOf('phone') >= 0 ? ' Different phone numbers on file.' : ''} ${dupFacts(o)}.</p>
+            <div class="inline"><button type="button" class="btn sm${pr.strength === 'strong' ? ' primary' : ''}" data-dup-merge="${i}">Merge</button><span class="small muted">Keeps ${pr.into} as the main email</span></div></div>`;
+        }));
+      }, function () { /* an older server: nothing to suggest */ });
+    }
+    el.addEventListener('click', function (e) {
+      var t = e.target.closest('#pf-dups [data-dup-merge]');
+      if (!t) return;
+      var pr = pfPairs[Number(t.getAttribute('data-dup-merge'))];
+      if (!pr) return;
+      t.disabled = true;
+      dupMerge(pr).then(function (done) {
+        if (!done) { t.disabled = false; return; }
+        if (pr.into !== email) location.hash = '#people/' + enc(pr.into); else again();
+      });
+    });
 
     /* ---- the tag editor (lane X): tick tags others use, untick to take one off, or type a new one, then Save ---- */
     function tagEditor(p) {
@@ -659,7 +762,7 @@
       } else if (t.hasAttribute('data-tag-del')) S.people('tag.remove', { email: email, tag: t.getAttribute('data-tag-del') }).then(again, function (err) { say(S.errText(err), true); });
       else if (t.hasAttribute('data-unmerge')) {
         var un = t.getAttribute('data-unmerge');
-        if (window.confirm('Separate ' + un + ' from this profile? Tags and notes that were moved stay here.')) S.people('unmerge', { from: un }).then(function () { say('Separated.'); return again(); }, function (err) { say(S.errText(err), true); });
+        if (window.confirm('Separate ' + un + ' from this profile? Tags and notes that were moved stay here.')) S.people('unmerge', { from: un }).then(function () { dupsForget(); say('Separated.'); return again(); }, function (err) { say(S.errText(err), true); });
       } else if (t.hasAttribute('data-member')) {
         var to = t.getAttribute('data-member'), name = (cur && cur.person.name) || email;
         if (to === 'blocked' && !window.confirm('Block ' + name + '?\n\nTheir class seats are cancelled (the next people waiting get them) and they can no longer see the schedule.')) return;
@@ -682,7 +785,7 @@
       } else if (f.id === 'merge-form') {
         var other = f.elements.other.value.trim();
         if (!window.confirm('Join ' + other + ' into ' + email + '? Both histories show on this profile.')) return;
-        S.people('merge', { from: other, into: email }).then(function () { say('Joined.'); return again(); }, function (err) { say(S.errText(err), true); });
+        S.people('merge', { from: other, into: email }).then(function () { dupsForget(); say('Joined.'); return again(); }, function (err) { say(S.errText(err), true); });
       }
     });
     S.ensureFunds().then(load);

@@ -179,6 +179,20 @@
             <p id="thanks-receipt" class="d-ty-receipt" hidden>Your receipt is on its way to the email address you gave. Keep it for your tax records. JDF Public Safety is a 501(c)(3) nonprofit, EIN 42-2805708.</p>
             <p class="d-links" id="thanks-pdf-wrap" hidden><a class="btn gold" id="thanks-pdf" href="#" download>Download receipt (PDF)</a></p>
             <p class="d-note" id="thanks-note" hidden></p>
+            <!-- Lane AE: offered by js/donate.js only when the visitor is not signed in. Optional; nothing waits on it.
+                 Uses Supabase sign-up (the usual confirmation email). Gifts join the account by email once it is confirmed. -->
+            <section class="d-ac" id="ty-acct" aria-labelledby="ty-acct-h" hidden>
+              <h2 class="d-ac-h" id="ty-acct-h">Create your account to view receipts and manage your gift</h2>
+              <p class="d-ac-sub" id="ty-acct-sub">See your receipts and year-end statement in one place, and give again faster.</p>
+              <form class="d-ac-form" id="ty-acct-form" novalidate>
+                <div class="x-field"><label for="ty-ac-email">Email</label><input id="ty-ac-email" type="email" autocomplete="email" maxlength="254" required></div>
+                <div class="x-field"><label for="ty-ac-pw">Choose a password</label><input id="ty-ac-pw" type="password" autocomplete="new-password" minlength="10" required aria-describedby="ty-ac-pw-h"><p class="d-hint" id="ty-ac-pw-h">At least 10 characters.</p></div>
+                <div class="d-ac-actions"><button type="submit" class="btn gold" id="ty-ac-go">Create account</button><button type="button" class="d-link" id="ty-ac-later">Maybe later</button></div>
+                <p class="d-ac-msg" id="ty-ac-msg" role="status" aria-live="polite"></p>
+              </form>
+              <div class="d-ac-done" id="ty-ac-done" hidden></div>
+            </section>
+            <p class="d-ty-mine" id="ty-mine" hidden>This gift is in your account. <a href="account.html#giving">View your gifts</a></p>
             <div class="d-links">
               <a class="btn gold" href="donate.html" id="ty-donate" hidden>Donate</a>
               <a class="btn outline" href="index.html">Back to the home page</a>
@@ -285,6 +299,7 @@
     if (sum) new MutationObserver(function () { if (!sum.hidden) received(); }).observe(sum, { attributes: true, attributeFilter: ['hidden'] });
   })();
   </script>
+  <script src="js/config.js"></script>
   <script src="js/donate.js"></script>
 </body>
 </html>
