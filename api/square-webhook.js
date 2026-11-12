@@ -83,6 +83,7 @@ async function sb(method, path, body, prefer) {
 }
 
 const S = require('./_lib/statement.js');   // receipt wording, signer, goods and fair-market-value text (lane F)
+const RP = require('./_lib/receipt-pdf.js'); // the official receipt as a PDF, and the signed download link (lane V)
 
 /** Brandon, 12 Nov 2026: the thank-you items are token benefits (a sticker and card, and for Founders the numbered coin,
     lapel pin and Founders Wall plaque; hats, shirts and patches moved to the Merch page). Until the accountant says
@@ -200,9 +201,16 @@ async function notifyOnce(donation, payment, seat) {
   // The tax sentence is whatever the accountant approved. Unset: the key is not sent at all.
   if (process.env.RECEIPT_TAX_STATEMENT) data.tax_statement = process.env.RECEIPT_TAX_STATEMENT;
 
+  // Lane V: the legal receipt is a PDF attached to the email, and the email links to the same PDF for download.
+  // The link is a signed token (no database column needed). Without a signing secret the button goes to My giving.
+  data.receipt_url = RP.downloadUrl(d.id) || (SITE() + '/account');
+  let attachments;
+  try { attachments = [{ filename: RP.receiptFileName(receiptId), content: RP.buildReceiptPdf(data).toString('base64') }]; }
+  catch (e) { console.error('square-webhook: receipt PDF not built for ' + receiptId + ': ' + String(e && e.message).slice(0, 80)); }
+
   // A monthly renewal gets that month's thank-you, which is also its receipt. Everything else gets the receipt.
   const template = renewal ? thanksTemplate(paymentNumber) : 'donation-receipt';
-  const r = await send({ template, to, data, idempotencyKey: d.square_payment_id || d.id });
+  const r = await send({ template, to, data, idempotencyKey: d.square_payment_id || d.id, attachments });
   if (!r.ok) {
     await release();
     if (/not configured|library missing/i.test(String(r.error))) { console.error('square-webhook: receipt not sent: ' + r.error); return 'email_unavailable'; }

@@ -13,6 +13,7 @@ const ok = (c, name) => { if (c) pass++; else { fail++; console.log('FAIL: ' + n
 const eq = (a, b, name) => ok(JSON.stringify(a) === JSON.stringify(b), name + ' (got ' + JSON.stringify(a) + ')');
 
 const SAMPLE = {
+  receipt_url: 'https://www.lajdf.com/api/receipt?t=dSAMPLE',
   tax_statement: 'Sample tax statement.',
   first_name: 'Sarah', amount: '$180.00', date: 'November 10, 2026', receipt_id: 'JDF-2026-000123', frequency: 'One-time', payment_method: 'Visa ending 4242',
   dedication: 'In honor of our grandparents', recognition: 'Anonymous, as you asked', display_name: 'Sarah L.', next_charge_date: 'December 10, 2026',
@@ -54,8 +55,8 @@ for (const n of files) {
   ok(!/\{\{/.test(r.html) && !/\{\{/.test(r.subject) && !/\{\{/.test(r.text), n + ': no unfilled tags');
   ok(!/[–—]/.test(r.html + r.text + r.subject), n + ': no dashes');
   ok(r.text.length > 200 && !/<[a-z]/i.test(r.text), n + ': plain-text part is text');
-  // Lane J: the ORIGINAL shield only (466x469), never the rejected drafts in images/logo/ or logo.png.
-  ok(r.html.includes('src="https://www.lajdf.com/images/jdf-official-badge.png"') && !r.html.includes('jdf-safety.vercel.app') && !r.html.includes('/images/logo'), n + ': logo url');
+  // Lane V: the NEW shield (images/icon-shield.png) in every email, never the old badge or the rejected drafts.
+  ok(r.html.includes('src="https://www.lajdf.com/images/icon-shield.png"') && !r.html.includes('jdf-official-badge') && !r.html.includes('jdf-safety.vercel.app') && !r.html.includes('/images/logo'), n + ': logo url');
   ok(/<title>[^<]+<\/title>/.test(r.html) && r.subject.length > 3, n + ': subject');
   ok(/#0b1329/.test(r.html) && /#d97706/.test(r.html), n + ': brand navy and gold');
   if (E.MARKETING_TEMPLATES.has(n)) ok(r.html.includes('api/email-unsubscribe?t=abc') && /Unsubscribe/.test(r.text), n + ': unsubscribe link');
@@ -79,7 +80,7 @@ for (const n of files) for (const t of E.tagsOf(T.templates[n].html)) ok(t in SA
   ok(raw.html.includes('<p>ok</p>') && !raw.html.includes('<b>x</b>'), 'only body_html carries HTML');
   // optional key/value rows drop when empty
   const d = await E.renderTemplate('donation-receipt', Object.assign({}, SAMPLE, { dedication: '' }), { overrides: {} });
-  ok(!d.html.includes('>Dedication<') && d.html.includes('>Receipt ID<'), 'empty optional row is dropped');
+  ok(!d.html.includes('>Dedication<') && d.html.includes('>Fund<'), 'empty optional row is dropped');
   const st = await E.renderTemplate('internal-staff-notification', Object.assign({}, SAMPLE, { category: '', location: '', details: '', session_name: '', source_page: '' }), { overrides: {} });
   ok(!st.html.includes('Report category') && st.html.includes('>Amount<'), 'staff notification drops rows that do not apply');
   const noBody = await E.renderTemplate('year-end-impact', SAMPLE, { overrides: {} });
