@@ -30,7 +30,7 @@ test('signed in, the public shell is gone: no shared header, footer, sticky bar 
 
 test('app bar: original shield, "JDF Members", Home, Classes, My giving, Profile, name, Back to site, Sign out; phone tab bar', () => {
   const bar = html.slice(html.indexOf('<header class="m-bar"'), html.indexOf('</header>', html.indexOf('<header class="m-bar"')));
-  assert.match(bar, /src="images\/jdf-official-badge\.png[^"]*"/);
+  assert.match(bar, /src="images\/icon-shield\.png[^"]*"/);
   assert.match(bar, /<span>JDF Members<\/span>/);
   assert.deepEqual([...bar.matchAll(/data-route="(\w+)">([^<]+)</g)].map((m) => m[2]), ['Home', 'Classes', 'My giving', 'Profile']);
   assert.match(bar, /id="m-name"/); assert.match(bar, /<a href="index\.html">Back to site<\/a>/); assert.match(bar, /data-signout>Sign out</);

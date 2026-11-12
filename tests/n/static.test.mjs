@@ -13,7 +13,7 @@ test('the staff shell has no public site chrome and carries the eight sections',
   const h = read('admin.html');
   for (const bad of ['site-header', 'site-footer', 'p-hero', 'mobile-nav', 'js/widget.js', 'js/main.js', 'css/style.css', 'sticky-bar', 'Staff <span>tools']) assert.ok(!h.includes(bad), 'admin.html must not contain ' + bad);
   for (const r of ['dashboard', 'people', 'donations', 'classes', 'approvals', 'messages', 'email', 'settings']) assert.ok(h.includes('href="#' + r + '" data-nav="' + r + '"'), r);
-  assert.ok(h.includes('images/jdf-official-badge.png'), 'the original shield');
+  assert.ok(h.includes('images/icon-shield.png'), 'the flat shield (small logo rule, Brandon 13 Nov)');
   assert.match(h, /View site/); assert.match(h, /id="signout"/); assert.match(h, /robots" content="noindex/);
   assert.match(read('js/staff-app.js'), /signOut\(\)\.then\(function \(\) \{ location\.href = 'index\.html'/, 'sign out returns to the public home page');
 });

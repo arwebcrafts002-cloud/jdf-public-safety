@@ -8,7 +8,7 @@ const flat = t => t.replace(/<[^>]+>/g, ' ').replace(/&middot;/g, '.').replace(/
 const order = ['class="h-hero"', 'id="zone"', 'id="threat"', 'id="gap"', 'id="protect"', 'id="mission"', 'id="compare"', 'id="founders"', 'id="get-involved"', 'class="x-911"'];
 const pos = order.map(k => idx.indexOf(k)); ok(pos.every((p, i) => p > 0 && (i === 0 || p > pos[i - 1])), 'home sections present and in story order');
 // hero
-ok(/images\/icon-shield\.png" alt="JDF Public Safety shield"/.test(idx) && /href="donate\.html" class="btn gold">Donate</.test(idx) && /href="#protect"[^>]*>How we protect</.test(idx), 'hero: shield, Donate, How we protect');
+ok(/images\/jdf-shield-original\.png" alt="JDF Public Safety shield"/.test(idx) && /href="donate\.html" class="btn gold">Donate</.test(idx) && /href="#protect"[^>]*>How we protect</.test(idx), 'hero: shield, Donate, How we protect');
 ok(!/Protecting our community|Strengthening our future/.test(idx), 'hero: old headline gone');
 // mission, vision and values word for word from the deck
 const text = flat(idx);
