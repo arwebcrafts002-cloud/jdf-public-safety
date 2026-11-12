@@ -28,11 +28,21 @@ MENU = [
     ('drop', 'Get Involved', [
         ('Donate', 'donate.html', 'Fund patrols, training and equipment'),
         ('Founders Club', 'founders.html', 'Twenty founding seats'),
+        ('Create an account', 'join.html', 'Register for classes as a member'),
+        ('Member sign in', 'account.html', 'Already have an account?'),
+        ('Newsletter', './index.html#newsletter', 'Updates by email, confirm first'),
         ('Merch', 'merch.html', 'Supporter shirts, hats and more'),
-        ('Report a Concern', 'report-concern.html', 'Tell us what you saw'),
+        ('Volunteer', 'contact.html', 'Write to us about helping out'),
     ]),
-    ('link', 'Contact', 'contact.html'),
+    ('drop', 'Contact', [
+        ('Contact', 'contact.html', 'Write or call JDF'),
+        ('Report a Concern', 'report-concern.html', 'Tell us what you saw. Emergency: 911 first'),
+    ]),
 ]
+
+def href(p, h):
+    """'./x' keeps the leading ./ on relative pages (so js/main.js does not mark the hash link as the current page); absolute on 404."""
+    return p + h[2:] if h.startswith('./') and p else (h if h.startswith('./') else p + h)
 
 def header(p):
     out = []
@@ -56,13 +66,12 @@ def header(p):
             </button>
             <div class="dropdown-menu" id="menu-{i}">''')
             for t, h, d in m[2]:
-                out.append(f'''              <a href="{p}{h}" class="dropdown-link"><span class="dropdown-title">{t}</span><span class="dropdown-desc">{d}</span></a>''')
+                out.append(f'''              <a href="{href(p, h)}" class="dropdown-link"><span class="dropdown-title">{t}</span><span class="dropdown-desc">{d}</span></a>''')
             out.append('            </div>\n          </div>')
     out.append(f'''        </nav>
 
         <div class="nav-right">
-          <a href="tel:911" class="nav-911" aria-label="Emergency? Call 911"><b>911</b><span>Emergency? Call 911</span></a>
-          <a href="{p}account.html" class="nav-signin">Sign in</a>
+          <a href="tel:911" class="nav-911" aria-label="Emergency? Call 911" title="Emergency? Call 911">911</a>
           <a href="{p}donate.html" class="top-cta">Donate</a>
         </div>
 
@@ -76,17 +85,15 @@ def header(p):
       <a href="tel:911" class="mobile-911">Emergency: Call 911</a>
       <div class="mobile-nav-group">
         <a href="{p}index.html">Home</a>
-        <a href="{p}contact.html">Contact</a>
       </div>''')
     for m in MENU:
         if m[0] == 'drop':
             out.append(f'      <div class="mobile-nav-category">{m[1]}</div>\n      <div class="mobile-nav-group">')
             for t, h, d in m[2]:
-                out.append(f'        <a href="{p}{h}">{t}</a>')
+                out.append(f'        <a href="{href(p, h)}">{t}</a>')
             out.append('      </div>')
     out.append(f'''      <div class="mobile-nav-cta">
         <a href="{p}donate.html" class="top-cta">Donate</a>
-        <a href="{p}account.html" class="mobile-signin">Sign in or create account</a>
       </div>
     </nav>
   </header>
@@ -119,15 +126,20 @@ def footer(p):
             <a href="{p}programs.html">Programs</a>
             <a href="{p}training.html">Classes &amp; Training</a>
             <a href="{p}community-network.html">Community &amp; Partners</a>
-            <a href="{p}report-concern.html">Report a Concern</a>
           </div>
           <div class="footer-col">
             <h4>Get involved</h4>
             <a href="{p}donate.html">Donate</a>
             <a href="{p}founders.html">Founders Club</a>
+            <a href="{p}join.html">Create an account</a>
+            <a href="{p}index.html#newsletter">Newsletter</a>
             <a href="{p}merch.html">Merch</a>
+            <a href="{p}account.html">Member sign in</a>
+          </div>
+          <div class="footer-col">
+            <h4>Contact</h4>
             <a href="{p}contact.html">Contact</a>
-            <a href="{p}account.html">Sign in</a>
+            <a href="{p}report-concern.html">Report a Concern</a>
           </div>
         </nav>
       </div>
@@ -155,7 +167,7 @@ def apply(f):
     head_end = h.index('</head>')
     head = h[:head_end]
     last = list(re.finditer(r'[ \t]*<link rel="stylesheet" href="[^"]+">\n', head))[-1]
-    h = h[:last.end()] + f'  <link rel="stylesheet" href="{p}css/site-shell.css?v=1">\n' + h[last.end():]
+    h = h[:last.end()] + f'  <link rel="stylesheet" href="{p}css/site-shell.css?v=2">\n' + h[last.end():]
     # header
     s = h.index('<a class="skip-link"')
     e = h.index('</header>') + len('</header>')

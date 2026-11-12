@@ -9,7 +9,8 @@
   <link rel="stylesheet" href="css/motion.css">
   <link rel="stylesheet" href="css/widget.css">
   <link rel="stylesheet" href="css/founders.css">
-  <link rel="stylesheet" href="css/site-shell.css?v=1">
+  <link rel="stylesheet" href="css/home.css?v=1">
+  <link rel="stylesheet" href="css/site-shell.css?v=2">
   <!-- seo -->
   <link rel="canonical" href="https://www.lajdf.com/">
   <meta property="og:type" content="website">
@@ -73,16 +74,27 @@
             <div class="dropdown-menu" id="menu-3">
               <a href="donate.html" class="dropdown-link"><span class="dropdown-title">Donate</span><span class="dropdown-desc">Fund patrols, training and equipment</span></a>
               <a href="founders.html" class="dropdown-link"><span class="dropdown-title">Founders Club</span><span class="dropdown-desc">Twenty founding seats</span></a>
+              <a href="join.html" class="dropdown-link"><span class="dropdown-title">Create an account</span><span class="dropdown-desc">Register for classes as a member</span></a>
+              <a href="account.html" class="dropdown-link"><span class="dropdown-title">Member sign in</span><span class="dropdown-desc">Already have an account?</span></a>
+              <a href="./index.html#newsletter" class="dropdown-link"><span class="dropdown-title">Newsletter</span><span class="dropdown-desc">Updates by email, confirm first</span></a>
               <a href="merch.html" class="dropdown-link"><span class="dropdown-title">Merch</span><span class="dropdown-desc">Supporter shirts, hats and more</span></a>
-              <a href="report-concern.html" class="dropdown-link"><span class="dropdown-title">Report a Concern</span><span class="dropdown-desc">Tell us what you saw</span></a>
+              <a href="contact.html" class="dropdown-link"><span class="dropdown-title">Volunteer</span><span class="dropdown-desc">Write to us about helping out</span></a>
             </div>
           </div>
-          <a href="contact.html" class="nav-item">Contact</a>
+          <div class="nav-dropdown">
+            <button class="dropdown-toggle" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="menu-4">
+              <span>Contact</span>
+              <svg class="dropdown-chevron" width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="dropdown-menu" id="menu-4">
+              <a href="contact.html" class="dropdown-link"><span class="dropdown-title">Contact</span><span class="dropdown-desc">Write or call JDF</span></a>
+              <a href="report-concern.html" class="dropdown-link"><span class="dropdown-title">Report a Concern</span><span class="dropdown-desc">Tell us what you saw. Emergency: 911 first</span></a>
+            </div>
+          </div>
         </nav>
 
         <div class="nav-right">
-          <a href="tel:911" class="nav-911" aria-label="Emergency? Call 911"><b>911</b><span>Emergency? Call 911</span></a>
-          <a href="account.html" class="nav-signin">Sign in</a>
+          <a href="tel:911" class="nav-911" aria-label="Emergency? Call 911" title="Emergency? Call 911">911</a>
           <a href="donate.html" class="top-cta">Donate</a>
         </div>
 
@@ -96,7 +108,6 @@
       <a href="tel:911" class="mobile-911">Emergency: Call 911</a>
       <div class="mobile-nav-group">
         <a href="index.html">Home</a>
-        <a href="contact.html">Contact</a>
       </div>
       <div class="mobile-nav-category">About</div>
       <div class="mobile-nav-group">
@@ -116,53 +127,54 @@
       <div class="mobile-nav-group">
         <a href="donate.html">Donate</a>
         <a href="founders.html">Founders Club</a>
+        <a href="join.html">Create an account</a>
+        <a href="account.html">Member sign in</a>
+        <a href="./index.html#newsletter">Newsletter</a>
         <a href="merch.html">Merch</a>
+        <a href="contact.html">Volunteer</a>
+      </div>
+      <div class="mobile-nav-category">Contact</div>
+      <div class="mobile-nav-group">
+        <a href="contact.html">Contact</a>
         <a href="report-concern.html">Report a Concern</a>
       </div>
       <div class="mobile-nav-cta">
         <a href="donate.html" class="top-cta">Donate</a>
-        <a href="account.html" class="mobile-signin">Sign in or create account</a>
       </div>
     </nav>
   </header>
 
-  <main id="main" class="calm">
+<main id="main" class="calm">
 
-    <!-- ======== HERO ======== -->
-    <section class="hero" style="background-image:url('images/home-hero-city-team.jpg?v=140');" aria-label="Hero">
-      <div class="container">
-        <div class="hero-content">
-          <p class="eyebrow">Prepared. Vigilant. United.</p>
-          <h1>Protecting our community.<br><span>Strengthening our future.</span></h1>
-          <p class="hero-sub">Armed patrol, K-9 and 24/7 dispatch for Pico-Robertson and Beverlywood.</p>
-          <div class="actions">
+    <!-- ======== 1. HERO ======== -->
+    <section class="h-hero" aria-labelledby="hero-heading">
+      <div class="container h-hero-in">
+        <div class="h-hero-mark">
+          <img src="images/icon-shield.png" alt="JDF Public Safety shield" width="551" height="551" fetchpriority="high">
+        </div>
+        <div class="h-hero-copy">
+          <p class="h-eyebrow">JDF Public Safety &middot; Pico-Robertson and Beverlywood</p>
+          <h1 id="hero-heading">Presence before <span>the incident.</span></h1>
+          <p class="h-hero-sub">JDF is a public safety nonprofit putting armed patrol, K-9 and 24/7 dispatch on every street of Pico-Robertson and Beverlywood, funded by the community and protecting everyone.</p>
+          <div class="h-hero-actions">
             <a href="donate.html" class="btn gold">Donate</a>
-            <a href="about.html" class="btn outline">Learn about us</a>
+            <a href="#protect" class="btn h-ghost">How we protect</a>
           </div>
+          <p class="h-hero-911">Emergency or crime in progress? <a href="tel:911">Call 911 first.</a></p>
         </div>
       </div>
     </section>
 
-    <!-- ======== PROOF LINE (replaces the three big-number cards) ======== -->
-    <section class="section x-proof" aria-label="JDF at a glance">
-      <div class="container">
-        <p class="x-proof-line">Patrol units and dispatchers work every day and every night, with added coverage on 52 Shabbat days and 14 High Holiday and elevated-security days, and 80 K-9 explosive detection sweeps completed so far.</p>
-      </div>
-    </section>
-
-    <!-- ======== ZONE MAP ======== -->
-    <section class="x-dark" aria-labelledby="coverage-heading">
+    <!-- ======== 2. THE ZONE (map with radar sweep) ======== -->
+    <section class="x-dark" id="zone" aria-labelledby="coverage-heading">
       <div class="container">
         <h2 id="coverage-heading" data-reveal>One neighborhood at a time</h2>
-        <p class="lead" data-reveal>Patrol units cover every street from the I-10 Freeway to Olympic Boulevard, between La Cienega and Roxbury. JDF protects people on the streets in between, not just at the door of one building. A new zone enters the plan only when the hours to protect it exist.</p>
+        <p class="lead" data-reveal>Patrol units cover every street from the I-10 Freeway to Olympic Boulevard, between La Cienega and Roxbury, day and night. Nobody signs a contract and nobody receives an invoice: the community funds the work together, and the whole community is protected. A new zone enters the plan only when the hours to protect it exist.</p>
         <div class="x-map-wrap">
           <div class="x-map" data-zone="zone1" data-reveal="left">
             <svg viewBox="0 0 650 430" role="img" aria-label="Schematic map of JDF Zone 1: Olympic Boulevard to the I-10 Freeway, Roxbury to La Cienega">
               <defs>
                 <radialGradient id="xsw" cx="0" cy="0" r="1"><stop offset="0" stop-color="#e59a0e" stop-opacity=".5"/><stop offset="1" stop-color="#e59a0e" stop-opacity="0"/></radialGradient>
-                
-                
-                
               </defs>
               <g class="st minor"><path d="M0 140H650M0 268H650M225 0V430M435 0V430M60 0V430M590 0V430"/></g>
               <rect class="next" x="14" y="14" width="96" height="182" rx="10"/>
@@ -191,20 +203,18 @@
             <button class="x-zone-btn" data-zone="zone1" aria-pressed="true"><small>Zone 1 today</small><strong>Pico-Robertson and Beverlywood</strong><span>Every street from the I-10 to Olympic, La Cienega to Roxbury, day and night.</span></button>
             <button class="x-zone-btn" data-zone="next" aria-pressed="false"><small class="n">Next</small><strong>Beverly Hills, Century City, West LA</strong><span>The Westside follows once Zone 1 is consolidated and funded hours exist.</span></button>
             <button class="x-zone-btn" data-zone="valley" aria-pressed="false"><small class="p">Planned</small><strong>San Fernando Valley</strong><span>Planned expansion. Expanding early would weaken protection everywhere at once.</span></button>
-            <a href="donate.html" class="btn gold" style="margin-top:8px;">Fund an hour of coverage</a>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ======== WHY JDF EXISTS ======== -->
-    <section class="section x-light" aria-labelledby="why-heading">
+    <!-- ======== 3. THE THREAT ======== -->
+    <section class="section x-light" id="threat" aria-labelledby="why-heading">
       <div class="container">
         <h2 id="why-heading" data-reveal>The threat is documented, severe, and under-reported</h2>
-        <p class="lead" data-reveal>A volunteer at the door and a guard hired for the holidays protect buildings, not people. They do not cover the four blocks between a synagogue and a family home. JDF was built to cover exactly that.</p>
         <div class="x-threat">
           <div class="x-threat-nums" data-stagger>
-            <div class="x-num"><b data-count="6274">6,274</b><div><small>United States, 2025</small><p>Antisemitic incidents recorded by the ADL, the third-highest total ever. Deadly-weapon assaults rose from 23 to 32.</p></div></div>
+            <div class="x-num"><b data-count="6274">6,274</b><div><small>United States, 2025</small><p>ADL-recorded incidents. Down 33% from the record 9,354 in 2024, yet the third-highest total ever. Deadly-weapon assaults rose from 23 to 32.</p></div></div>
             <div class="x-num"><b data-count="817">817</b><div><small>California, 2025</small><p>ADL-recorded incidents, more than any state except New York.</p></div></div>
             <div class="x-num"><b data-count="202">202</b><div><small>Los Angeles County, 2024</small><p>Anti-Jewish hate crimes reported to law enforcement, the highest of any religious group in the county.</p></div></div>
           </div>
@@ -215,31 +225,170 @@
                 <circle class="t" cx="60" cy="60" r="50" pathLength="100"/>
                 <circle class="v" cx="60" cy="60" r="50" pathLength="100"/>
               </svg>
-              <div class="x-dial-c"><b><span data-count="80">80</span>%</b><span>of religious hate crimes reported in Los Angeles County in 2024 targeted Jewish people</span></div>
+              <div class="x-dial-c"><b><span data-count="80">80</span>%</b><span>of every religious hate crime reported anywhere in Los Angeles County in 2024 targeted Jewish people</span></div>
             </div>
           </div>
         </div>
-        <p class="x-src" data-reveal>Sources: ADL Audit of Antisemitic Incidents (2025); Los Angeles County hate crime data (2024). More than half of hate-crime victimizations are never reported to police (U.S. Bureau of Justice Statistics), so official counts understate what the community faces.</p>
+        <p class="h-unreported" data-reveal><b>54%</b> of hate-crime victimizations are never reported to police (U.S. Bureau of Justice Statistics, 2011-2015). Official counts understate what the community actually faces.</p>
+        <p class="x-src" data-reveal>Sources: ADL Audit of Antisemitic Incidents (2025); Los Angeles County hate crime data (2024); U.S. Bureau of Justice Statistics. Pico-Robertson sits between the West and Metro Service Planning Areas, the county's highest hate-crime rates.</p>
       </div>
     </section>
 
-    <!-- ======== HOW YOU CAN HELP: one main action, two plain links ======== -->
-    <section class="section x-help" aria-labelledby="cta-heading">
+    <!-- ======== 4. THE GAP (911 first, JDF complements LAPD) ======== -->
+    <section class="x-dark h-gap" id="gap" aria-labelledby="gap-heading">
       <div class="container">
-        <div class="x-help-main">
-          <h2 id="cta-heading">How you can help</h2>
-          <p>Every contribution funds patrol, K-9 and dispatch hours in Zone 1.</p>
-          <a href="donate.html" class="btn gold">Donate</a>
+        <h2 id="gap-heading" data-reveal>Where public coverage thins out, JDF stands in the gap</h2>
+        <p class="lead" data-reveal>The Westside, West LA, Beverlywood and Beverly Hills, sits across the two Service Planning Areas with the county's highest hate-crime rates. Sworn LAPD deployment was projected at 8,555 officers for June 2026, spread across the entire city. A volunteer at the door and a guard hired for the holidays protect buildings, not people. They do not cover the four blocks between a synagogue and a family home.</p>
+        <div class="h-seam" data-reveal>
+          <div class="h-spa"><small>West Service Planning Area</small><b>Highest hate-crime rates in the county</b></div>
+          <div class="h-spa"><small>Metro Service Planning Area</small><b>Highest hate-crime rates in the county</b></div>
+          <div class="h-seam-jdf"><small>JDF Zone</small><b>Pico-Robertson and Beverlywood</b><span>Beverly Hills and West LA next</span></div>
         </div>
-        <ul class="x-help-links">
-          <li><a href="training.html">Train with us</a><span>Self-defense and awareness classes, including programs for kids and for women.</span></li>
-          <li><a href="report-concern.html">Report a concern</a><span>See something, say something. For an emergency, call 911 first.</span></li>
-          <li><a href="founders.html">Join the Founders Club</a><span>Twenty founding seats for the people who built this.</span></li>
-        </ul>
+        <div class="h-adds" data-stagger>
+          <div><b>Dedicated, continuous street presence</b><p>A unit outside a synagogue as Friday services begin tells anyone watching that the location is protected, before anything happens.</p></div>
+          <div><b>Coverage between buildings, not just at addresses</b><p>The street a child walks to school is the street JDF was built to cover.</p></div>
+          <div><b>Coordinates with, never replaces, LAPD</b><p>Every criminal matter is escalated immediately to 911 and LAPD. JDF complements law enforcement; it never replaces it.</p></div>
+        </div>
+        <div class="h-first" data-reveal>
+          <strong>911 comes first.</strong>
+          <span>Call 911 for any emergency or crime in progress. JDF adds the presence that comes before the incident.</span>
+          <a href="operational-procedures.html">How JDF escalates to 911 and LAPD</a>
+        </div>
       </div>
     </section>
 
-    <!-- ======== 911 FIRST (the one ending, then the footer) ======== -->
+    <!-- ======== 5. HOW WE PROTECT (six parts) ======== -->
+    <section class="section alt" id="protect" aria-labelledby="protect-heading">
+      <div class="container">
+        <h2 id="protect-heading">Presence before the incident</h2>
+        <p class="lead">Six parts that work as one. Select any of them to see what it does on the street.</p>
+        <div class="x-tabs" data-reveal>
+          <div class="x-tablist" role="tablist" aria-label="JDF capabilities">
+            <button class="x-tab" role="tab" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>Armed patrols<i></i></button>
+            <button class="x-tab" role="tab" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Marked and unmarked responders<i></i></button>
+            <button class="x-tab" role="tab" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M10 5.2C10 3.8 8.6 2.5 7 3c-1.3.4-2 1.800-2 3.200 0 1.300.5 2.300 1 3.300"/><path d="M14 5.2c0-1.400 1.400-2.700 3-2.200 1.300.4 2 1.800 2 3.200 0 1.300-.5 2.300-1 3.300"/><path d="M8 14v.5M16 14v.5M11.200 16.500h1.600"/><path d="M4.400 13.500C4.400 18 7.500 21 12 21s7.600-3 7.600-7.500c0-3.300-2-6.200-4.600-7.500h-6c-2.600 1.300-4.600 4.200-4.600 7.500Z"/></svg>K-9 explosive detection<i></i></button>
+            <button class="x-tab" role="tab" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="5.500" cy="17.500" r="3.500"/><circle cx="18.500" cy="17.500" r="3.500"/><path d="M15 6h2l1.500 11.500M5.500 17.500 9 9h7M9 9 7.500 6H5.500M12 17.500l4-8.500"/></svg>Bicycle ambassadors<i></i></button>
+            <button class="x-tab" role="tab" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><path d="M21 15v2a2 2 0 0 1-2 2h-1v-6h3zM3 15v2a2 2 0 0 0 2 2h1v-6H3z"/><path d="M19 19c0 1.700-2 3-5 3"/></svg>24/7 dispatch<i></i></button>
+            <button class="x-tab" role="tab" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>Shabbat and holiday coverage<i></i></button>
+          </div>
+          <div class="x-panels">
+            <div class="x-panel is-on" role="tabpanel"><span class="n">01 / 06</span><h3>Armed patrols</h3><p>Armed, marked and unmarked units are the backbone. A unit outside a synagogue as Friday services begin tells anyone watching that the location is protected, before anything happens. Motorcycle units reach crowded streets four wheels cannot.</p><div class="x-chips"><span>Marked SUVs</span><span>Unmarked units</span><span>Motorcycle units</span><span>Licensed CA Private Patrol Operator</span></div></div>
+            <div class="x-panel" role="tabpanel"><span class="n">02 / 06</span><h3>Marked and unmarked responders</h3><p>Visible uniformed responders deter. Unmarked responders observe and report. Together they cover the street between the buildings, day and night, with medical training to treat people until help arrives.</p><div class="x-chips"><span>Visible deterrence</span><span>Observe and report</span><span>Medical training</span></div></div>
+            <div class="x-panel" role="tabpanel"><span class="n">03 / 06</span><h3>K-9 explosive detection</h3><p>Certified canine teams sweep synagogues, schools and community venues. 80 explosive detection sweeps completed so far.</p><div class="x-chips"><span>Synagogues</span><span>Schools</span><span>Community venues</span></div></div>
+            <div class="x-panel" role="tabpanel"><span class="n">04 / 06</span><h3>Bicycle ambassadors</h3><p>Friendly, approachable and fast through pedestrian areas. Ambassadors are the daily face of JDF on foot-traffic streets and a constant, reassuring presence.</p><div class="x-chips"><span>Foot-traffic streets</span><span>Approachable</span><span>Fast through crowds</span></div></div>
+            <div class="x-panel" role="tabpanel"><span class="n">05 / 06</span><h3>24/7 dispatch</h3><p>The Public Safety Hotline is answered by dispatchers who know the neighborhood. Every criminal matter is escalated immediately to 911 and LAPD. JDF complements law enforcement and never replaces it.</p><div class="x-chips"><span>Hotline (213) 260-0061</span><span>Immediate 911 escalation</span><span>Intel and early warning</span></div></div>
+            <div class="x-panel" role="tabpanel"><span class="n">06 / 06</span><h3>Shabbat and holiday coverage</h3><p>Risk here follows the calendar. JDF adds supplemental units on 52 Shabbat days and 14 High Holiday and elevated-security days every year, lifting deployment to 5.2 units during peak windows.</p><div class="x-chips"><span>52 Shabbat days</span><span>14 holiday and elevated days</span><span>5.2 units at peak</span><span>Special events</span></div></div>
+          </div>
+        </div>
+        <div class="x-stats-grid h-numbers" data-stagger>
+          <div class="x-stat"><b><span data-count="66">66</span></b><strong>Days a year of added coverage</strong><p>52 Shabbat days plus 14 High Holiday and elevated-security days.</p></div>
+          <div class="x-stat"><b><span data-count="5.2">5.2</span></b><strong>Patrol units at peak</strong><p>Supplemental units lift deployment during peak windows.</p></div>
+          <div class="x-stat"><b><span data-count="80">80</span></b><strong>Explosive detection sweeps</strong><p>Certified K-9 teams at synagogues, schools and community venues.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======== 6. MISSION, VISION, KEY VALUES (word for word from the deck) ======== -->
+    <section class="x-dark x-grid-bg" id="mission" aria-labelledby="mvv-heading">
+      <div class="container">
+        <h2 id="mvv-heading" data-reveal>What we stand for</h2>
+        <p class="lead" data-reveal>JDF is not a private security company. JDF is a Public Safety nonprofit.</p>
+        <div class="x-three" data-stagger>
+          <div class="x-mvv"><small>Mission</small><p>To protect lives, deter crime, and strengthen the resilience of the communities we serve through visible, professional, and coordinated public safety operations that complement the work of law enforcement rather than attempting to replace it.</p></div>
+          <div class="x-mvv"><small>Vision</small><p>To be recognized as one of the leading nonprofit community protection organizations in the United States: continuously staffed, professionally accountable, and trusted equally by the residents we protect and by the law enforcement agencies and public agencies we work alongside every day.</p></div>
+          <div class="x-mvv"><small>Key values</small><ul><li><b>Presence over reaction</b><span>Deterrence costs less than response</span></li><li><b>Coordination, never substitution</b><span>LAPD leads every criminal matter</span></li><li><b>Accountability to the donor</b><span>Each dollar traces to an hour of coverage</span></li><li><b>Professional standards</b><span>Without exception</span></li></ul></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======== 7. THE STREETS IN BETWEEN + THE COMPARISON ======== -->
+    <section class="section" id="compare" aria-labelledby="between-heading">
+      <div class="container">
+        <h2 id="between-heading">Every alternative covers a piece. Only JDF covers the neighborhood.</h2>
+        <p class="lead">Children walking to school. Families shopping for groceries. Neighbors commuting to work. JDF protects people from threats and harassment wherever the day takes them, not just at the door of one building.</p>
+        <div class="x-route" data-reveal>
+          <div class="x-stop"><div><svg viewBox="0 0 24 24"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/></svg></div><b>Home</b></div>
+          <div class="x-stop"><div><svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.500V16c3 2.500 9 2.500 12 0v-4.500"/></svg></div><b>School</b></div>
+          <div class="x-stop"><div><svg viewBox="0 0 24 24"><path d="M12 3 20 17H4Z"/><path d="M12 21 4 7h16Z"/></svg></div><b>Synagogue</b></div>
+          <div class="x-stop"><div><svg viewBox="0 0 24 24"><path d="M3 4h3l2.500 11h10L20 7H7"/><circle cx="9.500" cy="19" r="1.500"/><circle cx="17" cy="19" r="1.500"/></svg></div><b>Groceries</b></div>
+          <div class="x-stop"><div><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4h6v3"/></svg></div><b>Work</b></div>
+        </div>
+        <p class="x-route-cap">JDF fills the gap on the streets in between</p>
+        <div class="x-compare" data-reveal>
+          <div class="x-compare-row"><span>Responder</span><span>Response</span><span>Coverage</span></div>
+          <div class="x-compare-row me"><b>JDF Public Safety</b><span>Already on patrol in the neighborhood</span><span>Streets, routes, public spaces</span></div>
+          <div class="x-compare-row"><b>LAPD</b><span>Dispatched citywide by call priority</span><span>Entire city</span></div>
+          <div class="x-compare-row"><b>Commercial patrol</b><span>Route-based, subscribers only</span><span>Paying clients</span></div>
+          <div class="x-compare-row"><b>Volunteer or guard</b><span>On-site only, during service hours</span><span>Inside one building</span></div>
+        </div>
+        <p class="h-incumbent">Doing nothing is the true incumbent: an alarm after a break-in, a camera nobody monitors, a WhatsApp group that reports after the fact. <a href="operational-models.html">See how the models compare</a>.</p>
+      </div>
+    </section>
+
+    <!-- ======== 8. FOUNDERS CLUB (styles: css/founders.css, count: js/founders.js) ======== -->
+    <section class="f-banner" id="founders" aria-label="Founders Club">
+      <div class="container">
+        <div class="f-banner-in">
+          <div class="f-seal" aria-hidden="true"><div><b>20</b>SEATS</div></div>
+          <div><small>Founders Club</small><strong>Join the Founders Club</strong><p>Only 20 founding seats. Be recognized as one of the people who built this.</p></div>
+          <div class="f-open"><b data-f-open>20</b><span>Seats open</span></div>
+          <a href="founders.html" class="btn gold">Become a founder</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======== 9. GET INVOLVED ======== -->
+    <section class="section h-involve" id="get-involved" aria-labelledby="cta-heading">
+      <div class="container h-involve-in">
+        <div class="h-involve-main">
+          <h2 id="cta-heading">Get involved</h2>
+          <p class="lead">Funded by the community, protecting everyone. Every dollar traces to an hour of coverage in Zone 1.</p>
+          <div class="h-donate">
+            <a href="donate.html" class="btn gold">Donate</a>
+            <span>Fund patrol, K-9 and dispatch hours.</span>
+          </div>
+          <ul class="x-help-links h-links">
+            <li><a href="join.html">Create an account</a><span>Register for classes and training as a member. Staff approve new accounts.</span></li>
+            <li><a href="founders.html">Join the Founders Club</a><span>Twenty founding seats for the people who built this.</span></li>
+            <li><a href="merch.html">Supporter merch</a><span>Not available yet. Create an account or join the newsletter and we will tell you when it is.</span></li>
+            <li><a href="contact.html">Volunteer or get in touch</a><span>Write to us about helping out.</span></li>
+            <li><a href="report-concern.html">Report a concern</a><span>See something, say something. For an emergency, call 911 first.</span></li>
+          </ul>
+        </div>
+        <form class="h-news" id="newsletter" data-newsletter novalidate>
+          <h3>Get JDF updates by email</h3>
+          <p>One email with news from JDF. You confirm your address first, and you can unsubscribe any time.</p>
+          <label class="sr-only" for="news-email">Email address</label>
+          <input id="news-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+          <input type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true" class="m-hp">
+          <button type="submit" class="btn gold">Subscribe</button>
+          <p class="h-news-msg" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+      <script>
+      (function () {
+        var f = document.querySelector('[data-newsletter]'); if (!f) return;
+        var msg = f.querySelector('.h-news-msg'), btn = f.querySelector('button');
+        var fail = 'We could not sign you up just now. Please try again later or write to info@lajdf.com.';
+        f.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var email = f.email.value.trim();
+          if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg.textContent = 'Please enter a valid email address.'; return; }
+          btn.disabled = true; msg.textContent = 'Sending...';
+          fetch('/api/email-subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: email, page: 'home', company: f.company.value }) })
+            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return r.ok && j.ok !== false; }); })
+            .then(function (ok) {
+              btn.disabled = false;
+              if (ok) { msg.textContent = 'Thank you. Check your inbox for a link to confirm your address.'; f.email.value = ''; }
+              else msg.textContent = fail;
+            }).catch(function () { btn.disabled = false; msg.textContent = fail; });
+        });
+      })();
+      </script>
+    </section>
+
+    <!-- ======== 10. 911 BAND (the one ending, then the footer) ======== -->
     <section class="x-911" aria-label="Emergency guidance">
       <div class="container">
         <div>
@@ -282,15 +431,20 @@
             <a href="programs.html">Programs</a>
             <a href="training.html">Classes &amp; Training</a>
             <a href="community-network.html">Community &amp; Partners</a>
-            <a href="report-concern.html">Report a Concern</a>
           </div>
           <div class="footer-col">
             <h4>Get involved</h4>
             <a href="donate.html">Donate</a>
             <a href="founders.html">Founders Club</a>
+            <a href="join.html">Create an account</a>
+            <a href="index.html#newsletter">Newsletter</a>
             <a href="merch.html">Merch</a>
+            <a href="account.html">Member sign in</a>
+          </div>
+          <div class="footer-col">
+            <h4>Contact</h4>
             <a href="contact.html">Contact</a>
-            <a href="account.html">Sign in</a>
+            <a href="report-concern.html">Report a Concern</a>
           </div>
         </nav>
       </div>
