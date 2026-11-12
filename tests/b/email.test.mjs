@@ -310,7 +310,7 @@ let campId;
   for (const t of ['email_templates', 'email_campaigns', 'email_sends']) ok(new RegExp('alter table ' + t + '\\s+enable row level security').test(sql) && new RegExp('grant [^;]*' + t).test(sql), 'sql: ' + t + ' has RLS and grants');
   ok(!/to anon/.test(sql.replace(/revoke[^;]*;/g, '')), 'sql: nothing granted to anon');
   const adm = fs.readFileSync(path.join(root, 'admin.html'), 'utf8'), ae = fs.readFileSync(path.join(root, 'admin-email.html'), 'utf8');
-  const shell = (h) => [h.slice(h.indexOf('<body'), h.indexOf('<main')), h.slice(h.indexOf('</main>'))].map((x) => x.replace(/<body[^>]*>/, '').replace(/<script src="js\/(portal|admin-email)\.js"><\/script>/, ''));
+  const shell = (h) => [h.slice(h.indexOf('<body'), h.indexOf('<main')), h.slice(h.indexOf('</main>'))].map((x) => x.replace(/<body[^>]*>/, '').replace(/<script src="js\/(portal|admin|admin-email)\.js"><\/script>/, ''));
   eq(shell(adm), shell(ae), 'admin-email.html shell (header, footer) identical to admin.html');
 }
 
