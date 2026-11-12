@@ -20,7 +20,8 @@ for (const p of PAGES) {
   // 2. no em dashes (char or entity)
   ok(!/—|&mdash;|&#8212;/.test(h), `${p}: em dash`);
   // 3. donate link inside body
-  ok(/href="donate\.html/.test(b), `${p}: no donate link in body`);
+  // Lane S: one ending per page. Report, Contact and 911 Comes First no longer carry a Donate strip (the header Donate stays).
+  if (!['report-concern', 'contact', 'operational-procedures'].includes(p)) ok(/href="donate\.html/.test(b), `${p}: no donate link in body`);
   // 4. stat bar count
   if (/class="x-stats"/.test(b)) statPages++;
   // 5. no fours
@@ -40,7 +41,8 @@ for (const m of om.matchAll(/class="op-step" href="#([^"]+)"/g)) ok(om.includes(
 ok((om.match(/class="op-step"/g) || []).length === 3, 'op-models: model steps not 3');
 // testimonial slots stay coming soon
 const cn = fs.readFileSync('community-network.html', 'utf8');
-ok((cn.match(/Video coming soon/g) || []).length === 3, 'testimonial slots changed');
+// Lane S: the six "coming soon" boxes became one line each.
+ok(!/coming soon/i.test(cn) && /Partners will be listed here/.test(cn) && /Voices from the neighborhood will be added here/.test(cn), 'community: placeholder lines');
 // programs mention self-defense, kids, women
 const pr = fs.readFileSync('programs.html', 'utf8');
 ok(/Self-defense/.test(pr) && /kids/i.test(pr) && /women/i.test(pr), 'programs: self-defense missing');
@@ -58,7 +60,7 @@ has('report-concern.html', /trained professionals will evaluate every report ser
 has('report-concern.html', /Secure and confidential/, 'report-concern: secure');
 has('contact.html', /Secure and confidential/, 'contact: secure');
 has('operational-models.html', /Every alternative covers a piece/, 'op-models: alternatives');
-has('advisory-board.html', /OUR ADVISORY BOARD/, 'advisory-board: content restored');
+has('advisory-board.html', /our advisory board/i, 'advisory-board: content restored');
 // Lane P: shared public header and footer. Same on every public page; checks the new shell.
 const ALL = fs.readdirSync('.').filter(f => f.endsWith('.html') && !/^admin/.test(f) && !['account.html', 'trainings.html'].includes(f));
 const grab = (h, a, z) => h.slice(h.indexOf(a), h.indexOf(z) + z.length).replace(/\s+/g, ' ').replace(/(href|src)="\//g, '$1="');

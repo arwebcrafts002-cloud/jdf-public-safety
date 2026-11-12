@@ -127,7 +127,7 @@
   </header>
 
   <!-- MAIN -->
-  <main id="main">
+  <main id="main" class="calm">
 
     <!-- 911 FIRST (above everything else) -->
     <section class="x-911" aria-label="Emergency guidance">
@@ -150,59 +150,21 @@
       <div class="hero-overlay"></div>
       <div class="container">
         <div class="hero-content">
-          <p class="eyebrow">See Something? Say Something!</p>
-          <h1>REPORT A <span>SECURITY CONCERN</span></h1>
+          <h1>Report a <span>security concern</span></h1>
           <p class="hero-sub">Emergencies go to 911 first. Everything else, tell us.</p>
-          <p class="hero-copy">If you see something suspicious, report it. Your awareness can help prevent an incident. The Public Safety Hotline is answered by dispatchers who know the neighborhood.</p>
           <div class="hero-btns">
-            <a href="tel:911" class="btn" style="background:#c0392b;color:#fff;">Emergency: call 911</a>
-            <a href="#report-form" class="btn gold">Submit a Report</a>
-            <a href="tel:2132600061" class="btn outline">Hotline</a>
+            <a href="#report-form" class="btn gold">Submit a report</a>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- REPORTING OPTIONS -->
+<!-- WHAT TO REPORT -->
     <section class="section">
       <div class="container">
         <div class="section-header">
-          <p class="kicker">How to Report</p>
-          <h2>REPORTING OPTIONS</h2>
-        </div>
-        <div class="report-options">
-
-          <div class="report-card">
-            <div class="card-icon"><svg class="lucide-icon" width="26" height="26" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
-            <h3>REPORT ONLINE</h3>
-            <p>Use the form below for anything that is not urgent. Do not use it for an emergency.</p>
-            <a href="#report-form" class="btn gold">Submit a Report</a>
-          </div>
-
-          <div class="report-card">
-            <div class="card-icon"><svg class="lucide-icon" width="22" height="22" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></div>
-            <h3>CALL US</h3>
-            <p><a href="tel:2132600061" style="color:var(--gold,#D68C04);font-weight:700;">(213) 260-0061</a><br>Answered by dispatchers who know the neighborhood.</p>
-            <a href="tel:2132600061" class="btn gold">Call Now</a>
-          </div>
-
-          <div class="report-card emergency">
-            <div class="card-icon"><svg class="lucide-icon" width="26" height="26" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
-            <h3>EMERGENCY</h3>
-            <p>Emergency or crime in progress: call 911 first. Then call the hotline.</p>
-            <a href="tel:911" class="btn" style="background:#c0392b;color:#fff;">Call 911</a>
-          </div>
-
-        </div>
-      </div>
-    </section>
-
-    <!-- WHAT TO REPORT -->
-    <section class="section alt">
-      <div class="container">
-        <div class="section-header">
           <p class="kicker">What Counts</p>
-          <h2>WHAT TO REPORT</h2>
+          <h2>What to report</h2>
           <p class="lead">When in doubt, report it. Our trained professionals will evaluate every report seriously and discreetly.</p>
         </div>
         <ul class="bullet-list two-col">
@@ -219,13 +181,13 @@
     </section>
 
     <!-- REPORT FORM -->
-    <section class="section" id="report-form">
+    <section class="section alt" id="report-form">
       <div class="container">
         <div class="section-header">
           <p class="kicker">Submit a Report</p>
-          <h2>REPORT A SECURITY CONCERN</h2>
+          <h2>Report a security concern</h2>
           <p class="lead">All reports are handled confidentially. You may remain anonymous.</p>
-          <p class="x-notice" style="max-width:860px;margin:0 0 28px;background:#fef2f2;border-color:#fecaca;color:#7f1d1d;"><strong>This form is not an emergency line.</strong> For anything happening now, call <a href="tel:911" style="font-weight:800;text-decoration:underline;">911</a>, then the hotline at <a href="tel:2132600061" style="font-weight:800;text-decoration:underline;">(213) 260-0061</a>.</p>
+          <p class="x-notice" style="max-width:860px;margin:0 0 28px;background:#fef2f2;border-color:#fecaca;color:#7f1d1d;"><strong>This form is not an emergency line.</strong> For anything happening now, call <a href="tel:911" style="font-weight:800;text-decoration:underline;">911</a> first.</p>
         </div>
         <div class="contact-grid">
 
@@ -235,7 +197,7 @@
               <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;">
 
               <div class="form-group">
-                <label for="concern-type">Type of Concern <span class="req" aria-hidden="true">*</span></label>
+                <label for="concern-type">Type of concern <span class="req" aria-hidden="true">*</span></label>
                 <select id="concern-type" name="concern_type" required>
                   <option value="" disabled selected>Select concern type</option>
                   <option value="suspicious_person">Suspicious Person</option>
@@ -249,7 +211,7 @@
               </div>
 
               <div class="form-group">
-                <label for="concern-location">Location of Incident <span class="req" aria-hidden="true">*</span></label>
+                <label for="concern-location">Location of incident <span class="req" aria-hidden="true">*</span></label>
                 <input type="text" id="concern-location" name="location" placeholder="Address or description of location" required>
               </div>
 
@@ -264,17 +226,17 @@
               </div>
 
               <div class="form-group">
-                <label for="concern-name">Your Name <span class="optional">(optional)</span></label>
+                <label for="concern-name">Your name <span class="optional">(optional)</span></label>
                 <input type="text" id="concern-name" name="reporter_name" placeholder="Your name (optional, you may remain anonymous)">
               </div>
 
               <div class="form-row two-col">
                 <div class="form-group">
-                  <label for="concern-phone">Your Phone <span class="optional">(optional)</span></label>
+                  <label for="concern-phone">Your phone <span class="optional">(optional)</span></label>
                   <input type="tel" id="concern-phone" name="reporter_phone" placeholder="(555) 000-0000">
                 </div>
                 <div class="form-group">
-                  <label for="concern-email">Your Email <span class="optional">(optional)</span></label>
+                  <label for="concern-email">Your email <span class="optional">(optional)</span></label>
                   <input type="email" id="concern-email" name="reporter_email" placeholder="your@email.com">
                 </div>
               </div>
@@ -285,75 +247,17 @@
 
               <p style="font-size:12px;color:var(--muted,#888);margin-bottom:16px;">All information is kept strictly confidential. You may remain anonymous.</p>
 
-              <button type="submit" class="btn gold full-width">SUBMIT REPORT</button>
+              <button type="submit" class="btn gold full-width">Submit report</button>
             </form>
           </div>
 
-          <!-- CONTACT INFO & STAY IN TOUCH -->
-          <div class="contact-info" id="contact">
-            <h3>CONTACT INFORMATION</h3>
-
-            <div class="contact-item">
-              <span class="contact-icon"><svg class="lucide-icon" width="22" height="22" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span>
-              <div>
-                <strong>DIRECT LINE</strong>
-                <p><a href="tel:2132600061">(213) 260-0061</a><br>Available 24 hours a day, 7 days a week</p>
-              </div>
-            </div>
-
-            <div class="contact-item">
-              <span class="contact-icon"><svg class="lucide-icon" width="22" height="22" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></span>
-              <div>
-                <strong>EMAIL</strong>
-                <p><a href="mailto:info@lajdf.com">info@lajdf.com</a><br>Secure and confidential</p>
-              </div>
-            </div>
-
-            <div class="contact-item">
-              <span class="contact-icon"><svg class="lucide-icon" width="26" height="26" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
-              <div>
-                <strong>EMERGENCY</strong>
-                <p>Always call <a href="tel:911" style="font-weight:700;color:#c0392b;">911</a> first<br>Then contact JDF Public Safety</p>
-              </div>
-            </div>
-
-            <div class="contact-item">
-              <span class="contact-icon"><svg class="lucide-icon" width="22" height="22" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span>
-              <div>
-                <strong>LOCATION</strong>
-                <p>Los Angeles, CA<br>Serving the Greater Los Angeles Community</p>
-              </div>
-            </div>
-
-            <div style="margin-top:22px;padding:16px;background:rgba(192,57,43,.1);border:1px solid #c0392b;border-left:4px solid #c0392b;">
-              <strong style="color:#e74c3c;font-size:13px;display:flex;align-items:center;gap:6px;margin-bottom:6px;"><svg class="lucide-icon" width="16" height="16" viewBox="0 0 24 24" style="stroke:#e74c3c;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> IN AN EMERGENCY</strong>
-              <p style="font-size:13px;color:#e87373;margin:0;">Always call 911 immediately for any emergency situation. Do not wait. Your safety is the priority.</p>
-            </div>
-          </div>
 
         </div>
+        <p class="x-oneline">Public Safety Hotline <a href="tel:2132600061">(213) 260-0061</a>, 24 hours a day, or <a href="mailto:info@lajdf.com">info@lajdf.com</a>. Secure and confidential.</p>
       </div>
     </section>
 
-    <!-- ======== GIVE STRIP ======== -->
-    <section class="x-give-strip" aria-label="Donate">
-      <div class="container">
-        <p>Funded by the community, protecting everyone.<span>Every dollar traces to an hour of coverage in Zone 1.</span></p>
-        <a href="donate.html" class="btn gold">Donate</a>
-      </div>
-    </section>
 
-    <!-- ======== UNIFORM FOOTER CTA BANNER ======== -->
-    <section class="notice" aria-label="Call to Action">
-      <div class="container">
-        <strong>SEE SOMETHING? SAY SOMETHING!</strong>
-        <p>Together, we can keep our community safe. Report suspicious activity promptly and confidently through our dispatch team.</p>
-        <div class="notice-actions">
-          <a href="tel:2132600061" class="btn btn-banner">Call Dispatch: (213) 260-0061</a>
-          <a href="contact.html" class="btn btn-banner">General Inquiries</a>
-        </div>
-      </div>
-    </section>
 
   </main>
 

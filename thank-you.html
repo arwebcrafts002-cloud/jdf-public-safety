@@ -128,11 +128,11 @@
     </nav>
   </header>
 
-  <main id="main">
+  <main id="main" class="calm">
     <section class="x-give-hero x-grid-bg d-ty-hero" aria-label="Thank you">
       <div class="container">
-        <p class="eyebrow">Gift received</p>
-        <h1>Thank you for <span>standing with us.</span></h1>
+        <p class="eyebrow" id="ty-eyebrow">Thank you</p>
+        <h1 id="ty-h1">Thank you for <span>visiting.</span></h1>
       </div>
     </section>
 
@@ -143,6 +143,7 @@
           <div class="d-thanks" id="thanks" aria-live="polite">
             <div class="d-ty-seal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
             <p id="thanks-lead">Looking up your gift…</p>
+            <p id="ty-visit" hidden>Thank you for visiting. If you would like to support patrol, K-9 and dispatch in Zone 1, you can give on the <a href="donate.html">donation page</a>.</p>
             <div class="x-summary" id="thanks-sum" hidden>
               <div><span>Amount</span><b id="t-amount"></b></div>
               <div><span>Gift</span><b id="t-freq"></b></div>
@@ -152,7 +153,8 @@
             <p id="thanks-receipt" class="d-ty-receipt" hidden>Your receipt is on its way to the email address you gave. Keep it for your tax records. JDF Public Safety is a 501(c)(3) nonprofit, EIN 42-2805708.</p>
             <p class="d-note" id="thanks-note" hidden></p>
             <div class="d-links">
-              <a class="btn gold" href="index.html">Back to the home page</a>
+              <a class="btn gold" href="donate.html" id="ty-donate" hidden>Donate</a>
+              <a class="btn outline" href="index.html">Back to the home page</a>
             </div>
           </div>
 
@@ -179,16 +181,6 @@
       </div>
     </section>
 
-    <section class="d-ty-next" aria-label="Next step">
-      <div class="container">
-        <div>
-          <small>Founders Club</small>
-          <strong>Twenty founding seats, each numbered.</strong>
-          <p>Founders receive a numbered coin, a lapel pin and a plaque on the Founders Wall.</p>
-        </div>
-        <a href="founders.html" class="btn gold">About the Founders Club</a>
-      </div>
-    </section>
 
     <p class="d-ty-911 container"><a href="tel:911">In an emergency, call 911 first.</a> JDF complements LAPD and never replaces it.</p>
 
@@ -241,6 +233,25 @@
   <script src="js/main.js"></script>
   <script src="js/motion.js"></script>
   <script src="js/widget.js"></script>
+  <script>
+  /* Lane S: "Gift received" only shows once a real gift has been looked up with a valid link. */
+  (function () {
+    var t = (new URLSearchParams(location.search)).get('t') || '';
+    var ok = /^[A-Za-z0-9_-]{20,64}$/.test(t);
+    var box = document.getElementById('thanks'), sum = document.getElementById('thanks-sum');
+    if (!ok) {
+      box.classList.add('no-token');
+      document.getElementById('ty-visit').hidden = false;
+      document.getElementById('ty-donate').hidden = false;
+      return;
+    }
+    function received() {
+      document.getElementById('ty-eyebrow').textContent = 'Gift received';
+      document.getElementById('ty-h1').innerHTML = 'Thank you for <span>standing with us.</span>';
+    }
+    if (sum) new MutationObserver(function () { if (!sum.hidden) received(); }).observe(sum, { attributes: true, attributeFilter: ['hidden'] });
+  })();
+  </script>
   <script src="js/donate.js"></script>
 </body>
 </html>
