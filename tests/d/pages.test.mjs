@@ -48,7 +48,7 @@ has('training.html', /Special forces instructors/, 'training: SF fact card');
 has('programs.html', /special forces operators/, 'programs: special forces');
 has('programs.html', /Firearms safety/, 'programs: firearms');
 has('programs.html', /advisory-board\.html/, 'programs: advisory board card');
-has('index.html', /Units on patrol in Zone 1 right now/, 'index: units on patrol');
+ok(!/right now/i.test(fs.readFileSync('index.html','utf8')), 'index: no live patrol claim (security, Brandon 12 Nov)'); //('index.html', /right now/i, 'index: no live patrol claim (security, Brandon 12 Nov)');
 has('report-concern.html', /trained professionals will evaluate every report seriously and discreetly/, 'report-concern: evaluate line');
 has('report-concern.html', /Secure and confidential/, 'report-concern: secure');
 has('contact.html', /Secure and confidential/, 'contact: secure');
