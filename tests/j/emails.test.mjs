@@ -23,6 +23,8 @@ const FROZEN = {
   'campaign-sponsor-a-patrol-day': { subject: 'Sponsor a day of patrol before the High Holidays', tags: ['body_html', 'donate_url', 'first_name', 'mailing_address', 'phase1_percent', 'phase1_raised', 'preferences_url', 'signer_name', 'signer_title', 'unsubscribe_url'] },
   'donation-receipt': { subject: 'Official donation receipt {{receipt_id}} from JDF Public Safety', tags: ['amount', 'date', 'dedication', 'deductible_amount', 'donor_address', 'donor_email', 'donor_phone', 'first_name', 'frequency', 'full_name', 'fund', 'goods_statement', 'goods_value', 'mailing_address', 'payment_method', 'receipt_date', 'receipt_id', 'recognition', 'signer_name', 'signer_title', 'tax_statement'] },
   'internal-staff-notification': { subject: '[JDF] New {{event_type}}: {{summary}}', tags: ['admin_url', 'amount', 'anonymous', 'category', 'contact_email', 'contact_name', 'contact_phone', 'dedication', 'details', 'event_type', 'frequency', 'location', 'mailing_address', 'receipt_id', 'session_name', 'sms_consent', 'source_page', 'submitted_at', 'summary'] },
+  'founders-welcome': { subject: 'Welcome, Founder No. {{founder_number}}', tags: ['first_name', 'founder_number', 'mailing_address', 'signer_name', 'signer_title'] },
+  'member-approved': { subject: 'You&#x27;re approved, {{first_name}}', tags: ['first_name', 'mailing_address', 'schedule_url', 'signer_name', 'signer_title'] },
   'monthly-donor-welcome': { subject: 'Your monthly gift is set up. Thank you, {{first_name}}.', tags: ['amount', 'date', 'first_name', 'fund', 'goods_statement', 'mailing_address', 'manage_url', 'next_charge_date', 'payment_method', 'receipt_id', 'recognition', 'signer_name', 'signer_title', 'tax_statement'] },
   'monthly-safety-briefing': { subject: '{{month}} safety briefing: Pico-Robertson and Beverlywood', tags: ['body_html', 'briefing_intro', 'coverage_note', 'donate_url', 'hotline_calls', 'k9_sweeps', 'mailing_address', 'month', 'patrol_hours', 'phase1_percent', 'phase1_raised', 'preferences_url', 'signer_name', 'signer_title', 'training_audience', 'training_date', 'training_location', 'training_title', 'training_url', 'unsubscribe_url'] },
   'newsletter-confirm': { subject: 'Please confirm your email for JDF Public Safety', tags: ['confirm_url', 'first_name', 'mailing_address'] },
@@ -48,7 +50,7 @@ const RECEIPTS = ['donation-receipt', 'monthly-donor-welcome', 'annual-giving-st
 const firstRow = (html, at) => html.slice(at, html.indexOf('</tr>', at) + 5); // what dropEmptyRows sees as "the row"
 const all = (re, s) => [...s.matchAll(re)];
 
-test('26 templates, built into templates.js, with the same subjects and merge tags as before', () => {
+test('28 templates, built into templates.js, with the same subjects and merge tags as before', () => {
   assert.deepEqual(NAMES, Object.keys(FROZEN).sort());
   for (const n of NAMES) {
     const h = src(n);
