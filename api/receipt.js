@@ -30,7 +30,7 @@ const money = S.money;
 class Refuse extends Error { constructor(status, code) { super(code); this.status = status; this.code = code; } }
 
 const COLS = 'id,paid_at,amount_cents,refunded_cents,status,frequency,fund,tier,merch_opt_out,subscription_id,donor_id,donor_email,' +
-  'is_anonymous,dedication_type,dedication_name,ship_address1,ship_address2,ship_city,ship_state,ship_postal';
+  'is_anonymous,dedication_type,dedication_name,ship_address1,ship_address2,ship_city,ship_state,ship_postal,fee_cents,fee_covered';
 
 function address(g) {
   const line2 = [g.ship_city, [g.ship_state, g.ship_postal].filter(Boolean).join(' ')].filter(Boolean).join(', ');
@@ -57,6 +57,7 @@ function receiptData(g, donor, funds) {
     dedication: g.dedication_type && g.dedication_name ? (g.dedication_type === 'honor' ? 'In honor of ' : 'In memory of ') + g.dedication_name : '',
     goods_statement: goods.statement, goods_value: goods.goods_value, deductible_amount: goods.deductible_amount,
     signer_name: S.SIGNER.name, signer_title: S.SIGNER.title,
+    fee_note: g.fee_covered && g.fee_cents > 0 ? 'Includes ' + money(g.fee_cents) + ' to cover processing' : '',
   };
   if (g.refunded_cents) data.goods_statement = goods.statement + ' A refund of ' + money(g.refunded_cents) + ' was made on this gift.';
   if (process.env.RECEIPT_TAX_STATEMENT) data.tax_statement = process.env.RECEIPT_TAX_STATEMENT;
