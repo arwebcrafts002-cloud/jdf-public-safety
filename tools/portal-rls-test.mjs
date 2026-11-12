@@ -282,7 +282,8 @@ try {
   check('staff get the member list', Array.isArray(sm.json) && sm.json.some((m) => m.id === users.pending.id));
   const note = await api('/rest/v1/profile_notes', { method: 'POST', bearer: users.staff.token, prefer: 'return=minimal', body: { profile_id: users.pending.id, note: 'test note' } });
   const readNote = await api('/rest/v1/profile_notes?select=note&profile_id=eq.' + users.pending.id, { bearer: users.staff.token });
-  check('staff can write and read staff notes', note.status < 300 && readNote.json && readNote.json[0] && readNote.json[0].note === 'test note', 'HTTP ' + note.status);
+  // Since lane I (L8) staff write notes only through /api/admin-tools (service key); a direct write must be refused.
+  check('staff notes: direct database writes are refused (writes go through the admin API)', note.status === 401 || note.status === 403, 'HTTP ' + note.status);
 
   // ---------------- waitlist promotion (the database does it) ----------------
   await unreg('approved', near);
