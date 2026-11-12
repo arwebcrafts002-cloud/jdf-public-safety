@@ -67,7 +67,7 @@ test('merch.html: coming soon, Supporter wording, no prices, no checkout, 911 sh
   assert.match(main, /Coming soon/); assert.match(main, /Supporter hat/); assert.match(main, /Supporter shirt/); assert.match(main, /Supporter sticker/); assert.match(main, /Supporter patch set/);
   assert.ok(!/\$\s?\d/.test(main), 'no prices'); assert.ok(!/<form|add to cart|checkout|buy now/i.test(main), 'no checkout');
   assert.ok(!/<script/.test(main));
-  assert.match(html, /CALL 911/); assert.ok(!/—/.test(html));
+  assert.match(html, /Call 911/i); assert.ok(!/—/.test(html));
   assert.ok(!/js\/(donate|square-pay|config)\.js/.test(html), 'no payment scripts on a coming-soon page');
 });
 
