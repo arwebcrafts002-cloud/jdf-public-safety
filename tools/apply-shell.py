@@ -72,6 +72,7 @@ def header(p):
 
         <div class="nav-right">
           <a href="tel:911" class="nav-911" aria-label="Emergency? Call 911" title="Emergency? Call 911">911</a>
+          <a href="{p}account.html" class="nav-signin">Sign in</a>
           <a href="{p}donate.html" class="top-cta">Donate</a>
         </div>
 
@@ -93,6 +94,7 @@ def header(p):
                 out.append(f'        <a href="{href(p, h)}">{t}</a>')
             out.append('      </div>')
     out.append(f'''      <div class="mobile-nav-cta">
+        <a href="{p}account.html" class="nav-signin">Sign in or create an account</a>
         <a href="{p}donate.html" class="top-cta">Donate</a>
       </div>
     </nav>

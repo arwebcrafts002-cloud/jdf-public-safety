@@ -451,3 +451,9 @@ body.has-sticky { padding-bottom: env(safe-area-inset-bottom); }
 /* Inline 911 link in the footer sentence gets a larger touch area without moving the text */
 body .site-footer .smallprint span a { padding: 12px 8px; margin: -12px -8px; }
 
+
+/* Sign in is visible in the header (Brandon, 13 Nov: "it needs to be on the taskbar") */
+body .site-header .nav-signin { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; margin-right: 6px; border: 1px solid #cfd6e4; border-radius: 10px; color: #0b1329; font-weight: 700; font-size: 15px; text-decoration: none; }
+body .site-header .nav-signin:hover, body .site-header .nav-signin:focus-visible { border-color: #0b1329; background: #f7f8fb; }
+body .mobile-nav-cta .nav-signin { display: flex; justify-content: center; margin: 0 0 10px; }
+@media (max-width: 1080px) { body .site-header .nav-right .nav-signin { display: none; } }
