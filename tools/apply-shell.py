@@ -19,6 +19,7 @@ MENU = [
         ('Operational Models', 'operational-models.html', 'How community response is organized'),
         ('Advisory Board', 'advisory-board.html', 'Professional guidance and oversight'),
         ('Technology', 'technology.html', 'Dispatch, intel and early warning'),
+        ('Photos and Press', 'gallery.html', 'Pictures from the field and news coverage'),
     ]),
     ('drop', 'Programs', [
         ('Programs', 'programs.html', 'Everything JDF runs for the community'),
@@ -122,6 +123,7 @@ def footer(p):
             <a href="{p}operational-models.html">Operational Models</a>
             <a href="{p}advisory-board.html">Advisory Board</a>
             <a href="{p}technology.html">Technology</a>
+            <a href="{p}gallery.html">Photos and Press</a>
           </div>
           <div class="footer-col">
             <h4>Programs</h4>
