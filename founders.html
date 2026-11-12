@@ -131,170 +131,54 @@
     <!-- ======== HERO ======== -->
     <section class="f-hero x-grid-bg" aria-label="The Founders Club">
       <div class="container">
-        <div class="f-hero-in">
+        <div class="f-hero-in f-hero-one">
           <div>
             <p class="eyebrow" data-reveal>Limited to the first 20 founding donors</p>
             <h1 data-reveal>The <span>Founders Club</span></h1>
             <p class="f-lead" data-reveal>Twenty seats for the people who put JDF Public Safety on the street. Founders are recognized permanently, by name or anonymously, as the ones who built this for the whole neighborhood.</p>
             <div class="f-hero-actions" data-reveal>
               <a href="donate.html?amount=3600&amp;tier=founder" class="btn gold">Claim a founding seat</a>
-              <a href="#tiers" class="btn outline">See every level</a>
+              <a href="#founder-level" class="btn outline">What founders receive</a>
             </div>
-            <div class="f-hero-count" data-reveal>
-              <div><b><span data-f-open>20</span><em>/</em><span data-f-total>20</span></b><span>Seats open</span></div>
-              <div><b>24<em>/</em>7</b><span>Patrol and dispatch</span></div>
-              <div><b>1</b><span>Seat per household</span></div>
+            <div class="f-seatline" data-reveal>
+              <p class="f-seatline-t"><b><span data-f-taken>0</span> of <span data-f-total>20</span></b> seats taken</p>
+              <div class="f-marks" data-f-marks role="img" aria-label="20 founding seats, none taken yet"></div>
+              <p class="f-seat-note">Seats are numbered in the order founding gifts are completed. The count comes from real gifts only.</p>
             </div>
           </div>
-          <div class="f-seatbox" data-reveal="zoom">
-            <div class="f-seatbox-h"><span>Founding seats</span><b data-f-status>All 20 founding seats are open</b></div>
-            <div class="f-seats"></div>
-            <p class="f-seat-note">Seats are numbered in the order founding gifts are completed. This count is updated from real gifts only.</p>
-          </div>
         </div>
       </div>
     </section>
 
-    <!-- ======== WHAT FOUNDERS RECEIVE ======== -->
-    <section class="section f-sec" aria-labelledby="perks-heading">
+    <!-- ======== THE FOUNDER LEVEL ======== -->
+    <!-- One level only. Every other giving level lives on the Donate page (one source: giving_levels in the database).
+         The amount below is the fallback; js/founders.js replaces it with the database value. -->
+    <section class="section f-sec" id="founder-level" aria-labelledby="perks-heading">
       <div class="container">
-        <h2 id="perks-heading">We will honor you for it</h2>
-        <p class="lead">A founder is a valued member of this community, and it should show.</p>
-        <div class="f-perks" data-stagger>
-          <div class="f-perk"><span class="f-n">01</span><h3>The Founders Wall</h3><p>A permanent, numbered place on the Founders Wall on this site. Your name, your family's name, a dedication, or anonymous.</p></div>
-          <div class="f-perk"><span class="f-n">02</span><h3>Coin, pin and plaque</h3><p>A founder challenge coin struck with your seat number, a founder lapel pin, and your plaque on the Founders Wall. Hats, shirts and patches are on the separate <a href="merch.html" >merch page</a>.</p></div>
-          <div class="f-perk"><span class="f-n">03</span><h3>Closer to the work</h3><p>An invitation to a founders briefing with JDF leadership on how the patrol, K-9 and dispatch work is going, and the annual report before it is published.</p></div>
+        <div class="f-level">
+          <div class="f-level-main">
+            <p class="kicker">One founder level</p>
+            <h2 id="perks-heading">We will honor you for it</h2>
+            <p class="lead">A founder is a valued member of this community, and it should show.</p>
+            <p class="f-level-amt"><b data-f-min>$3,600</b><span>or more, one gift, one seat per household or business</span></p>
+            <a href="donate.html?amount=3600&amp;tier=founder" class="btn gold" data-f-claim>Claim a founding seat</a>
+          </div>
+          <ul class="f-level-list">
+            <li><b>Numbered founder challenge coin</b><span>Struck with your seat number.</span></li>
+            <li><b>Founder lapel pin</b><span>Small, quiet, recognizable to those who know.</span></li>
+            <li><b>Founders Wall plaque</b><span>A permanent, numbered place on the Founders Wall on this site, under your name, your family's name, a dedication, or anonymous.</span></li>
+            <li><b>Closer to the work</b><span>An invitation to a founders briefing with JDF leadership, and the annual report before it is published.</span></li>
+          </ul>
         </div>
-      </div>
-    </section>
-
-    <!-- ======== TIERS ======== -->
-    <!-- PLACEHOLDER LEVELS: every amount and every item below is pending David's approval.
-         Amounts are chai multiples Jared asked for on the call. Do not launch until confirmed. -->
-    <section class="x-dark x-grid-bg" id="tiers" aria-labelledby="tiers-heading">
-      <div class="container">
-        <p class="kicker" data-reveal>Giving levels</p>
-        <h2 id="tiers-heading" data-reveal>Every level comes with a thank-you</h2>
-        <p class="lead" data-reveal>Each level includes everything in the level before it. Hats, shirts and patches are not part of any level: they are on the separate <a href="merch.html" >merch page</a>.</p>
-        <div class="f-tiers" data-stagger>
-          <div class="f-tier">
-            <small>Friend</small>
-            <div class="f-amt">$180</div>
-            <ul><li>JDF supporter sticker</li><li>Thank-you card</li></ul>
-            <a href="donate.html?amount=180&amp;tier=friend">Give $180</a>
-          </div>
-          <div class="f-tier">
-            <small>Supporter</small>
-            <div class="f-amt">$360</div>
-            <ul><li class="f-plus">Everything in Friend</li><li>JDF supporter sticker</li><li>Thank-you card</li></ul>
-            <a href="donate.html?amount=360&amp;tier=supporter">Give $360</a>
-          </div>
-          <div class="f-tier">
-            <small>Guardian</small>
-            <div class="f-amt">$618</div>
-            <ul><li class="f-plus">Everything in Supporter</li><li>JDF supporter sticker</li><li>Thank-you card</li></ul>
-            <a href="donate.html?amount=618&amp;tier=guardian">Give $618</a>
-          </div>
-          <div class="f-tier">
-            <small>Shield</small>
-            <div class="f-amt">$1,800</div>
-            <ul><li class="f-plus">Everything in Guardian, plus</li><li>Your name on the supporters page</li></ul>
-            <a href="donate.html?amount=1800&amp;tier=shield">Give $1,800</a>
-          </div>
-          <div class="f-tier is-founder">
-            <span class="f-flag">First 20 only</span>
-            <small>Founders Club</small>
-            <div class="f-amt">$3,600<em>and up</em></div>
-            <ul><li class="f-plus">Everything in Shield, plus</li><li>Numbered founder challenge coin</li><li>Founder lapel pin</li><li>Founders Wall plaque</li><li>Founders briefing invitation</li></ul>
-            <a href="donate.html?amount=3600&amp;tier=founder">Claim a seat</a>
-          </div>
-        </div>
-        <p class="f-tier-note" data-reveal><span data-f-status>All 20 founding seats are open</span>. Founding seats go in the order gifts are completed, one per household or business. Once all 20 are filled the Founders Club closes for good.</p>
-      </div>
-    </section>
-
-    <!-- ======== FOUNDER ITEMS ======== -->
-    <section class="section alt f-sec" aria-labelledby="merch-heading">
-      <div class="container">
-        <h2 id="merch-heading">A coin, a pin and a plaque, for founders only</h2>
-        <p class="lead">Design mock-ups. Final items may differ once they are produced. Looking for a hat or a shirt? See the <a href="merch.html" >merch page</a>.</p>
-        <div class="f-merch f-merch-3" data-stagger>
-
-          <div class="f-item" style="--n:0">
-            <span class="f-tag">Founders only</span><span class="f-mock">Mock-up, hover or tap to flip</span>
-            <button type="button" class="f-coin" aria-pressed="false" aria-label="Founder challenge coin mock-up. Activate to flip between front and back.">
-              <span class="f-coin-in">
-                <svg viewBox="0 0 230 230" aria-hidden="true">
-                  <defs>
-                    <radialGradient id="fc1" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#fde9a8"/><stop offset=".45" stop-color="#e59a0e"/><stop offset="1" stop-color="#8a4b02"/></radialGradient>
-                    <path id="fc2" d="M115 115m-84 0a84 84 0 0 1 168 0"/><path id="fc3" d="M115 115m-90 0a90 90 0 0 0 180 0"/>
-                  </defs>
-                  <circle cx="115" cy="115" r="112" fill="url(#fc1)"/>
-                  <circle cx="115" cy="115" r="108" fill="none" stroke="#8a4b02" stroke-width="3" stroke-dasharray="1.5 4"/>
-                  <circle cx="115" cy="115" r="76" fill="#0b1329" stroke="#8a4b02" stroke-width="2"/>
-                  <text font-family="Outfit, Arial, sans-serif" font-weight="900" font-size="15" letter-spacing="4" fill="#3d2201"><textPath href="#fc2" startOffset="50%" text-anchor="middle">JDF PUBLIC SAFETY</textPath></text>
-                  <text font-family="Outfit, Arial, sans-serif" font-weight="900" font-size="13" letter-spacing="4" fill="#3d2201"><textPath href="#fc3" startOffset="50%" text-anchor="middle">FOUNDERS CLUB</textPath></text>
-                  <image href="images/jdf-official-badge.png" x="63" y="63" width="104" height="104"/>
-                </svg>
-                <svg class="f-back" viewBox="0 0 230 230" aria-hidden="true">
-                  <circle cx="115" cy="115" r="112" fill="url(#fc1)"/>
-                  <circle cx="115" cy="115" r="108" fill="none" stroke="#8a4b02" stroke-width="3" stroke-dasharray="1.5 4"/>
-                  <circle cx="115" cy="115" r="76" fill="none" stroke="#8a4b02" stroke-width="2"/>
-                  <text font-family="Outfit, Arial, sans-serif" font-weight="900" font-size="15" letter-spacing="4" fill="#3d2201"><textPath href="#fc2" startOffset="50%" text-anchor="middle">PREPARED. VIGILANT. UNITED.</textPath></text>
-                  <text font-family="Outfit, Arial, sans-serif" font-weight="900" font-size="12" letter-spacing="3" fill="#3d2201"><textPath href="#fc3" startOffset="50%" text-anchor="middle">PICO-ROBERTSON AND BEVERLYWOOD</textPath></text>
-                  <text x="115" y="92" text-anchor="middle" font-family="Outfit, Arial, sans-serif" font-weight="800" font-size="12" letter-spacing="5" fill="#3d2201">FOUNDER</text>
-                  <text x="115" y="134" text-anchor="middle" font-family="Outfit, Arial, sans-serif" font-weight="900" font-size="44" fill="#3d2201">No. 07</text>
-                  <text x="115" y="158" text-anchor="middle" font-family="Outfit, Arial, sans-serif" font-weight="800" font-size="13" letter-spacing="4" fill="#3d2201">OF 20</text>
-                </svg>
-              </span>
-            </button>
-            <h3>Numbered founder coin</h3><p>Struck with your seat number. "No. 07" is an example.</p>
-          </div>
-
-          <div class="f-item" style="--n:1">
-            <span class="f-tag">Founders only</span><span class="f-mock">Mock-up</span>
-            <svg viewBox="0 0 300 230" role="img" aria-label="Mock-up of a round gold founder lapel pin on a navy lapel">
-              <defs><clipPath id="fp1"><rect x="30" y="6" width="240" height="218" rx="22"/></clipPath></defs>
-              <g clip-path="url(#fp1)"><path d="M0 0h300v230H0Z" fill="#101c3f"/>
-              <path d="M150 0 78 230H0V0Z" fill="#0b1329"/><path d="M150 0 78 230" stroke="#1f2f66" stroke-width="3"/></g>
-              <g transform="translate(186 112)">
-                <circle r="50" fill="#070d1e" opacity=".45" transform="translate(5 8)"/>
-                <circle r="48" fill="url(#fc1)"/>
-                <circle r="40" fill="#0b1329" stroke="#8a4b02" stroke-width="1.5"/>
-                <text y="-8" text-anchor="middle" font-family="Outfit, Arial, sans-serif" font-weight="900" font-size="22" fill="#f6c453">JDF</text>
-                <text y="10" text-anchor="middle" font-family="Outfit, Arial, sans-serif" font-weight="800" font-size="9.5" letter-spacing="3" fill="#fff">FOUNDER</text>
-                <path d="M-18 20h36" stroke="#e59a0e" stroke-width="1.5"/>
-                <text y="31" text-anchor="middle" font-family="Outfit, Arial, sans-serif" font-weight="700" font-size="7" letter-spacing="2" fill="#94a3b8">1 OF 20</text>
-              </g>
-            </svg>
-            <h3>Founder lapel pin</h3><p>Round enamel pin. Small, quiet, recognizable to those who know.</p>
-          </div>
-
-          <div class="f-item" style="--n:2">
-            <span class="f-tag">Founders only</span><span class="f-mock">Mock-up</span>
-            <svg viewBox="0 0 300 230" role="img" aria-label="Mock-up of a navy Founders Wall plaque with a gold border, a seat number and a line for the founder's name">
-              <defs><linearGradient id="fw1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b2c63"/><stop offset="1" stop-color="#0b1329"/></linearGradient></defs>
-              <rect x="28" y="36" width="244" height="158" rx="10" fill="url(#fw1)" stroke="#e59a0e" stroke-width="3"/>
-              <rect x="38" y="46" width="224" height="138" rx="6" fill="none" stroke="#e59a0e" stroke-width="1" stroke-dasharray="2 5" stroke-linecap="round"/>
-              <circle cx="46" cy="54" r="3" fill="#e59a0e"/><circle cx="254" cy="54" r="3" fill="#e59a0e"/><circle cx="46" cy="176" r="3" fill="#e59a0e"/><circle cx="254" cy="176" r="3" fill="#e59a0e"/>
-              <text x="150" y="82" text-anchor="middle" font-family="Outfit, Arial, sans-serif" font-weight="800" font-size="11" letter-spacing="4" fill="#94a3b8">FOUNDER</text>
-              <text x="150" y="124" text-anchor="middle" font-family="Outfit, Arial, sans-serif" font-weight="900" font-size="40" fill="#f6c453">No. 07</text>
-              <path d="M110 140h80" stroke="#e59a0e" stroke-width="1.5"/>
-              <text x="150" y="162" text-anchor="middle" font-family="Outfit, Arial, sans-serif" font-weight="700" font-size="11" letter-spacing="3" fill="#cbd5e1">YOUR NAME HERE</text>
-            </svg>
-            <h3>Founders Wall plaque</h3><p>Your numbered plaque on the Founders Wall on this site. "No. 07" is an example.</p>
-          </div>
-        </div>
+        <p class="f-tier-note" id="tiers">Founding seats go in the order gifts are completed. Once all 20 are filled the Founders Club closes for good. Every other gift also receives a thank-you; see <a href="donate.html">all gift options on the Donate page</a>. Hats and shirts are on the <a href="merch.html">merch page</a>.</p>
       </div>
     </section>
 
     <!-- ======== FOUNDERS WALL ======== -->
-    <section class="x-dark" aria-labelledby="wall-heading">
+    <section class="x-dark f-wall-sec" aria-labelledby="wall-heading">
       <div class="container">
-        <h2 id="wall-heading" data-reveal>Twenty plaques. One of them is yours.</h2>
-        <p class="lead" data-reveal>Each plaque carries a founder's name, a family name, a dedication, or simply "Anonymous founder". It stays on this site permanently.</p>
-        <div class="f-wall"></div>
-        <div style="text-align:center;margin-top:36px;" data-reveal><a href="donate.html?amount=3600&amp;tier=founder" class="btn gold">Claim a founding seat</a></div>
+        <h2 id="wall-heading" data-reveal>The Founders Wall</h2>
+        <p class="lead" data-reveal>Names appear here with each founder's permission.</p>
       </div>
     </section>
 

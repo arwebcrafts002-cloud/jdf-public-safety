@@ -137,8 +137,8 @@
             <h1 data-reveal>Supporter <span>merch</span></h1>
             <p class="f-lead" data-reveal>A hat, a shirt, a sticker and a patch set for people who stand with JDF Public Safety. These items are not for sale yet. The pictures below are design mock-ups, and the final items may differ once they are produced.</p>
             <div class="f-hero-actions" data-reveal>
-              <a href="donate.html" class="btn gold">Support JDF</a>
-              <a href="founders.html" class="btn outline">The Founders Club</a>
+              <a href="#notify" class="btn gold">Tell me when merch is available</a>
+              <a href="donate.html" class="btn outline">Donate</a>
             </div>
           </div>
           <div class="f-hero-mark" data-reveal="zoom" aria-hidden="true"><img src="images/jdf-official-badge.png?v=140" alt="" width="220" height="220"></div>
@@ -150,7 +150,7 @@
     <section class="section alt f-sec" aria-labelledby="merch-heading">
       <div class="container">
         <h2 id="merch-heading">Made to be worn around the neighborhood</h2>
-        <p class="lead">Nothing here can be ordered today. When it opens, this page will say so. Until then, the best way to stand with JDF is a gift.</p>
+        <p class="lead">Nothing here can be ordered today. Leave your email below and we will tell you when it opens.</p>
         <div class="f-merch f-merch-4" data-stagger>
 
           <div class="f-item" style="--n:0">
@@ -212,6 +212,38 @@
           </div>
 
         </div>
+        <form class="m-notify" id="notify" novalidate>
+          <h3>Tell me when merch is available</h3>
+          <p>One email when it opens. You confirm your address first, and you can unsubscribe any time.</p>
+          <div class="m-notify-row">
+            <label class="sr-only" for="notify-email">Email address</label>
+            <input id="notify-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+            <input type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true" class="m-hp">
+            <button type="submit" class="btn gold">Notify me</button>
+          </div>
+          <p class="m-notify-msg" role="status" aria-live="polite"></p>
+        </form>
+        <script>
+        (function () {
+          var f = document.getElementById('notify'); if (!f) return;
+          var msg = f.querySelector('.m-notify-msg'), btn = f.querySelector('button');
+          var fail = 'We could not sign you up just now. Please try again later or write to info@lajdf.com.';
+          f.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var email = f.email.value.trim();
+            if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg.textContent = 'Please enter a valid email address.'; return; }
+            btn.disabled = true; msg.textContent = 'Sending...';
+            fetch('/api/email-subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email: email, page: 'merch', company: f.company.value }) })
+              .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return r.ok && j.ok !== false; }); })
+              .then(function (ok) {
+                btn.disabled = false;
+                if (ok) { msg.textContent = 'Thank you. Check your inbox for a link to confirm your address.'; f.email.value = ''; }
+                else msg.textContent = fail;
+              }).catch(function () { btn.disabled = false; msg.textContent = fail; });
+          });
+        })();
+        </script>
         <p class="lead f-note">Questions about merch? Write to <a href="mailto:info@lajdf.com">info@lajdf.com</a> or use the <a href="contact.html">contact page</a>.</p>
       </div>
     </section>

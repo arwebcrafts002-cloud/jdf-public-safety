@@ -69,6 +69,11 @@
       });
     });
 
+    /* "New here? Create an account" and account.html#signup open the Create account tab. */
+    function showSignup() { var t = $('[data-tab="signup"]'); if (t) t.click(); }
+    $$('[data-go-signup]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); showSignup(); }); });
+    if (location.hash === '#signup') showSignup();
+
     $('#p-signin').addEventListener('submit', function (e) {
       e.preventDefault();
       var f = e.target, btn = f.querySelector('[type="submit"]');
