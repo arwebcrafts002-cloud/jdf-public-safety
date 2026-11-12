@@ -152,13 +152,13 @@ Severity: **High** = fix now where the feature is live, otherwise before it goes
 
 **Deployments under test:**
 - Production was last deployed 04:57 UTC and its `donate.html` matches the repo byte for byte.
-- Staging was redeployed at **06:46:10 UTC**, a minute into my staging run, and is ahead of the repo. It already carries lane A's donate changes: fund chooser, embedded card form, "Give now" button. Staging home at 1440 was re-run on the new deploy, so all staging results are from the 06:46 deploy.
+- Staging was redeployed at **06:46:10 UTC**, a minute into my staging run, and is ahead of the repo. It already carries lane A's donate changes: fund chooser, embedded card form, "Give now" button. Staging home at 1440, which certainly loaded before the redeploy, was re-run on the new deploy. `/about` at 1440 loaded within seconds of the redeploy and may have seen either version. Every other staging result is from the 06:46 deploy.
 
 **Screenshots** (in `qa-out/`, git-excluded):
 - `qa-out/<staging|production>/<1440|390>/<page>.png` (full page) and `<page>-top.png` (first screen);
 - at 390, `<page>-sticky-bottom.png`;
 - `widget-validation.png`, `widget-submitted.png` (staging only), `coin-front.png` and `coin-back.png`, `home-hero-motion.png`, `home-hero-finished.png`.
-- Raw data: `qa-out/results-<host>.json`, `qa-out/results-hero-<host>.json`, `qa-out/exposure.json`.
+- Raw data: `qa-out/results-<host>.json`, `qa-out/results-hero-<host>.json`, `qa-out/exposure-prod.json` (production and bare), `qa-out/exposure-staging.json`, and the run logs `qa-out/run-*.log`. `run-exposure-plainfetch.log` shows the checkpoint taking over.
 
 | Check | Staging | Production | Notes |
 |---|---|---|---|
@@ -189,10 +189,11 @@ Severity: **High** = fix now where the feature is live, otherwise before it goes
 | 911 first on reporting pages | `/report-concern` and `/contact`: 911 comes before the hotline and before the form in the page body, inside the first screen at both widths | same | Header "Call 911" button hidden at 390 (M2) |
 | Member pages signed out | `/account` shows the sign-in form; Supabase is configured on both hosts | same | |
 
-How the checks were made reliable: three things in my first runs were false alarms, and the script was fixed before the results above were taken.
-- **Smooth scroll:** the site sets `scroll-behavior: smooth`, so fast scroll steps never reached the bottom. The script now scrolls with `behavior: 'instant'`.
-- **Closed FAQ answers:** text inside closed `<details>` reports positions but is not painted. It is now skipped.
-- **Hero timing:** the hero check sometimes ran before `motion.js` added `.is-ready`. It now waits for that class, then for the animations to finish.
+False alarms found and fixed in my own script (none of these is a site bug):
+- **Smooth scroll:** the site sets `scroll-behavior: smooth`, so fast scroll steps never reached the bottom. The script now scrolls with `behavior: 'instant'`. Fixed before the full runs.
+- **Closed FAQ answers:** text inside closed `<details>` reports positions but is not painted. It is now skipped. Fixed before the full runs.
+- **Hero timing:** in the full runs the hero check sometimes started before `motion.js` added `.is-ready`, so about half the hero pages showed "words hidden, nothing running". The check now waits for that class, then for the animations to finish. The hero row above comes from the separate `--hero-only` run with the fix: 48 of 48 pass.
+- **Hidden donate steps:** the full runs flagged two `h2.x-h` headings on `/donate` as reveals that never arrived. They are 0x0 elements inside form steps that are not shown yet. Zero-size elements are now skipped.
 
 ---
 
