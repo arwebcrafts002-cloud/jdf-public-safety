@@ -96,7 +96,7 @@ test('one clear action: at most one button per email, and it is bulletproof', ()
     const h = src(n);
     const btns = all(/<td class="btn"[^>]*>/g, h);
     assert.ok(btns.length <= 1, n + ': ' + btns.length + ' buttons');
-    for (const b of btns) assert.match(b[0], /bgcolor="#0b1329"[^>]*mso-padding-alt/, n + ': cell carries colour and Outlook padding');
+    for (const b of btns) assert.match(b[0], /bgcolor="#e59a0e"[^>]*mso-padding-alt/, n + ': cell carries colour and Outlook padding');
   }
 });
 

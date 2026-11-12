@@ -19,16 +19,16 @@ def row(inner, pad="0 36px", bg="#ffffff", cls="px"):
 
 def header(kicker="Prepared. Vigilant. United."):
     return (
-        '<tr><td bgcolor="%s" style="background-color:%s;padding:22px 36px;" class="px">'
+        '<tr><td bgcolor="#ffffff" style="background-color:#ffffff;padding:22px 36px;" class="px">'
         '<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0"><tr>'
         '<td width="64" valign="middle"><img src="%s" width="56" height="56" alt="JDF Public Safety shield" '
         'style="display:block;border:0;width:56px;height:56px;"></td>'
         '<td valign="middle" style="padding-left:14px;font-family:%s;">'
-        '<div style="font-size:17px;line-height:22px;font-weight:bold;letter-spacing:1px;color:#ffffff;">JDF PUBLIC SAFETY</div>'
-        '<div style="font-size:11px;line-height:16px;letter-spacing:2px;text-transform:uppercase;color:#f5b041;">%s</div>'
+        '<div style="font-size:17px;line-height:22px;font-weight:bold;letter-spacing:1px;color:%s;">JDF PUBLIC SAFETY</div>'
+        '<div style="font-size:11px;line-height:16px;letter-spacing:2px;text-transform:uppercase;color:#a85a04;">%s</div>'
         '</td></tr></table></td></tr>\n'
         '<tr><td bgcolor="%s" height="4" style="background-color:%s;font-size:0;line-height:0;height:4px;">&nbsp;</td></tr>\n'
-        % (NAVY, NAVY, LOGO, FONT, kicker, GOLD, GOLD))
+        % (LOGO, FONT, NAVY, kicker, GOLD, GOLD))
 
 
 def eyebrow(t):
@@ -179,7 +179,7 @@ def footer(kind):
     return (
         '<tr><td bgcolor="#ffffff" height="36" style="font-size:0;line-height:0;height:36px;">&nbsp;</td></tr>\n'
         '<tr><td class="px" bgcolor="%s" style="background-color:%s;padding:26px 36px;font-family:%s;font-size:12px;line-height:19px;color:#aab6cf;">'
-        '<div style="font-size:13px;font-weight:bold;letter-spacing:1px;color:#ffffff;">JDF PUBLIC SAFETY</div>'
+        '<div style="font-size:13px;font-weight:bold;letter-spacing:1px;color:%s;">JDF PUBLIC SAFETY</div>'
         '<div>Pico-Robertson and Beverlywood, Los Angeles</div>'
         '<div style="padding-top:8px;">Hotline <strong style="color:#ffffff;">%s</strong> &nbsp;|&nbsp; '
         '<a href="mailto:%s" style="color:#f5b041;text-decoration:underline;">%s</a></div>'
