@@ -199,3 +199,28 @@
 .d-sponsor-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--slate-200); font-size: 14px; color: var(--slate-600); }
 .d-sponsor-list b { color: var(--brand-navy); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .d-larger .s { margin-top: 12px; font-size: 13.5px; }
+
+/* ============================================================
+   Lane U: donate on phones. The main button stays on screen while you fill in a step,
+   nothing is fixed to the screen (no second bar), touch targets are 44 px or more.
+   ============================================================ */
+@media (max-width: 760px) {
+  .x-give-card { scroll-margin-top: 84px; }
+  .x-pane .x-btn-give {
+    position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 6; margin-top: 22px; min-height: 56px;
+    box-shadow: 0 0 0 10px rgba(255,255,255,.92), 0 12px 26px -6px rgba(11,19,41,.35);
+  }
+  .x-back { min-height: 48px; margin-top: 18px; display: flex; align-items: center; justify-content: center; width: 100%; }
+  .x-freq button { min-height: 46px; }
+  .x-faq summary, .x-side summary, summary { min-height: 44px; display: flex; align-items: center; }
+  .x-amt { min-height: 88px; }
+  .x-custom { min-height: 56px; }
+  .x-custom input { font-size: 18px; }
+  .x-check { align-items: flex-start; }
+  .x-check input { width: 22px; height: 22px; flex: none; margin-top: 1px; }
+  .x-field input, .x-field select { min-height: 50px; }
+  .d-card-box { min-height: 104px; overflow: visible; }
+  .d-error { scroll-margin-bottom: 96px; }
+  .x-summary > div { gap: 12px; }
+  .x-summary b { overflow-wrap: anywhere; text-align: right; }
+}

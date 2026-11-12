@@ -1,0 +1,25 @@
+// Lane U: phone screenshots for docs/lanes/mobile-shots (and review). Run: node shots.mjs [outDir]  (needs playwright; apps need tests/n/demo-server.mjs on $DEMO_PORT, default 4781)
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url); const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'); const { chromium } = require('playwright');
+const api = require(path.join(root, 'api/donation-settings.js')); const view = api.publicView({ settings: api.DEFAULTS.settings, funds: api.DEFAULTS.funds, levels: api.DEFAULTS.levels, presets: api.DEFAULTS.presets, foundersTaken: 6 });
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
+const srv = http.createServer((q, r) => { const u = new URL(q.url, 'http://x'); if (u.pathname === '/api/donation-settings') { r.setHeader('content-type', 'application/json'); return r.end(JSON.stringify(view)); } if (u.pathname.startsWith('/api/')) { r.statusCode = 500; return r.end('{}'); } const f = path.join(root, u.pathname === '/' ? 'index.html' : u.pathname); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', T[path.extname(f)] || 'text/plain'); r.end(fs.readFileSync(f)); }).listen(0);
+const base = `http://localhost:${srv.address().port}`; const demo = `http://localhost:${process.env.DEMO_PORT || 4781}`;
+const out = process.argv[2] || '/tmp/u-shots'; fs.mkdirSync(out, { recursive: true });
+const b = await chromium.launch({ channel: 'chrome' });
+const mk = async (w, h, d) => { const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: d, isMobile: true, hasTouch: true }); await c.route(/^https?:\/\/(?!localhost)/, (r) => r.abort()); return c; };
+const shot = async (c, url, name, act) => { const p = await c.newPage(); await p.goto(url); await p.waitForTimeout(1300); if (act) await act(p); await p.waitForTimeout(500); await p.screenshot({ path: `${out}/${name}.png` }); await p.close(); };
+const se = await mk(375, 667, 2), i15 = await mk(393, 852, 2), p7 = await mk(412, 915, 2);
+await shot(se, base + '/index.html', '01-home-top-iphone-se');
+await shot(i15, base + '/index.html', '02-home-scrolled-bar-iphone-15', (p) => p.evaluate(() => scrollTo({ top: 1400, behavior: 'instant' })));
+await shot(se, base + '/index.html', '03-menu-open-iphone-se', (p) => p.click('.hamburger'));
+await shot(i15, base + '/donate.html', '04-donate-step1-iphone-15', (p) => p.locator('#give').scrollIntoViewIfNeeded());
+await shot(i15, base + '/donate.html', '05-donate-step2-iphone-15', async (p) => { await p.locator('[data-next="2"]').first().click(); await p.waitForTimeout(500); });
+await shot(i15, base + '/donate.html', '06-donate-step3-iphone-15', async (p) => { await p.locator('[data-next="2"]').first().click(); await p.fill('#g-first', 'Test'); await p.fill('#g-last', 'Person'); await p.fill('#g-email', 'test@example.org'); await p.locator('[data-next="3"]').first().click(); await p.waitForTimeout(500); });
+await shot(p7, base + '/contact.html', '07-contact-pixel-7', (p) => p.locator('#contact-name').scrollIntoViewIfNeeded());
+await shot(se, base + '/account.html', '08-account-signed-out-iphone-se');
+await shot(se, demo + '/account.html?demo=1', '09-member-app-iphone-se');
+await shot(se, demo + '/admin.html?demo=1#people', '10-staff-people-iphone-se');
+await shot(p7, demo + '/admin.html?demo=1#dashboard', '11-staff-dashboard-pixel-7');
+await shot(p7, base + '/training.html', '12-training-pixel-7');
+await b.close(); srv.close(); console.log('shots in', out);

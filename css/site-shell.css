@@ -363,3 +363,91 @@ body .p-tabs button[aria-pressed="true"], body .a-tabs a[aria-current="page"] { 
 /* mobile Donate buttons: dark text on gold (white on gold is below AA) */
 body .site-header .nav-right .top-cta, body .site-header .top-cta { color: #1a1205 !important; border-color: rgba(180,83,9,.35) !important; }
 body .x-sticky .s-don { color: #1a1205; background: linear-gradient(135deg, #f0a52a, #d97706); }
+   Lane U: mobile optimization (public pages)
+   ============================================================ */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+img { height: auto; }
+img[width][height] { height: auto; }
+
+/* Header: every control at least 44 px */
+body .site-header .brand { display: flex; align-items: center; min-width: 44px; min-height: 44px; }
+body .site-header .nav-911 { min-height: 44px; }
+body .site-header .nav-right .top-cta { min-height: 44px; }
+
+@media (max-width: 1080px) {
+  /* Drawer: floats under the header, scrolls on its own, 911 first, Donate and Sign in pinned at the bottom */
+  body .site-header .mobile-nav {
+    position: absolute; left: 0; right: 0; top: 100%; max-height: calc(100vh - var(--hdr-h, 76px)); max-height: calc(100dvh - var(--hdr-h, 76px));
+    overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 14px 20px 0; box-shadow: 0 24px 40px rgba(0,0,0,.5);
+  }
+  body .site-header .mobile-911 { min-height: 52px; display: flex; align-items: center; justify-content: center; }
+  body .site-header .mobile-nav-group a { min-height: 48px; display: flex; align-items: center; padding: 10px 4px; }
+  body .site-header .mobile-nav-cta {
+    position: sticky; bottom: 0; margin: 16px -20px 0; padding: 12px 20px calc(14px + env(safe-area-inset-bottom)); background: var(--shell-navy);
+    border-top: 1px solid var(--shell-line); grid-template-columns: 1fr 1fr; align-items: stretch;
+  }
+  body .site-header .mobile-nav-cta .top-cta { min-height: 48px; padding: 12px; }
+  body .site-header .mobile-signin { min-height: 48px; display: flex; align-items: center; justify-content: center; padding: 12px 8px; }
+  body .site-header .hamburger { width: 48px; height: 48px; }
+  html.nav-open, html.nav-open body { overflow: hidden; }
+  html.nav-open body::after { content: ""; position: fixed; inset: 0; background: rgba(3,7,18,.55); z-index: 90; }
+  html.nav-open .x-sticky, html.nav-open .w-root { display: none !important; }
+}
+
+@media (max-width: 980px) {
+  /* iOS zooms any field under 16 px */
+  body input:not([type=checkbox]):not([type=radio]):not([type=range]), body select, body textarea { font-size: 16px !important; }
+  .btn, button.btn, a.btn, .btn-emergency, .t-signin { min-height: 48px; }
+  .t-signin { display: inline-flex; align-items: center; }
+  body .site-footer a { min-height: 44px; display: inline-flex; align-items: center; }
+  body .site-footer .footer-col a { display: flex; padding: 0; }
+  body .site-footer .smallprint a { min-height: 44px; }
+  /* Long words and addresses never push the page wider than the screen */
+  main, .container { overflow-wrap: anywhere; }
+  main h1, main h2, main h3 { overflow-wrap: break-word; hyphens: manual; text-wrap: balance; }
+  main p, main li { text-wrap: pretty; }
+}
+
+@media (max-width: 600px) {
+  /* Headlines: two lines, sentence case on phones, never four */
+  body .hero h1, body .calm .hero h1 { font-size: clamp(24px, 7vw, 32px) !important; text-transform: none !important; letter-spacing: -.01em !important; line-height: 1.15 !important; text-wrap: balance; }
+  main h2 { font-size: clamp(22px, 6.4vw, 28px); line-height: 1.2; }
+  main p, main li { max-width: 62ch; }
+  /* Hero photos: phone-sized files (images/sm) instead of the 1376 px originals */
+  .hero[style*="about-officer-radio-city"] { background-image: url('../images/sm/about-officer-radio-city.jpg') !important; }
+  .hero[style*="advisory-board-room"] { background-image: url('../images/sm/advisory-board-room.jpg') !important; }
+  .hero[style*="community-outreach-center"] { background-image: url('../images/sm/community-outreach-center.jpg') !important; }
+  .hero[style*="report-officer-desk"] { background-image: url('../images/sm/report-officer-desk.jpg') !important; }
+  .hero[style*="home-hero-city-team"] { background-image: url('../images/sm/home-hero-city-team.jpg') !important; }
+  .hero[style*="operational-models-patrol-scene"] { background-image: url('../images/sm/operational-models-patrol-scene.jpg') !important; }
+  .hero[style*="incident-command-briefing"] { background-image: url('../images/sm/incident-command-briefing.jpg') !important; }
+  .hero[style*="programs-collage-4"] { background-image: url('../images/sm/programs-collage-4.jpg') !important; }
+  .hero[style*="support-officer-vehicle"] { background-image: url('../images/sm/support-officer-vehicle.jpg') !important; }
+  .hero[style*="training-tactical-coordination"] { background-image: url('../images/sm/training-tactical-coordination.jpg') !important; }
+  .hero[style*="training-hero-field-drill"] { background-image: url('../images/sm/training-hero-field-drill.jpg') !important; }
+}
+
+/* Bottom bar: one fixed element at a time. The Ask us button is merged into the bar while the bar shows. */
+body.has-sticky .x-sticky a { min-height: 46px; display: flex; align-items: center; justify-content: center; padding: 8px 4px; }
+body.has-sticky .x-sticky .s-ask { border: 1px solid rgba(229,154,14,.55); color: #fff; }
+body.has-sticky { padding-bottom: env(safe-area-inset-bottom); }
+.x-sticky { bottom: calc(12px + env(safe-area-inset-bottom)); }
+@media (max-width: 980px) {
+  body.has-sticky .x-sticky { padding: 8px; gap: 8px; }
+  /* Bar hidden (top of page): the round Ask us button shows at the bottom right. Bar showing: the button hides and "Ask us" lives in the bar. */
+  body.has-sticky .w-root { bottom: calc(20px + env(safe-area-inset-bottom)); }
+  body.has-sticky.sticky-on .w-root:not(.is-open) { opacity: 0; pointer-events: none; visibility: hidden; }
+  body.has-sticky.sticky-on .w-root { bottom: calc(86px + env(safe-area-inset-bottom)); }
+  .w-fab { min-width: 48px; min-height: 48px; justify-content: center; }
+  body.w-open .x-sticky { display: none; }
+  body.has-sticky.sticky-on .w-root.is-open, body.has-sticky .w-root.is-open { bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .w-panel { max-height: calc(100vh - 100px); max-height: calc(100dvh - 100px); }
+  .w-panel input, .w-panel select, .w-panel textarea { font-size: 16px; min-height: 46px; }
+  .w-x { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+}
+/* Footer clears the bar so the last lines are never hidden */
+@media (max-width: 980px) { body.has-sticky .site-footer { padding-bottom: 96px; } body.has-sticky .site-footer .smallprint { padding-bottom: 0; } }
+
+/* Inline 911 link in the footer sentence gets a larger touch area without moving the text */
+body .site-footer .smallprint span a { padding: 12px 8px; margin: -12px -8px; }
+

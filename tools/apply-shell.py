@@ -51,7 +51,7 @@ def header(p):
     <div class="container">
       <div class="navbar">
         <a href="{p}index.html" class="brand" aria-label="JDF Public Safety, home">
-          <img src="{p}images/icon-shield.png" alt="JDF Public Safety" class="brand-logo" width="72" height="72">
+          <img src="{p}images/icon-shield.png" alt="JDF Public Safety" class="brand-logo" width="76" height="76" fetchpriority="high" decoding="async">
         </a>
 
         <nav class="main-nav" aria-label="Main navigation">''')
@@ -105,7 +105,7 @@ def footer(p):
     <div class="container">
       <div class="footer-top">
         <div class="footer-brand">
-          <a href="{p}index.html" aria-label="JDF Public Safety, home"><img src="{p}images/icon-shield.png" alt="JDF Public Safety" class="footer-logo" width="72" height="72" loading="lazy"></a>
+          <a href="{p}index.html" aria-label="JDF Public Safety, home"><img src="{p}images/icon-shield.png" alt="JDF Public Safety" class="footer-logo" width="72" height="72" loading="lazy" decoding="async"></a>
           <div class="footer-brand-text">
             <strong>JDF Public Safety</strong>
             <p>A public safety nonprofit serving Pico-Robertson and Beverlywood, Los Angeles.</p>
@@ -151,6 +151,21 @@ def footer(p):
     </div>
   </footer>'''
 
+FONTS = ('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&display=swap')
+
+def perf_head(h, p):
+    """Lane U: fonts as a <link> (not a render-blocking CSS @import), preconnect, and a hero image preload sized for the screen."""
+    out = [f'  <link rel="preconnect" href="https://fonts.googleapis.com">',
+           f'  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>',
+           f'  <link rel="stylesheet" href="{FONTS}">']
+    m = re.search(r'class="hero"[^>]*background-image:url\(\'([^\'?]+)(\?[^\']*)?\'\)', h)
+    if m:
+        src, q = m.group(1), m.group(2) or ''
+        small = src.replace('images/', 'images/sm/')
+        out.append(f'  <link rel="preload" as="image" href="{p}{small}" media="(max-width: 600px)" fetchpriority="high">')
+        out.append(f'  <link rel="preload" as="image" href="{p}{src}{q}" media="(min-width: 601px)" fetchpriority="high">')
+    return '  <!-- u:perf -->\n' + '\n'.join(out) + '\n  <!-- /u:perf -->\n'
+
 def public_pages():
     for f in sorted(glob.glob(os.path.join(ROOT, '*.html'))):
         b = os.path.basename(f)
@@ -167,7 +182,11 @@ def apply(f):
     head_end = h.index('</head>')
     head = h[:head_end]
     last = list(re.finditer(r'[ \t]*<link rel="stylesheet" href="[^"]+">\n', head))[-1]
-    h = h[:last.end()] + f'  <link rel="stylesheet" href="{p}css/site-shell.css?v=2">\n' + h[last.end():]
+    h = h[:last.end()] + f'  <link rel="stylesheet" href="{p}css/site-shell.css?v=3">\n' + h[last.end():]
+    # perf head block (fonts, preconnect, hero preload), placed before the first stylesheet
+    h = re.sub(r'[ \t]*<!-- u:perf -->.*?<!-- /u:perf -->\n', '', h, flags=re.S)
+    first = re.search(r'[ \t]*<link rel="stylesheet" href="[^"]+">\n', h)
+    h = h[:first.start()] + perf_head(h, p) + h[first.start():]
     # header
     s = h.index('<a class="skip-link"')
     e = h.index('</header>') + len('</header>')

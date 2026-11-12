@@ -5,10 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dispatch and Technology | JDF Public Safety</title>
   <meta name="description" content="24/7 dispatch, threat monitoring and early warning at JDF Public Safety, plus the technology planned for the neighborhood.">
+  <!-- u:perf -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&display=swap">
+  <link rel="preload" as="image" href="images/sm/training-tactical-coordination.jpg" media="(max-width: 600px)" fetchpriority="high">
+  <link rel="preload" as="image" href="images/training-tactical-coordination.jpg?v=140" media="(min-width: 601px)" fetchpriority="high">
+  <!-- /u:perf -->
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/motion.css">
   <link rel="stylesheet" href="css/widget.css">
-  <link rel="stylesheet" href="css/site-shell.css?v=2">
+  <link rel="stylesheet" href="css/site-shell.css?v=3">
   <!-- seo -->
   <link rel="canonical" href="https://www.lajdf.com/technology">
   <meta property="og:type" content="website">
@@ -35,7 +42,7 @@
     <div class="container">
       <div class="navbar">
         <a href="index.html" class="brand" aria-label="JDF Public Safety, home">
-          <img src="images/icon-shield.png" alt="JDF Public Safety" class="brand-logo" width="72" height="72">
+          <img src="images/icon-shield.png" alt="JDF Public Safety" class="brand-logo" width="76" height="76" fetchpriority="high" decoding="async">
         </a>
 
         <nav class="main-nav" aria-label="Main navigation">
@@ -212,7 +219,7 @@
           </div>
         </div>
         <div class="split-img">
-          <img src="images/technology-control-room.jpg?v=140" alt="Technology operations control room" loading="lazy">
+          <img src="images/technology-control-room.jpg?v=140" alt="Technology operations control room" loading="lazy" srcset="images/sm/technology-control-room.jpg 800w, images/technology-control-room.jpg?v=140 1376w" sizes="(max-width: 700px) calc(100vw - 40px), (max-width: 1100px) 50vw, 560px" width="1376" height="768" decoding="async">
         </div>
       </div>
     </section>
@@ -248,7 +255,7 @@
     <div class="container">
       <div class="footer-top">
         <div class="footer-brand">
-          <a href="index.html" aria-label="JDF Public Safety, home"><img src="images/icon-shield.png" alt="JDF Public Safety" class="footer-logo" width="72" height="72" loading="lazy"></a>
+          <a href="index.html" aria-label="JDF Public Safety, home"><img src="images/icon-shield.png" alt="JDF Public Safety" class="footer-logo" width="72" height="72" loading="lazy" decoding="async"></a>
           <div class="footer-brand-text">
             <strong>JDF Public Safety</strong>
             <p>A public safety nonprofit serving Pico-Robertson and Beverlywood, Los Angeles.</p>
@@ -293,9 +300,9 @@
       </div>
     </div>
   </footer>
-  <script src="js/main.js"></script>
-  <script src="js/motion.js"></script>
-  <script src="js/widget.js"></script>
+  <script src="js/main.js" defer></script>
+  <script src="js/motion.js" defer></script>
+  <script src="js/widget.js" defer></script>
 
 </body>
 </html>

@@ -9,14 +9,25 @@
   const hamburger = document.querySelector('.hamburger');
   const mobileNav = document.querySelector('.mobile-nav');
 
+  var docEl = document.documentElement, headerEl = document.querySelector('.site-header');
+  function setNav(open) {
+    if (!hamburger || !mobileNav) return;
+    if (open && headerEl) docEl.style.setProperty('--hdr-h', headerEl.getBoundingClientRect().height + 'px');
+    mobileNav.classList.toggle('open', open);
+    hamburger.classList.toggle('open', open);
+    docEl.classList.toggle('nav-open', open);           // locks page scroll behind the menu (site-shell.css)
+    hamburger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    hamburger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+  }
   if (hamburger && mobileNav) {
-    hamburger.addEventListener('click', function () {
-      hamburger.classList.toggle('open');
-      mobileNav.classList.toggle('open');
-      hamburger.setAttribute('aria-expanded',
-        mobileNav.classList.contains('open') ? 'true' : 'false'
-      );
+    hamburger.setAttribute('aria-label', 'Open menu');
+    hamburger.addEventListener('click', function () { setNav(!mobileNav.classList.contains('open')); });
+    // Tapping a link, the dimmed page behind the menu, or rotating to a wide screen closes it.
+    mobileNav.addEventListener('click', function (e) { if (e.target.closest('a')) setNav(false); });
+    document.addEventListener('click', function (e) {
+      if (mobileNav.classList.contains('open') && !e.target.closest('.site-header')) setNav(false);
     });
+    window.addEventListener('resize', function () { if (window.innerWidth > 1080 && mobileNav.classList.contains('open')) setNav(false); });
   }
 
   /* ---------- Active Nav Link Detection --------------------- */
@@ -104,9 +115,7 @@
   // Mobile drawer: Escape closes it.
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && hamburger && mobileNav && mobileNav.classList.contains('open')) {
-      mobileNav.classList.remove('open');
-      hamburger.classList.remove('open');
-      hamburger.setAttribute('aria-expanded', 'false');
+      setNav(false);
       hamburger.focus();
     }
   });

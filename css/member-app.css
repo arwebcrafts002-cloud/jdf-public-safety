@@ -400,3 +400,32 @@
 @media print {
   .m-bar, .m-tabs, .m-foot, .m-gate-bar { display: none !important; }
 }
+
+/* ============================================================
+   Lane U: member app on phones. 44 px touch targets, 16 px fields, nothing under the bottom tab bar.
+   ============================================================ */
+@media (max-width: 860px) {
+  .m-body input, .m-body select, .m-body textarea, .m-input { font-size: 16px !important; min-height: 48px; }
+  .m-brand { min-height: 44px; }
+  .m-bar { height: auto; min-height: var(--m-bar); padding-top: 6px; padding-bottom: 6px; }
+  .m-me { gap: 8px; }
+  .m-bar a, .m-bar button { min-height: 44px; display: inline-flex; align-items: center; }
+  .m-out { min-height: 44px; padding: 8px 14px; }
+  .m-btn { min-height: 48px; }
+  .m-btn.small { min-height: 44px; }
+  .m-text-link { min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px; }
+  .m-check { padding: 12px 0; min-height: 48px; }
+  .m-check input { width: 24px; height: 24px; }
+  .m-tabs { padding-bottom: env(safe-area-inset-bottom); }
+  .m-tabs a { min-height: 60px; }
+  .m-body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .m-body .m-911-link { min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; flex: none; }
+  .m-bar a, .m-me a, .m-gate-links a { white-space: nowrap; }
+  .m-gate-links { gap: 12px; }
+  .m-gate-links a:not(.m-911-link) { min-height: 44px; display: inline-flex; align-items: center; }
+  .m-gate-bar .m-brand span { font-size: 14px; }
+  .m-gate-bar .m-brand img { width: 30px; height: 30px; }
+  .m-brand span { font-size: 15px; }
+  .m-wrap, .m-card, .m-panel { overflow-wrap: anywhere; }
+  .m-body table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}
