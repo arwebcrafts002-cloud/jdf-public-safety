@@ -41,10 +41,12 @@
 const emailLib = require('./_lib/email.js');
 const TN = require('./training-notify.js').lib;
 const AT = require('./admin-tools.js').lib;
+const PM = require('./_lib/pay-method.js');   // lane AD: how the donor paid
 const DG = require('./donor-giving.js').lib;   // personFilter / isMine: case-insensitive email match, re-checked exactly
 
 const EMAIL_RE = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]{2,}$/;
 const TZ = 'America/Los_Angeles';
+const PAY_COLS = ',payment_label,payment_method,fee_cents,fee_covered';   // db/payments.sql, lane AD
 const PAGE_MAX = 200;
 const DERIVED = ['donor', 'monthly donor', 'founders club', 'member', 'class attendee', 'newsletter', 'alerts opt-in'];
 const MEMBER_TAGS = ['Member: approved', 'Member: pending', 'Member: blocked'];
@@ -301,7 +303,8 @@ async function get(ctx, b) {
   const profileIds = profiles.map((p) => p.id);
   const giftRows = (extra) => ctx.db.rest('donations?select=id,donor_id,paid_at,amount_cents,refunded_cents,status,frequency,fund,tier,founder_number,source,receipt_sent_at,subscription_id,dedication_type,dedication_name,is_anonymous,donor_email' + extra + '&order=paid_at.desc&limit=500' + giftFilter);
   const [gifts, subs, regs, msgs, concerns, subscribers] = await Promise.all([
-    giftRows(',receipt_url').catch((e) => { if (e.code === '42703') return giftRows(''); throw e; }),
+    // payment_label, payment_method, fee_* come from db/payments.sql (lane AD); receipt_url from an older update. Read with fewer columns until applied.
+    giftRows(',receipt_url' + PAY_COLS).catch((e) => { if (e.code === '42703') return giftRows(',receipt_url').catch((e2) => { if (e2.code === '42703') return giftRows(''); throw e2; }); throw e; }),
     ctx.db.rest('subscriptions?select=id,square_subscription_id,donor_id,amount_cents,pending_amount_cents,status,fund,created_at,canceled_at,donor_email&order=created_at.desc&limit=100' + subFilter).catch((e) => {
       if (e.code === '42703') return ctx.db.rest('subscriptions?select=id,square_subscription_id,donor_id,amount_cents,status,fund,created_at,canceled_at,donor_email&order=created_at.desc&limit=100' + subFilter);
       throw e;
@@ -319,7 +322,7 @@ async function get(ctx, b) {
   return {
     person: Object.assign({}, person, { note: person.note || '' }),
     addresses: emails,
-    gifts: gifts.filter((g) => DG.isMine(g, emails, donorIds)).map((g) => Object.assign({}, g, { net_cents: netCents(g), fund_label: funds[g.fund] || g.fund })),
+    gifts: gifts.filter((g) => DG.isMine(g, emails, donorIds)).map((g) => Object.assign({}, g, { net_cents: netCents(g), fund_label: funds[g.fund] || g.fund, payment_label: PM.labelForRow(g), payment_method: g.payment_method || '', fee_cents: Number(g.fee_cents) || 0, fee_covered: g.fee_covered === true && Number(g.fee_cents) > 0 })),
     subscriptions: subs.filter((x) => DG.isMine(x, emails, donorIds)),
     classes: regs.map((r) => ({ status: r.status, payment_status: r.payment_status, registered_at: r.created_at, title: r.training_sessions && r.training_sessions.title, starts_at: r.training_sessions && r.training_sessions.starts_at, session_status: r.training_sessions && r.training_sessions.status })),
     messages: msgs.map((m) => ({ id: m.id, at: m.created_at, name: m.name, email: m.email, source: (m.payload && m.payload.source) || 'contact', topic: (m.payload && m.payload.topic) || '', message: m.message || (m.payload && m.payload.message) || '' })),

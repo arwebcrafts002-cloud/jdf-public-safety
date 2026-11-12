@@ -61,6 +61,7 @@ function personFilter(emails, donorIds) {
 }
 const isMine = (r, emails, donorIds) => (r.donor_email && emails.includes(lower(r.donor_email))) || (r.donor_id && donorIds.includes(r.donor_id));
 
+const PM = require('./_lib/pay-method.js');   // lane AD: how the donor paid
 const GIFT_COLS = 'id,paid_at,amount_cents,refunded_cents,status,frequency,fund,tier,merch_opt_out,founder_number,subscription_id,donor_id,donor_email,' +
   'is_anonymous,dedication_type,dedication_name,ship_address1,ship_address2,ship_city,ship_state,ship_postal,receipt_url';
 
@@ -71,7 +72,9 @@ async function myDonors(ctx, emails) {
 
 async function myGifts(ctx, emails, donors) {
   const ids = donors.map((d) => d.id);
-  const rows = await ctx.db.restAll('donations?select=' + GIFT_COLS + '&order=paid_at.desc' + personFilter(emails, ids), 5000);
+  // payment_label and payment_method come from db/payments.sql (lane AD); read without them until it is applied.
+  const run = (cols) => ctx.db.restAll('donations?select=' + cols + '&order=paid_at.desc' + personFilter(emails, ids), 5000);
+  const rows = await run(GIFT_COLS + ',payment_label,payment_method').catch((e) => (e && (e.code === '42703' || e.code === 'PGRST204') ? run(GIFT_COLS) : Promise.reject(e)));
   return rows.filter((r) => COUNTED.includes(r.status) && isMine(r, emails, ids));
 }
 
@@ -166,7 +169,7 @@ async function receipt(ctx, me, b) {
   const goods = S.goodsInfo({ amountCents: g.amount_cents, items: '', fmvCents: null });
   const data = {
     first_name: donor.first_name || '', amount: money(g.amount_cents), date: S.longDate(g.paid_at), receipt_date: S.longDate(g.paid_at),
-    frequency: monthly ? 'Monthly gift' : 'One-time gift', payment_method: '', receipt_id: S.receiptId(g.id),
+    frequency: monthly ? 'Monthly gift' : 'One-time gift', payment_method: PM.labelForRow(g), receipt_id: S.receiptId(g.id),
     fund: funds[g.fund] || S.fundLabel(g.fund), full_name: full || me.email, donor_email: me.email, donor_phone: donor.phone || '',
     donor_address: address(g), dedication: g.dedication_type && g.dedication_name ? (g.dedication_type === 'honor' ? 'In honor of ' : 'In memory of ') + g.dedication_name : '',
     display_name: g.is_anonymous ? '' : full, recognition: g.is_anonymous ? 'Anonymous, as you asked' : (full ? 'Listed as ' + full : ''),

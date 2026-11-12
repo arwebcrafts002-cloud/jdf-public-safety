@@ -19,6 +19,7 @@ const S = require('./_lib/statement.js');
 const RP = require('./_lib/receipt-pdf.js');
 const TN = require('./training-notify.js').lib;
 const DG = require('./donor-giving.js').lib;
+const PM = require('./_lib/pay-method.js');   // lane AD: how the donor paid
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const INTENT_TOKEN = /^[A-Za-z0-9_-]{20,64}$/;
@@ -31,6 +32,10 @@ class Refuse extends Error { constructor(status, code) { super(code); this.statu
 
 const COLS = 'id,paid_at,amount_cents,refunded_cents,status,frequency,fund,tier,merch_opt_out,subscription_id,donor_id,donor_email,' +
   'is_anonymous,dedication_type,dedication_name,ship_address1,ship_address2,ship_city,ship_state,ship_postal,fee_cents,fee_covered';
+
+// Lane AD: the stored payment label. Columns from db/payments.sql; until it is applied they are read without them.
+const AD_COLS = ',payment_label,payment_method';
+const withPay = (run) => run(COLS + AD_COLS).catch((e) => (e && (e.code === '42703' || e.code === 'PGRST204') ? run(COLS) : Promise.reject(e)));
 
 function address(g) {
   const line2 = [g.ship_city, [g.ship_state, g.ship_postal].filter(Boolean).join(' ')].filter(Boolean).join(', ');
@@ -51,7 +56,7 @@ function receiptData(g, donor, funds) {
   const goods = S.goodsInfo({ amountCents: g.amount_cents, items: '', fmvCents: null });
   const data = {
     amount: money(g.amount_cents), date: S.longDate(g.paid_at), receipt_date: S.longDate(g.paid_at),
-    frequency: g.frequency === 'monthly' ? 'Monthly gift' : 'One-time gift', payment_method: '', receipt_id: S.receiptId(g.id),
+    frequency: g.frequency === 'monthly' ? 'Monthly gift' : 'One-time gift', payment_method: PM.labelForRow(g), receipt_id: S.receiptId(g.id),
     fund: funds[g.fund] || S.fundLabel(g.fund), full_name: full || email, donor_email: email, donor_phone: donor.phone || '',
     donor_address: address(g),
     dedication: g.dedication_type && g.dedication_name ? (g.dedication_type === 'honor' ? 'In honor of ' : 'In memory of ') + g.dedication_name : '',
@@ -76,7 +81,7 @@ async function giftForToken(ctx, t) {
     }
   }
   if (!id || !UUID.test(String(id))) return null;
-  const g = (await ctx.db.rest('donations?select=' + COLS + '&id=eq.' + id + '&limit=1'))[0];
+  const g = (await withPay((cols) => ctx.db.rest('donations?select=' + cols + '&id=eq.' + id + '&limit=1')))[0];
   return g && COUNTED.includes(g.status) ? g : null;
 }
 async function donorOf(ctx, g) {
@@ -90,7 +95,7 @@ async function myGifts(ctx, me) {
   const donors = (await ctx.db.rest('donors?select=id,email,first_name,last_name,phone&or=' + q('(' + emails.map((e) => 'email.ilike.' + DG.inList([e]).slice(1, -1)).join(',') + ')')))
     .filter((d) => emails.includes(lower(d.email)));
   const ids = donors.map((d) => d.id);
-  const rows = (await ctx.db.restAll('donations?select=' + COLS + '&order=paid_at.desc' + DG.personFilter(emails, ids), 5000))
+  const rows = (await withPay((cols) => ctx.db.restAll('donations?select=' + cols + '&order=paid_at.desc' + DG.personFilter(emails, ids), 5000)))
     .filter((r) => ['completed', 'partially_refunded', 'refunded'].includes(r.status) && DG.isMine(r, emails, ids));
   return { emails, donors, gifts: rows };
 }

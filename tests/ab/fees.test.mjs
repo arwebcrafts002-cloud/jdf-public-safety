@@ -168,7 +168,7 @@ test('webhook: ACH PENDING sends no receipt; COMPLETED sends one with the fee no
     assert.equal(w.db.t.donations[0].status, 'completed');
     const rec = w.sent.find((s) => s.template === 'donation-receipt');
     assert.ok(rec, 'receipt sent on COMPLETED');
-    assert.equal(rec.data.payment_method, 'Bank transfer (ACH) ending 6789');
+    assert.equal(rec.data.payment_method, 'Bank transfer (account ending 6789)');
     assert.equal(rec.data.fee_note, 'Includes $1.00 to cover processing');
     assert.ok(rec.attachments && rec.attachments[0].content, 'PDF attached');
   } finally { w.restore(); }

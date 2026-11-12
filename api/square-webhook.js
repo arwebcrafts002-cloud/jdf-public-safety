@@ -83,6 +83,7 @@ async function sb(method, path, body, prefer) {
 }
 
 const S = require('./_lib/statement.js');   // receipt wording, signer, goods and fair-market-value text (lane F)
+const PM = require('./_lib/pay-method.js');  // how the donor paid, in words (lane AD)
 const RP = require('./_lib/receipt-pdf.js'); // the official receipt as a PDF, and the signed download link (lane V)
 
 /** Brandon, 12 Nov 2026: the thank-you items are token benefits (a sticker and card, and for Founders the numbered coin,
@@ -129,21 +130,26 @@ function nextMonth(iso) {
   return longDate(d.toISOString());
 }
 
-/** Bank transfer (ACH) payments carry bank_account_details instead of card_details. VERIFY the field names against a
-    live ACH payment: ach_details.account_number_suffix is per Square's Payments API reference, not seen in the sandbox yet. */
-function bankLabel(payment) {
-  const b = payment && payment.bank_account_details;
-  if (!b) return '';
-  const suffix = b.ach_details && b.ach_details.account_number_suffix;
-  return 'Bank transfer (ACH)' + (suffix ? ' ending ' + suffix : '');
+/** How the donor paid, in words (lane AD). See api/_lib/pay-method.js for the Square fields read and what is still VERIFY.
+    `donation` is the stored row: its payment_method is the method the donor picked, used when Square says only "card". */
+function cardLabel(payment, donation) {
+  const d = PM.describePayment(payment, donation && donation.payment_method);
+  return d.label || (donation && donation.payment_label) || '';
 }
+function bankLabel(payment) { return payment && payment.bank_account_details ? PM.describePayment(payment).label : ''; }
 
-function cardLabel(payment) {
-  // VERIFY: payment.card_details.card.{card_brand,last_4}. Seen in the sandbox for card payments; empty otherwise.
-  const c = payment && payment.card_details && payment.card_details.card;
-  if (!c || !c.last_4) return bankLabel(payment);
-  const brand = String(c.card_brand || 'Card').toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
-  return brand + ' ending ' + c.last_4;
+/** Stores the label, last four and brand on the donation. Best effort: until db/payments.sql (lane AD) is applied the
+    columns do not exist, and the receipt must go out anyway. Never overwrites a stored label with nothing. */
+async function storePaymentMethod(donation, payment) {
+  const desc = PM.describePayment(payment, donation.payment_method);
+  if (!desc.label || desc.label === donation.payment_label) return donation;
+  try {
+    const out = await sb('PATCH', 'donations?id=eq.' + donation.id, PM.storedColumns(desc));
+    return out[0] || donation;
+  } catch (e) {
+    if (!/42703|PGRST204|payment_label|card_last4|card_brand/.test(String(e && e.message))) console.error('square-webhook: payment method not stored: ' + String(e && e.message).slice(0, 80));
+    return donation;
+  }
 }
 
 /** Giving level row, with its estimated fair market value. Never throws: if giving_levels.fmv_cents does not exist
@@ -205,7 +211,7 @@ async function notifyOnce(donation, payment, seat) {
 
   const data = {
     first_name: first, amount: money(d.amount_cents), date: longDate(d.paid_at), receipt_date: longDate(),
-    frequency: monthly ? 'Monthly gift' : 'One-time gift', payment_method: cardLabel(payment), receipt_id: receiptId,
+    frequency: monthly ? 'Monthly gift' : 'One-time gift', payment_method: cardLabel(payment, d), receipt_id: receiptId,
     // Optional row on the receipt email and PDF; empty (so removed) unless the donor chose to cover the fee.
     fee_note: feeNote(d),
     fund: await fundName(d.fund), full_name: full || to, donor_email: to, donor_phone: (donor && donor.phone) || '',
@@ -258,7 +264,7 @@ async function notifyOnce(donation, payment, seat) {
       (d.tier === 'founder' && !seat && !monthly ? ', founder-level gift but NO seat assigned (seats full?)' : '') +
       (goods.unknownValue ? ', RECEIPT NEEDS ATTENTION: thank-you items went out with the fair market value still to be confirmed (set it on the giving level, then send the donor the figure)' : '') +
       (renewal ? ', month ' + paymentNumber + ' of the subscription' : '') +
-      (feeNote(d) ? ', ' + feeNote(d).toLowerCase() : '') + (d.payment_method === 'ach' ? ', paid by bank transfer (ACH)' : '');
+      (feeNote(d) ? ', ' + feeNote(d).toLowerCase() : '') + (data.payment_method ? ', paid with ' + data.payment_method : '');
     const s = await send({
       template: 'internal-staff-notification', idempotencyKey: 'staff-' + (d.square_payment_id || d.id), replyTo: to,
       data: {
@@ -428,6 +434,7 @@ async function onPayment(payment) {
   const rows = await sb('POST', 'donations?on_conflict=square_payment_id', row, 'resolution=merge-duplicates,return=representation');
   let donation = rows[0];
   if (!donation) return;
+  donation = await storePaymentMethod(donation, payment);
   // A declined or canceled attempt must not create or rename a donor (found on staging: a declined
   // attempt with the same email renamed the donor before a real gift's receipt went out).
   if (donation.status === 'failed' || donation.status === 'canceled') {

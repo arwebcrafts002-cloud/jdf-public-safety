@@ -8,7 +8,8 @@
   if (typeof window === 'undefined' || !window.JDFStaff) return;
   var S = window.JDFStaff, u = S.u, html = u.html, raw = u.raw, put = u.put, $ = u.$, $$ = u.$$, enc = u.enc;
   var TABS = [['', 'All gifts'], ['founders', 'Founders seats'], ['statements', 'Year-end statements']];
-  var KEYS = ['from', 'to', 'fund', 'frequency', 'status', 'source', 'q'];
+  var KEYS = ['from', 'to', 'fund', 'frequency', 'status', 'source', 'method', 'q'];
+  var METHODS = [['', 'Any method'], ['card', 'Card'], ['applepay', 'Apple Pay'], ['googlepay', 'Google Pay'], ['wallet', 'Digital wallet (type not recorded)'], ['cashapp', 'Cash App Pay'], ['ach', 'Bank transfer'], ['none', 'Not recorded']];
   var STATUS = [['all', 'Any status'], ['counted', 'Counted (completed)'], ['refunded', 'Refunded (any part)'], ['failed', 'Failed'], ['pending', 'Pending'], ['canceled', 'Canceled']];
   var QUICK = [['month', 'This month'], ['last-month', 'Last month'], ['year', 'This year'], ['all', 'All time']];
 
@@ -39,6 +40,7 @@
         <label class="f">Fund<select name="fund" id="dn-fund"><option value="">Any fund</option></select></label>
         <label class="f">Type<select name="frequency"><option value="">One-time and monthly</option><option value="once"${st.frequency === 'once' ? raw(' selected') : ''}>One-time</option><option value="monthly"${st.frequency === 'monthly' ? raw(' selected') : ''}>Monthly</option></select></label>
         <label class="f">Status<select name="status">${STATUS.map(function (o) { return html`<option value="${o[0]}"${o[0] === st.status ? raw(' selected') : ''}>${o[1]}</option>`; })}</select></label>
+        <label class="f">Paid with<select name="method">${METHODS.map(function (o) { return html`<option value="${o[0]}"${o[0] === st.method ? raw(' selected') : ''}>${o[1]}</option>`; })}</select></label>
         <label class="f">Source<select name="source" id="dn-source"><option value="">Any source</option></select></label>
       </form>
       <div class="tbl-wrap"><table class="tbl"><thead id="dn-head"></thead><tbody id="dn-rows"></tbody></table></div>
@@ -49,7 +51,7 @@
 
     var form = $('#dn-filters'), head = $('#dn-head'), body = $('#dn-rows'), optsDone = false;
     function head_() {
-      put(head, html`<tr>${u.th('Date', 'paid_at', st, '')}${u.th('Donor', 'donor', st, '')}${u.th('Fund', 'fund', st, 'hide-sm')}${u.th('Amount', 'amount', st, 'num')}${u.th('Type', 'frequency', st, 'hide-sm')}${u.th('Status', 'status', st, 'hide-sm')}${u.th('Source', 'source', st, 'hide-sm')}</tr>`);
+      put(head, html`<tr>${u.th('Date', 'paid_at', st, '')}${u.th('Donor', 'donor', st, '')}${u.th('Fund', 'fund', st, 'hide-sm')}${u.th('Amount', 'amount', st, 'num')}${u.th('Paid with', 'method', st, 'hide-sm')}${u.th('Type', 'frequency', st, 'hide-sm')}${u.th('Status', 'status', st, 'hide-sm')}${u.th('Source', 'source', st, 'hide-sm')}</tr>`);
     }
     function markQuick() {
       var today = u.laToday();
@@ -75,7 +77,7 @@
       var mine = ++seq;
       hash(push);
       head_(); markQuick();
-      put(body, u.skeleton(8, 7));
+      put(body, u.skeleton(8, 8));
       S.call('donations.list', Object.assign(params(), { limit: st.size, offset: st.page * st.size })).then(function (r) {
         if (mine !== seq) return;
         if (u.settlePage(st, r)) hash(false);
@@ -95,15 +97,16 @@
           var status = d.counted ? (d.refunded_cents ? u.pill(d.refunded_cents >= d.amount_cents ? 'Refunded' : 'Part refunded', 'wait') : u.pill('Completed', 'ok')) : u.pill(d.status || 'unknown', 'bad');
           return html`<tr${d.donor_email ? raw(' data-href="#people/' + enc(d.donor_email).replace(/"/g, '') + '"') : ''}><td class="nowrap">${u.when(d.paid_at)}</td>
             <td class="who-cell">${u.personLink(d.donor_email, d.donor_name || d.donor_email || 'No name')}${d.is_anonymous ? html` ${u.pill('anonymous', 'muted')}` : ''}<span class="sub">${d.donor_name ? d.donor_email : ''}${notes ? (d.donor_name ? ' · ' : '') + notes : ''}</span></td>
-            <td class="hide-sm">${S.fundName(d.fund)}</td><td class="num"><b>${u.money(d.amount_cents)}</b>${d.refunded_cents ? html`<span class="sub">refunded ${u.money(d.refunded_cents)}</span>` : ''}</td>
+            <td class="hide-sm">${S.fundName(d.fund)}</td><td class="num"><b>${u.money(d.amount_cents)}</b>${d.refunded_cents ? html`<span class="sub">refunded ${u.money(d.refunded_cents)}</span>` : ''}${d.fee_covered ? html`<span class="sub">${d.fee_note}</span>` : ''}</td>
+            <td class="hide-sm">${d.payment_label || html`<span class="muted">Not recorded</span>`}</td>
             <td class="hide-sm">${d.frequency === 'monthly' ? 'Monthly' : 'One-time'}</td><td class="hide-sm">${status}</td><td class="hide-sm">${d.source || html`<span class="muted">None</span>`}</td></tr>`;
-        }) : html`<tr><td colspan="7" class="empty">No gifts match these filters.</td></tr>`);
+        }) : html`<tr><td colspan="8" class="empty">No gifts match these filters.</td></tr>`);
         $('#dn-total').textContent = r.total.toLocaleString('en-US') + (r.total === 1 ? ' gift' : ' gifts') + ' match';
         var note = 'Totals count completed payments only and subtract refunds. Dates are Los Angeles time.';
         if ((r.missing_columns || []).indexOf('fund') >= 0) note += ' Gifts do not record a fund yet, so every gift shows as "Not recorded" until the donation database update is applied.';
         $('#dn-note').textContent = note;
         u.showPager($('#dn-pager'), st, r.total, 'Donation pages');
-      }, function (e) { if (mine === seq) { put(body, html`<tr><td colspan="7" class="empty">${S.errText(e)}</td></tr>`); put($('#dn-totals'), ''); put($('#dn-pager'), ''); } });
+      }, function (e) { if (mine === seq) { put(body, html`<tr><td colspan="8" class="empty">${S.errText(e)}</td></tr>`); put($('#dn-totals'), ''); put($('#dn-pager'), ''); } });
     }
     function apply() { st.page = 0; var f = u.readForm(form); KEYS.forEach(function (k) { if (f[k] !== undefined) st[k] = f[k]; }); load(); }
 
@@ -115,7 +118,7 @@
     });
     // The CSV holds every gift that matches the filters, not just this page.
     $('#dn-csv').addEventListener('click', function () { S.downloadCsv(function () { return S.call('donations.list', Object.assign(params(), { format: 'csv' }), true); }); });
-    u.bindSort(head, st, { paid_at: 'desc', amount: 'desc', donor: 'asc', fund: 'asc', frequency: 'asc', status: 'asc', source: 'asc' }, load);
+    u.bindSort(head, st, { paid_at: 'desc', amount: 'desc', donor: 'asc', fund: 'asc', frequency: 'asc', status: 'asc', source: 'asc', method: 'asc' }, load);
     u.bindPager($('#dn-pager'), st, load);
     body.addEventListener('click', function (e) { if (e.target.closest('a')) return; var tr = e.target.closest('tr[data-href]'); if (tr) location.hash = tr.getAttribute('data-href'); });
     S.ensureFunds().then(load);
