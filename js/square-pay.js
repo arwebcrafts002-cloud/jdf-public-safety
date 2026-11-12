@@ -1,8 +1,8 @@
 /* ============================================================
    JDF PUBLIC SAFETY: EMBEDDED SQUARE CARD FORM
-   UNTESTED AGAINST SQUARE. Written without credentials; nothing
-   here has been run against the sandbox or production. Test in
-   the sandbox first (docs/SQUARE-SETUP.md).
+   The server half (api/square-pay.js) was exercised against the
+   Square sandbox. This browser half could not be: the card field
+   is an iframe that needs a real browser (docs/lanes/A-REPORT.md).
 
    Standalone, no dependencies. Needs js/config.js loaded first.
    Card details are typed into an iframe served by Square, so
@@ -13,8 +13,9 @@
      if (JDFSquare.isEnabled()) {
        JDFSquare.mount(el).then(function (card) {
          card.tokenize().then(function (token) {
-           return JDFSquare.pay({ token: token, amount: 180, frequency: 'once',
-                                  donor: {...}, intentId: null });
+           // intentId comes from POST /api/intake. The server charges what it stored
+           // for that intent; amount is only a cross-check.
+           return JDFSquare.pay({ token: token, intentId: id, amount: 180 });
          });
        });
      }
@@ -24,12 +25,13 @@
 
   var cfg = window.JDF_CONFIG || {};
   var PAY_URL = '/api/square-pay';
-  // VERIFY: Web Payments SDK script URLs (production and sandbox).
+  // Web Payments SDK script URLs: sandbox host for staging, production host otherwise.
   var SDK = cfg.SQUARE_ENVIRONMENT === 'sandbox'
     ? 'https://sandbox.web.squarecdn.com/v1/square.js'
     : 'https://web.squarecdn.com/v1/square.js';
   var sdkPromise = null;
   var attemptKey = null; // one idempotency key per donation attempt, reused on retry
+  var lastToken = null;  // the card token of an attempt whose outcome is unknown; a retry must reuse it with the same key
 
   function fail(message, code) {
     var e = new Error(message);
@@ -115,7 +117,7 @@
 
   /**
    * Sends the token to our server, which charges it through Square.
-   * Resolves with { ok: true, status, receiptUrl?, frequency }.
+   * Resolves with { ok: true, token, status, frequency }. token is the thank-you page handle.
    * Rejects with an Error carrying .donorMessage and .code.
    *   code 'not_configured' means the server has no Square credentials:
    *   the caller should fall back to the hosted checkout link.
@@ -124,14 +126,17 @@
   function pay(opts) {
     opts = opts || {};
     if (!opts.token) return Promise.reject(fail('Please enter your card details.', 'no_token'));
+    if (!opts.intentId) return Promise.reject(fail('We could not find your gift details. Please go back and start again.', 'no_intent'));
     if (!attemptKey) attemptKey = uuid();
+    // After a dropped connection the charge may have happened. Retrying with the same key AND the same
+    // token lets Square return the original result instead of charging again.
+    if (lastToken) opts.token = lastToken;
+    lastToken = opts.token;
 
     var body = {
       token: opts.token,
       amount: Number(opts.amount),
-      frequency: opts.frequency === 'monthly' ? 'monthly' : 'once',
-      donor: opts.donor || {},
-      intentId: opts.intentId || null,
+      intentId: opts.intentId,
       idempotencyKey: attemptKey,
       page: location.pathname
     };
@@ -139,13 +144,15 @@
     return fetch(PAY_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (json) {
-          if (res.ok && json.ok) { attemptKey = null; return json; }
+          if (res.ok && json.ok) { attemptKey = null; lastToken = null; return json; }
           if (res.status === 503) throw fail('Card payments are not switched on yet.', 'not_configured');
           if (json.error === 'card_declined') {
             // A card token works once. The caller must tokenize again; a fresh key is right because nothing was charged.
             attemptKey = uuid();
+            lastToken = null;
             throw fail(json.message || 'Your card was declined. Please try another card or contact your bank.', 'card_declined');
           }
+          if (json.error === 'invalid_fields') { attemptKey = uuid(); lastToken = null; }
           if (json.error === 'invalid_fields') throw fail(json.message || 'Please check the amount and your details.', 'invalid_fields');
           throw fail('We could not confirm your payment. Before trying again, check your email for a receipt, or call (213) 260-0061.', 'unknown_outcome');
         });

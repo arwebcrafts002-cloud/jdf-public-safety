@@ -1,13 +1,19 @@
 /* ============================================================
    JDF PUBLIC SAFETY: ON-SITE DONATION FLOW
-   Step 1 amount, step 2 donor details, step 3 hand-off.
+   Step 1 amount + fund, step 2 donor details, step 3 card.
 
-   Until Square API credentials exist, payment itself happens on
-   the hosted Square checkout link below. Before the hand-off we
-   record the donor's details at /api/intake so the gift can be
-   matched, receipted and thanked. If that endpoint is not live
-   yet, the donor is still sent to checkout: a gift is never
-   blocked by our own backend.
+   The donor never leaves the site:
+     1. /api/intake stores the gift details and returns an intent id.
+     2. Square's card form (js/square-pay.js) turns the card into a
+        one-time token inside Square's own iframe.
+     3. /api/square-pay charges what the server stored for that
+        intent (the browser's amount is only a cross-check).
+     4. thank-you.html?t=<token> shows the result. The Square
+        webhook, not this page, marks the gift paid and sends the
+        receipt.
+   If the card form cannot load (blocked, offline, not configured)
+   or our own backend is down, the donor is sent to the hosted
+   Square checkout link as before: a gift is never blocked.
    ============================================================ */
 (function () {
   'use strict';
@@ -16,10 +22,57 @@
   var INTAKE_URL = '/api/intake';
   var COST_PER_PATROL_HOUR = 90.5; // FY2026 budgeted cost of one deployed hour
 
+  var thanks = document.getElementById('thanks');
+  if (thanks) { thankYou(); return; }
+
+  /* ---------- thank-you.html: shows only the gift whose unguessable token is in the address ---------- */
+  function thankYou() {
+    var t = new URLSearchParams(location.search).get('t') || '';
+    var $t = function (id) { return document.getElementById(id); };
+    var lead = $t('thanks-lead'), tries = 0;
+    var money = function (n) { return '$' + n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
+    function show(j) {
+      $t('t-amount').textContent = money(j.amount) + (j.frequency === 'monthly' ? ' every month' : '');
+      $t('t-freq').textContent = j.frequency === 'monthly' ? 'Monthly gift' : 'One-time gift';
+      $t('t-fund').textContent = j.fund;
+      $t('thanks-sum').hidden = false;
+      if (j.founderNumber) { $t('t-seat').textContent = 'Founder No. ' + j.founderNumber; $t('t-seat-row').hidden = false; }
+      $t('thanks-receipt').hidden = false;
+    }
+    function note(text) { var n = $t('thanks-note'); n.textContent = text; n.hidden = false; }
+    function look() {
+      fetch('/api/square-pay?t=' + encodeURIComponent(t), { cache: 'no-store' })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; }); })
+        .then(function (r) {
+          var j = r.j;
+          if (r.status === 404 || !j.ok) { lead.textContent = 'We could not find that gift. If you just gave, your receipt will arrive by email. Questions: (213) 260-0061 or info@lajdf.com.'; return; }
+          if (j.status === 'paid') {
+            lead.textContent = j.frequency === 'monthly' ? 'Your monthly gift is set up and your first payment is confirmed.' : 'Your payment is confirmed. Thank you.';
+            show(j);
+            if (j.founderNumber) note('Your founding seat number is assigned. We will be in touch about your Founders Club items.');
+          } else if (j.status === 'pending') {
+            lead.textContent = 'We have your gift and are confirming it with Square.';
+            show(j);
+            if (++tries < 12) setTimeout(look, 3000);
+            else note('Confirmation is taking a little longer than usual. You do not need to do anything. Your receipt is emailed as soon as the payment is confirmed. Questions: (213) 260-0061.');
+          } else if (j.status === 'refunded') {
+            lead.textContent = 'This gift has been refunded.';
+            show(j); $t('thanks-receipt').hidden = true;
+          } else {
+            lead.textContent = 'We have no completed payment recorded for this gift yet. If you were charged, your receipt will arrive by email. Otherwise you can try again from the donate page, or call (213) 260-0061.';
+          }
+        })
+        .catch(function () { lead.textContent = 'We could not load your gift just now. If you gave, your receipt will arrive by email.'; });
+    }
+    if (!/^[A-Za-z0-9_-]{20,64}$/.test(t)) { lead.textContent = 'This page needs the link you were sent after giving. If you gave, your receipt will arrive by email.'; return; }
+    look();
+  }
+
   var form = document.getElementById('give');
   if (!form) return;
 
-  var state = { amount: 180, freq: 'once' };
+  var state = { amount: 180, freq: 'once', fund: 'general' };
+  var card = null, intent = null, busy = false, cardTried = false;
   var $ = function (s) { return form.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(form.querySelectorAll(s)); };
   var money = function (n) { return '$' + n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
@@ -36,6 +89,9 @@
     { slug: 'supporter', min: 360,  name: 'Supporter',     items: 'Hat, sticker and thank-you card', shirt: false },
     { slug: 'friend',    min: 180,  name: 'Friend',        items: 'Sticker and thank-you card', shirt: false }
   ];
+
+  /* The table above is the fallback. GET /api/donation-settings (giving_levels in the database) replaces it,
+     so staff can change levels without a code change. */
 
   /* Levels apply to one-time gifts. The Founders Club needs an open seat; if all
      seats are filled a gift of that size receives the Shield level instead. */
@@ -136,6 +192,8 @@
     document.getElementById('s-ded-row').style.display = ded ? '' : 'none';
     document.getElementById('s-ded').textContent = ded ? (d.dedication_type === 'honor' ? 'In honor of ' : 'In memory of ') + d.dedication_name : '';
     document.getElementById('s-anon').textContent = d.anonymous ? 'Anonymous' : 'Named';
+    var fsel = byId('g-fund');
+    byId('s-fund').textContent = fsel && fsel.selectedIndex >= 0 ? fsel.options[fsel.selectedIndex].text : 'Where it is needed most';
     var t = tier();
     byId('s-tier-row').style.display = t ? '' : 'none';
     byId('s-items-row').style.display = t ? '' : 'none';
@@ -144,16 +202,24 @@
       byId('s-items').textContent = d.merch_opt_out ? 'None. Whole gift counts.' : 'Shipped to ' + d.ship_city + ', ' + d.ship_state + (t.shirt ? ' · shirt ' + d.shirt_size : '');
     }
     document.getElementById('s-total').textContent = money(state.amount) + (state.freq === 'monthly' ? ' / month' : '');
-    document.getElementById('s-notice').textContent = state.freq === 'monthly'
-      ? 'You will make your first ' + money(state.amount) + ' gift on our secure Square checkout. Enter ' + money(state.amount) + ' as the amount on the next screen. We will email you a secure link to set up the monthly schedule.'
-      : 'You will complete payment on our secure Square checkout. Enter ' + money(state.amount) + ' as the amount on the next screen.';
+    var notice = state.freq === 'monthly'
+      ? 'Your card is charged ' + money(state.amount) + ' today and again each month. To change or stop it, reply to your receipt or call (213) 260-0061.'
+      : 'Your card is charged ' + money(state.amount) + ' once. Your receipt is emailed as soon as the payment is confirmed.';
+    document.getElementById('s-notice').textContent = notice;
+    setButton();
+  }
+
+  function setButton() {
+    var btn = byId('give-submit');
+    if (!btn || busy) return;
+    btn.textContent = card || !cardTried ? 'Give ' + money(state.amount) + (state.freq === 'monthly' ? ' monthly' : '') : 'Continue to secure checkout';
   }
 
   function go(n) {
     $$('.x-pane').forEach(function (p) { p.classList.toggle('is-on', Number(p.dataset.pane) === n); });
     $$('.x-steps span').forEach(function (s, i) { s.classList.toggle('on', i < n); });
     if (n === 2) merchUI();
-    if (n === 3) summary();
+    if (n === 3) { summary(); mountCard(); }
     var top = form.getBoundingClientRect().top + window.scrollY - 110;
     if (window.scrollY > top) window.scrollTo({ top: top, behavior: 'smooth' });
   }
@@ -187,21 +253,136 @@
     return o;
   }
 
+  /* ---------- card form ---------- */
+  function mountCard() {
+    if (card || cardTried || !window.JDFSquare || !JDFSquare.isEnabled()) { cardTried = true; return; }
+    cardTried = true;
+    var wrap = byId('d-card-wrap'), box = byId('give-card');
+    wrap.hidden = false;
+    box.innerHTML = '<span class="d-card-loading">Loading the secure card form…</span>';
+    var btn = byId('give-submit');
+    btn.setAttribute('aria-disabled', 'true');
+    JDFSquare.mount(box).then(function (c) {
+      card = c;
+      box.querySelectorAll('.d-card-loading').forEach(function (n) { n.remove(); });
+      btn.removeAttribute('aria-disabled');
+      setButton();
+    }, function () {
+      card = null;
+      wrap.hidden = true;
+      btn.removeAttribute('aria-disabled');
+      byId('s-notice').textContent = 'The secure card form could not load here, so you will finish on Square’s own secure checkout page instead.';
+      setButton();
+    });
+  }
+
+  function showPayError(message) {
+    var el = byId('give-error');
+    el.textContent = message;
+    el.hidden = false;
+    setBusy(false);
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+
+  function setBusy(on) {
+    busy = on;
+    var btn = byId('give-submit');
+    if (on) { btn.setAttribute('aria-disabled', 'true'); btn.textContent = 'Processing your gift…'; }
+    else { btn.removeAttribute('aria-disabled'); setButton(); }
+  }
+
+  var leave = function () { window.location.href = SQUARE_CHECKOUT_URL; };
+
+  /* Stores the gift details. Resolves {id, token}; rejects with .fallback (our backend is down: use the hosted
+     checkout) or a message (the donor must fix something). The same intent is reused if nothing changed. */
+  function storeIntent(payload) {
+    var sig = JSON.stringify(payload);
+    if (intent && intent.sig === sig) return Promise.resolve(intent);
+    return fetch(INTAKE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: sig })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (j) {
+          if (res.ok && j.ok && j.intentId) { intent = { sig: sig, id: j.intentId, token: j.token }; return intent; }
+          var e = new Error(j.message || 'storage');
+          if (res.status === 422) e.message = j.message || 'Please check the amount and your details.'; else e.fallback = true;
+          throw e;
+        });
+      }, function () { var e = new Error('network'); e.fallback = true; throw e; });
+  }
+
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     // Enter pressed on an earlier step: treat it as "continue", not "pay".
     var cur = Number(form.querySelector('.x-pane.is-on').dataset.pane);
     if (cur < 3) { if (validate(cur)) go(cur + 1); return; }
+    if (busy) return;                                   // a double click must not start a second attempt
     if (!validate(1) || !validate(2)) return;
-    var btn = document.getElementById('give-submit');
-    btn.textContent = 'Opening secure checkout…';
-    btn.style.pointerEvents = 'none';
-    var leave = function () { window.location.href = SQUARE_CHECKOUT_URL; };
-    var timer = setTimeout(leave, 2500);
-    fetch(INTAKE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data()), keepalive: true })
-      .catch(function () {})
-      .then(function () { clearTimeout(timer); leave(); });
+    if (!card && !byId('d-card-wrap').hidden) return;   // the card form is still loading
+    byId('give-error').hidden = true;
+    setBusy(true);
+    var payload = data();
+
+    // No card form on this page: store the details, then use the hosted checkout (the original flow).
+    if (!card) {
+      var timer = setTimeout(leave, 2500);
+      fetch(INTAKE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), keepalive: true })
+        .catch(function () {}).then(function () { clearTimeout(timer); leave(); });
+      return;
+    }
+
+    card.tokenize().then(function (cardToken) {
+      return storeIntent(payload).then(function (it) {
+        return JDFSquare.pay({ token: cardToken, intentId: it.id, amount: state.amount }).then(function (r) {
+          window.location.href = 'thank-you.html?t=' + encodeURIComponent(r.token || it.token || '');
+        });
+      });
+    }).catch(function (err) {
+      if (err && err.fallback) return leave();
+      if (err && err.code === 'not_configured') return leave();
+      if (err && err.code === 'invalid_fields') intent = null;
+      showPayError((err && (err.donorMessage || err.message)) || 'Something went wrong. Please try again, or call (213) 260-0061.');
+    });
   });
+
+  /* ---------- what is on offer: funds, levels, Founders seats (GET /api/donation-settings) ---------- */
+  function applyCatalog(c) {
+    var sel = byId('g-fund');
+    if (c.funds && c.funds.length && sel) {
+      var keep = state.fund;
+      sel.innerHTML = '';
+      c.funds.forEach(function (f) {
+        if (f.slug === 'founders') return;                 // set by the server for founder-level gifts, never chosen
+        var o = document.createElement('option'); o.value = f.slug; o.textContent = f.label; sel.appendChild(o);
+      });
+      sel.value = Array.prototype.some.call(sel.options, function (o) { return o.value === keep; }) ? keep : 'general';
+      state.fund = sel.value;
+    }
+    if (c.levels && c.levels.length) {
+      TIERS.length = 0;
+      c.levels.slice().sort(function (a, b) { return b.min - a.min; }).forEach(function (l) {
+        TIERS.push({ slug: l.slug, min: l.min, name: l.name, items: l.items, shirt: !!l.shirt });
+      });
+    }
+    if (c.founders) {
+      window.JDF_FOUNDERS = { total: c.founders.total, taken: c.founders.taken, open: c.founders.open };
+      Array.prototype.forEach.call(document.querySelectorAll('[data-f-open]'), function (el) { el.textContent = c.founders.open; });
+    }
+    impact();
+  }
+  var fundSel = byId('g-fund');
+  if (fundSel) fundSel.addEventListener('change', function () { state.fund = fundSel.value; });
+
+  /* A campaign link can preselect the gift: donate.html?fund=k9&amount=360 */
+  (function fromAddress() {
+    var q = new URLSearchParams(location.search), a = parseFloat(q.get('amount'));
+    if (a >= 1 && a <= 50000) {
+      var hit = $$('.x-amt').filter(function (b) { return Number(b.dataset.amt) === a; })[0];
+      if (hit) setAmount(a); else { custom.value = String(a); setAmount(Math.round(a * 100) / 100, true); }
+    }
+    if (q.get('freq') === 'monthly') { var m = $('[data-freq="monthly"]'); if (m) m.click(); }
+    if (/^[a-z0-9-]{2,30}$/.test(q.get('fund') || '')) state.fund = q.get('fund');
+  })();
+
+  fetch('/api/donation-settings').then(function (r) { return r.ok ? r.json() : null; }).then(function (c) { if (c && c.ok) applyCatalog(c); }).catch(function () {});
 
   impact();
 })();

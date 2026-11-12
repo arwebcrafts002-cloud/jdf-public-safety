@@ -1,0 +1,99 @@
+-- JDF Public Safety: designated funds, giving levels and donation settings (Lane A).
+-- NOT APPLIED ANYWHERE. Written only; the orchestrator applies it. Safe to run twice.
+-- Run after db/schema.sql, db/founders.sql, db/square.sql and db/training.sql (uses is_staff()).
+--
+-- Staff edit the three tables below (Supabase dashboard now, an admin page later).
+-- The public site reads them only through GET /api/donation-settings.
+-- Defaults are the proposed list in docs/ref/DONATION-DESIGN.md: David must approve them.
+
+-- ---------- funds -----------------------------------------------------------
+create table if not exists funds (
+  slug        text primary key check (slug ~ '^[a-z0-9-]{2,30}$'),
+  label       text not null,
+  description text,
+  sort        integer not null default 100,
+  active      boolean not null default true,
+  created_at  timestamptz not null default now()
+);
+insert into funds (slug, label, description, sort) values
+  ('general',  'Where it is needed most',          null, 10),
+  ('patrol',   'Patrol hours on the street',       null, 20),
+  ('k9',       'K-9 explosive detection',          null, 30),
+  ('vehicles', 'Vehicles and command',             null, 40),
+  ('comms',    'Communications and technology',    null, 50),
+  ('bike',     'Bicycle ambassadors',              null, 60),
+  ('training', 'Community training',               null, 70),
+  ('founders', 'Founders Club',                    'Set automatically for a one-time gift at the founder level.', 80)
+on conflict (slug) do nothing;
+
+-- ---------- giving_levels ---------------------------------------------------
+-- Placeholders pending David's approval. Levels apply to one-time gifts only.
+create table if not exists giving_levels (
+  slug       text primary key check (slug in ('friend','supporter','guardian','shield','founder')),
+  name       text not null,
+  min_cents  integer not null check (min_cents >= 100),
+  items      text not null default '',
+  shirt      boolean not null default false,
+  sort       integer not null default 100,
+  active     boolean not null default true
+);
+insert into giving_levels (slug, name, min_cents, items, shirt, sort) values
+  ('friend',    'Friend',        18000, 'Sticker and thank-you card', false, 50),
+  ('supporter', 'Supporter',     36000, 'Hat, sticker and thank-you card', false, 40),
+  ('guardian',  'Guardian',      61800, 'Shirt, hat, sticker and thank-you card', true, 30),
+  ('shield',    'Shield',       180000, 'Supporter patch set, shirt, hat, sticker and card, and your name on the supporters page', true, 20),
+  ('founder',   'Founders Club',360000, 'Numbered challenge coin, lapel pin, Founders Wall plaque, plus hat, shirt, patch set and sticker', true, 10)
+on conflict (slug) do nothing;
+
+-- ---------- donation_settings (exactly one row) ------------------------------
+create table if not exists donation_settings (
+  id                 boolean primary key default true check (id),
+  founders_total     integer not null default 20 check (founders_total between 0 and 500),
+  founder_min_cents  integer not null default 360000,
+  min_cents          integer not null default 100,
+  max_cents          integer not null default 5000000,   -- $50,000 online; larger gifts go through a person
+  monthly_enabled    boolean not null default true,
+  updated_at         timestamptz not null default now()
+);
+insert into donation_settings (id) values (true) on conflict (id) do nothing;
+
+-- ---------- fund + public receipt token on the gift tables --------------------
+alter table donation_intents add column if not exists fund text not null default 'general';
+alter table donation_intents add column if not exists public_token text;
+alter table donations        add column if not exists fund text not null default 'general';
+alter table subscriptions    add column if not exists fund text not null default 'general';
+alter table subscriptions    add column if not exists intent_id uuid;
+-- The token is 192 random bits made by /api/intake. It is the only handle the thank-you page uses.
+create unique index if not exists donation_intents_public_token_uidx on donation_intents (public_token) where public_token is not null;
+create index if not exists donations_fund_idx on donations (fund);
+
+-- ---------- grants and row level security (pattern: db/grants.sql) ------------
+alter table funds             enable row level security;
+alter table giving_levels     enable row level security;
+alter table donation_settings enable row level security;
+
+grant select, insert, update, delete on funds, giving_levels, donation_settings to service_role;
+-- The public may read what is on offer. Writes: staff only.
+grant select on funds, giving_levels, donation_settings to anon, authenticated;
+grant insert, update, delete on funds, giving_levels, donation_settings to authenticated;
+
+-- is_staff() is executable by signed-in users only, so anonymous visitors get their own policy.
+drop policy if exists funds_read_anon on funds;
+create policy funds_read_anon on funds for select to anon using (active);
+drop policy if exists funds_read on funds;
+create policy funds_read on funds for select to authenticated using (active or is_staff());
+drop policy if exists funds_staff on funds;
+create policy funds_staff on funds for all to authenticated using (is_staff()) with check (is_staff());
+
+-- is_staff() is executable by signed-in users only, so anonymous visitors get their own policy.
+drop policy if exists levels_read_anon on giving_levels;
+create policy levels_read_anon on giving_levels for select to anon using (active);
+drop policy if exists levels_read on giving_levels;
+create policy levels_read on giving_levels for select to authenticated using (active or is_staff());
+drop policy if exists levels_staff on giving_levels;
+create policy levels_staff on giving_levels for all to authenticated using (is_staff()) with check (is_staff());
+
+drop policy if exists settings_read on donation_settings;
+create policy settings_read on donation_settings for select to anon, authenticated using (true);
+drop policy if exists settings_staff on donation_settings;
+create policy settings_staff on donation_settings for all to authenticated using (is_staff()) with check (is_staff());
