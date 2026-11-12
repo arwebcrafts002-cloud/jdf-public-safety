@@ -11,6 +11,16 @@
   var S = window.JDFStaff, u = S.u, html = u.html, raw = u.raw, put = u.put, $ = u.$, $$ = u.$$, enc = u.enc;
   var pad = function (n) { return String(n).padStart(2, '0'); };
   var CHANGE_WORDS = { time: 'date and time', length: 'length', title: 'name', type: 'class type', location: 'location' };
+  // The calendar (js/calendar.js, lane W): who a session is for, its type, and when members first see it.
+  var CAL = window.JDFCalendar || null;
+  var AUDS = CAL ? CAL.AUDIENCES : [['everyone', 'Everyone'], ['women', 'Women'], ['men', 'Men'], ['kids', 'Kids'], ['teens', 'Teens'], ['seniors', 'Seniors']];
+  var CATS = CAL ? CAL.CATEGORIES : [['self-defense', 'Self-defense'], ['situational-awareness', 'Situational awareness'], ['firearms-safety', 'Firearms safety'], ['martial-arts', 'Martial arts'], ['community-event', 'Community event'], ['other', 'Other']];
+  var CAL_FIELDS = { audience: 'who it is for', category: 'type', publish: 'publish time (it must be before the class starts)' };
+  if (u.ERR && !u.ERR.already_visible) u.ERR.already_visible = 'Members already hold seats in this session, so it cannot be hidden until a later publish time. Change the date or cancel it instead.';
+  function calErr(err) {
+    if (err && err.code === 'invalid' && err.info && err.info.fields) err.info.fields = err.info.fields.map(function (f) { return CAL_FIELDS[f] || f; });
+    return S.errText(err);
+  }
 
   function revealHours() { var me = S.getMe(); return (me && me.reveal_hours) || 48; }
 
@@ -33,7 +43,7 @@
   var SCOPES = ['upcoming', 'drafts', 'past', 'cancelled', 'all'];
 
   S.register('classes', function (ctx) {
-    var el = ctx.el, cache = [], q = ctx.q || {}, pg = u.readPage(q), seq = 0, attSeq = {};
+    var el = ctx.el, cache = [], q = ctx.q || {}, pg = u.readPage(q), seq = 0, attSeq = {}, trackById = {};
     // Sessions a page at a time; `open` is the session whose attendee list was opened or paged last, so Back
     // from an attendee's profile shows it open again on the same attendee page (apage, asize).
     var st = { scope: SCOPES.indexOf(q.scope) >= 0 ? q.scope : 'upcoming', page: pg.page, size: pg.size, open: q.open || '' };
@@ -41,7 +51,7 @@
     if (st.open) att[st.open] = u.readPage(q, 'a');
     put(el, html`
       <div class="head"><div><h1>Classes</h1><p class="sub">Sessions, who is registered, and when the address becomes visible</p></div>
-        <div class="actions"><label class="f" style="flex-direction:row;align-items:center;gap:8px;">Show<select id="cl-scope"><option value="upcoming">Upcoming</option><option value="drafts">Drafts</option><option value="past">Past</option><option value="cancelled">Cancelled</option><option value="all">All</option></select></label>
+        <div class="actions"><label class="f" id="cl-scope-wrap" style="flex-direction:row;align-items:center;gap:8px;">Show<select id="cl-scope"><option value="upcoming">Upcoming</option><option value="drafts">Drafts</option><option value="past">Past</option><option value="cancelled">Cancelled</option><option value="all">All</option></select></label>
           <button type="button" class="btn" id="cl-remind">Send reminders due now</button><button type="button" class="btn primary" id="cl-add">Add a session</button></div></div>
       <div class="notice" id="cl-email-off" hidden>Email is not set up on the server yet. Saving changes works, but nobody is emailed. Call attendees about changes and cancellations.</div>
       <section class="panel"><h2>Address visibility</h2><div class="panel-b"><p class="small muted" style="margin-bottom:8px;">Members see the date, time, type and area. The venue and address go only to members with a confirmed seat, ${revealHours()} hours before class, on their schedule page and in their reminder email.</p><div id="cl-reveal"></div></div></section>
@@ -57,6 +67,9 @@
           <label class="f">Seats<input name="capacity" type="number" min="1" max="500" step="1" value="12" required></label>
           <label class="f">Price in dollars (0 for free)<input name="price" type="number" min="0" max="10000" step="1" value="0"></label>
           <label class="f">Status<select name="status"><option value="scheduled">Scheduled: members can see it</option><option value="draft">Draft: staff only</option></select></label>
+          <label class="f">Who it is for<select name="audience">${AUDS.map(function (a) { return html`<option value="${a[0]}">${a[1]}</option>`; })}</select></label>
+          <label class="f">Type<select name="category">${CATS.map(function (c) { return html`<option value="${c[0]}">${c[1]}</option>`; })}</select></label>
+          <label class="f">Publish at (Los Angeles time)<input name="publish_at" type="datetime-local"><span style="font-weight:400">Empty: members see it as soon as it is saved as Scheduled.</span></label>
           <label class="f full">Area shown to every approved member (never an address)<input name="area" type="text" maxlength="80" placeholder="Pico-Robertson"></label>
           <fieldset class="full private"><legend>Private location</legend>
             <p class="small muted" style="margin-bottom:8px;">Only members with a confirmed seat see this, starting ${revealHours()} hours before class. It is never in a staff alert or a change email.</p>
@@ -67,6 +80,7 @@
           <div class="full row"><button class="btn primary" type="submit" id="f-submit">Add session</button><button type="button" class="link" id="f-close">Close without saving</button><span class="small" id="f-msg" role="status" aria-live="polite"></span></div>
         </form>
       </section>
+      <section class="panel" id="cl-cal-panel"${CAL ? '' : raw(' hidden')}><div class="panel-b" id="cl-cal"></div></section>
       <section class="panel" id="cl-list"><p class="empty">Loading the sessions…</p></section>
       <div id="cl-pager"></div>`);
     $('#cl-scope').value = st.scope;
@@ -75,7 +89,9 @@
     if (S.getMe() && S.getMe().email_configured === false) $('#cl-email-off').hidden = false;
 
     S.call('tracks.list').then(function (r) {
+      r.tracks.forEach(function (t) { trackById[t.id] = t; });
       put($('#f-track'), r.tracks.map(function (t) { return html`<option value="${t.id}">${t.name}${t.audience ? ' (' + t.audience + ')' : ''}</option>`; }));
+      fromTrack();
     }, function (e) { S.toast(S.errText(e), true); });
 
     function hash(push) {
@@ -84,9 +100,30 @@
     }
     var isDefault = function (a) { return !a || (a.page === 0 && a.size === u.PAGE_SIZE); };
 
+    // The calendar: every session including drafts and ones scheduled to post later. Click one to edit it; click an
+    // empty day to add one on that date. Its List view is the list below (with attendees, CSV, reminders, cancel).
+    var me = S.getMe() || {};
+    var cal = CAL ? CAL.create($('#cl-cal'), {
+      mode: 'staff', viewer: (me.staff && me.staff.id) || 'staff', autoload: false, listEls: [$('#cl-list'), $('#cl-scope-wrap')],
+      load: function (range) {
+        return S.call('sessions.calendar', range).then(function (r) { return r.sessions.map(CAL.fromStaff); });
+      },
+      onOpen: function (s) { if (s && s.id && s.status !== 'cancelled') { openForm(s); return true; } return false; },
+      onCreate: function (date, start) { openForm(null, { date: date, start: start }); },
+    }) : null;
+    // A new session takes who it is for and its type from the class type, until staff choose otherwise.
+    function fromTrack() {
+      var E = $('#cl-form').elements, t = trackById[E.namedItem('track_id').value];
+      if (!t || !CAL || E.namedItem('id').value) return;
+      E.namedItem('audience').value = CAL.audienceFrom(t.name, t.audience);
+      E.namedItem('category').value = CAL.categoryFrom((t.slug || '') + ' ' + t.name);
+    }
+    $('#f-track').addEventListener('change', fromTrack);
+
     // push: a new page of sessions is a history entry. Each session carries its first 25 attendees; a list that
     // was on a later page (or showed more rows) is fetched again at that page.
     function loadSessions(push) {
+      if (cal) cal.reload();
       var box = $('#cl-list'), mine = ++seq;
       var open = $$('details[open][data-session]', box).map(function (d) { return d.getAttribute('data-session'); });
       if (st.open && open.indexOf(st.open) < 0) open.push(st.open);
@@ -128,6 +165,7 @@
     function sessionHtml(s, isOpen) {
       var st = s.status === 'scheduled' ? (s.past ? u.pill('held', 'muted') : u.pill('scheduled', 'ok')) : s.status === 'draft' ? u.pill('draft', 'wait') : u.pill('cancelled', 'bad');
       var a = att[s.id] || { page: 0, size: u.PAGE_SIZE }, total = typeof s.registrations_total === 'number' ? s.registrations_total : s.registrations.length;
+      if (s.status === 'scheduled' && !s.past && s.publish_at && !s.published) st = u.pill('posts ' + s.publish_short, 'info');
       var acts = [];
       if (s.status !== 'cancelled') acts.push(html`<button type="button" class="btn sm" data-act="edit" data-id="${s.id}">Edit</button>`);
       acts.push(html`<button type="button" class="btn sm" data-act="csv" data-id="${s.id}">Download attendee list (CSV)</button>`);
@@ -151,7 +189,7 @@
       }
       sel.value = String(min);
     }
-    function openForm(s) {
+    function openForm(s, preset) {
       var f = $('#cl-form'), E = f.elements;
       f.reset(); $('#f-msg').textContent = '';
       E.namedItem('id').value = s ? s.id : '';
@@ -160,6 +198,13 @@
         setLength(s.length_minutes || 90); E.namedItem('capacity').value = s.capacity; E.namedItem('price').value = (s.price_cents || 0) / 100;
         E.namedItem('status').value = s.status === 'draft' ? 'draft' : 'scheduled'; E.namedItem('area').value = s.area || '';
         E.namedItem('venue').value = s.venue || ''; E.namedItem('address').value = s.address || ''; E.namedItem('arrival_notes').value = s.arrival_notes || '';
+        E.namedItem('audience').value = s.audience_key || (CAL ? CAL.audienceFrom(s.track_name, s.audience) : 'everyone');
+        E.namedItem('category').value = s.category || (CAL ? CAL.categoryFrom(s.track_name) : 'other');
+        E.namedItem('publish_at').value = s.publish_local || '';
+      } else {
+        if (preset && preset.date) E.namedItem('date').value = preset.date;
+        if (preset && preset.start) E.namedItem('start').value = preset.start;
+        fromTrack();
       }
       $('#f-notify-wrap').hidden = !s || s.status !== 'scheduled';
       $('#cl-form-title').textContent = s ? 'Edit: ' + s.name + ', ' + s.date_text : 'Add a session';
@@ -201,18 +246,20 @@
     $('#cl-form').addEventListener('submit', function (e) {
       e.preventDefault();
       var E = e.target.elements, out = $('#f-msg'), btn = $('#f-submit'), data = {};
-      ['id', 'track_id', 'title', 'date', 'start', 'length_minutes', 'capacity', 'price', 'status', 'area', 'venue', 'address', 'arrival_notes'].forEach(function (n) { data[n] = E.namedItem(n).value; });
+      ['id', 'track_id', 'title', 'date', 'start', 'length_minutes', 'capacity', 'price', 'status', 'area', 'venue', 'address', 'arrival_notes', 'audience', 'category', 'publish_at'].forEach(function (n) { data[n] = E.namedItem(n).value; });
       data.length_minutes = Number(data.length_minutes); data.capacity = Number(data.capacity); data.notify = !!E.namedItem('notify').checked;
       var editing = !!data.id; if (!editing) delete data.id;
       if (!data.date || !data.start) { out.textContent = 'Pick the date and the start time.'; return; }
+      if (data.publish_at && data.publish_at >= data.date + 'T' + data.start) { out.textContent = 'Set the publish time before the class starts, or leave it empty.'; return; }
       if (data.status === 'scheduled' && (!data.venue.trim() || !data.address.trim())) { out.textContent = 'Add the venue and the address. Only members with a confirmed seat see them, shortly before class.'; return; }
       btn.disabled = true; out.textContent = 'Saving…';
       S.call('sessions.save', data).then(function (r) {
         var text = !editing ? 'Session added.' : r.changes && r.changes.length ? 'Saved. Changed: ' + r.changes.map(function (c) { return CHANGE_WORDS[c] || c; }).join(', ') + '.' : 'Saved. Nothing an attendee would notice changed, so nobody was emailed.';
         if (r.over_capacity) text += ' More members hold a confirmed seat than there are seats now. Nobody was removed.';
+        if (r.calendar_saved === false) text += ' Who it is for and the type were not kept: the database needs an update (db/calendar.sql) first.';
         var em = u.emailSummary(r.emails); if (em) text += ' ' + em;
         S.toast(text); $('#cl-form-card').hidden = true; loadSessions();
-      }, function (err) { out.textContent = S.errText(err); }).then(function () { btn.disabled = false; });
+      }, function (err) { out.textContent = calErr(err); }).then(function () { btn.disabled = false; });
     });
     $('#cl-list').addEventListener('click', function (e) {
       var b = e.target.closest('button[data-act]');

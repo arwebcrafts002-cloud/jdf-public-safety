@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/portal.css">
   <link rel="stylesheet" href="css/member-app.css">
+  <link rel="stylesheet" href="css/calendar.css">
   <!-- seo -->
   <meta name="theme-color" content="#0b1329">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
@@ -155,6 +156,11 @@
           <div class="m-card" id="p-my"><span class="m-skel w60"></span><span class="m-skel w40"></span></div>
         </div>
 
+        <div class="m-section" id="p-cal-wrap" hidden>
+          <div class="m-section-head"><h2>Calendar</h2><p>Every class and event. Choose one for details, to register, or to add it to your own calendar.</p></div>
+          <div class="m-card" id="p-cal"></div>
+        </div>
+
         <div class="m-section">
           <div class="m-section-head"><h2>Upcoming sessions</h2><a href="admin.html" class="m-text-link" id="p-admin-link" hidden>Staff tools</a></div>
           <div id="p-sessions"><p class="p-empty">Loading the schedule&hellip;</p></div>
@@ -281,9 +287,10 @@
     <a href="#profile" data-route="profile">Profile</a>
   </nav>
 
-  <script src="js/vendor/supabase.js"></script>
-  <script src="js/config.js"></script>
-  <script src="js/member-app.js"></script>
-  <script src="js/portal.js"></script>
+  <script src="js/vendor/supabase.js" defer></script>
+  <script src="js/config.js" defer></script>
+  <script src="js/member-app.js" defer></script>
+  <script src="js/calendar.js" defer></script>
+  <script src="js/portal.js" defer></script>
 </body>
 </html>
