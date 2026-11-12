@@ -12,8 +12,9 @@ for (const p of OWN) {
 for (const p of ['report-concern','contact','operational-procedures','404','thank-you']) ok(!/x-give-strip/.test(body(p)), `${p}: donate strip`);
 for (const p of OWN) ok((body(p).match(/x-give-strip/g) || []).length <= 1, `${p}: more than one donate ending`);
 const idx = body('index');
-ok(!/Mission<\/small>|class="x-compare"|x-tabs|class="x-stats"|data-count="66"/.test(idx), 'index: duplicated sections back');
-ok(/<h1>[^<]*<br>/.test(idx) && (idx.match(/class="btn (gold|outline)"/g) || []).length <= 4, 'index: hero two lines, two buttons');
+// Lane Y (Brandon, 13 Nov): the story sections are back on Home on purpose, so this check now asserts they are there.
+ok(/Mission<\/small>/.test(idx) && /x-compare/.test(idx) && /x-tabs/.test(idx) && /data-count="66"/.test(idx), 'index: restored story sections (mission, comparison, six parts, numbers)');
+ok(/<h1[^>]*>[^<]*<span>[^<]*<\/span><\/h1>/.test(idx) && (idx.slice(0, idx.indexOf('id="zone"')).match(/class="btn (gold|h-ghost)"/g) || []).length === 2, 'index: hero headline and two buttons');
 ok(!/class="unit"|Live schematic/.test(idx) && /Schematic, not to scale/.test(idx), 'index: map not live, label kept');
 ok(/<animate/.test(idx) === false, 'index: no SMIL loops');
 ok(/Mission<\/small>/.test(body('about')) && !/x-compare/.test(body('about')), 'about: mission here, table not');

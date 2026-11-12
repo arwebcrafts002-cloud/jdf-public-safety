@@ -63,7 +63,7 @@ has('operational-models.html', /Every alternative covers a piece/, 'op-models: a
 has('advisory-board.html', /our advisory board/i, 'advisory-board: content restored');
 // Lane P: shared public header and footer. Same on every public page; checks the new shell.
 const ALL = fs.readdirSync('.').filter(f => f.endsWith('.html') && !/^admin/.test(f) && !['account.html', 'trainings.html'].includes(f));
-const grab = (h, a, z) => h.slice(h.indexOf(a), h.indexOf(z) + z.length).replace(/\s+/g, ' ').replace(/(href|src)="\//g, '$1="');
+const grab = (h, a, z) => h.slice(h.indexOf(a), h.indexOf(z) + z.length).replace(/\s+/g, ' ').replace(/(href|src)="\.?\//g, '$1="');
 const ref = fs.readFileSync('index.html', 'utf8');
 const refHeader = grab(ref, '<a class="skip-link"', '</header>'), refFooter = grab(ref, '<footer class="site-footer">', '</footer>');
 ok(ALL.length >= 17 && ALL.includes('404.html'), 'public page list includes 404');
@@ -76,7 +76,8 @@ for (const f of ALL) {
   ok(h.indexOf('site-shell.css') > h.indexOf('css/style.css'), `${f}: site-shell.css must come after style.css`);
   ok(/class="brand-logo"/.test(hd) && /images\/icon-shield\.png/.test(hd.slice(hd.indexOf('class="brand"'), hd.indexOf('</a>', hd.indexOf('class="brand"')))), `${f}: header logo is not icon-shield.png`);
   ok(!/Prepared\. Vigilant\. United\./.test(hd), `${f}: tagline still next to the logo`);
-  ok(/href="(\/)?account\.html"[^>]*>Sign in</.test(hd), `${f}: Sign in link missing`);
+  ok(/class="dropdown-link"><span class="dropdown-title">Member sign in</.test(hd) && /href="(\/)?account\.html"[^>]*>Sign in or create/.test(hd) === false, `${f}: Member sign in belongs in the Get Involved menu (Lane Y)`);
+  ok(!/nav-signin/.test(hd) && !/class="nav-right"[\s\S]*account\.html[\s\S]*<\/div>\s*<button/.test(hd), `${f}: Sign in must not sit in the top-right cluster (Lane Y)`);
   ok(/class="main-nav"[\s\S]*merch\.html/.test(hd), `${f}: Merch not in the header menu`);
   ok(/class="top-cta">Donate</.test(hd) && (hd.match(/class="top-cta"/g) || []).length === 2, `${f}: exactly one Donate button style expected (bar + drawer)`);
   ok(/class="mobile-nav"[^>]*>\s*<a href="tel:911" class="mobile-911">/.test(hd), `${f}: drawer must open with the 911 item`);
