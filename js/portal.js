@@ -290,7 +290,7 @@
       if (r) {
         e.target.disabled = true;
         db.rpc('register_for_session', { p_session: r }).then(function (res) {
-          if (res.error) { e.target.disabled = false; return say(msg, /not_approved/.test(res.error.message) ? 'Your account is still waiting for approval.' : 'That session is no longer available.', true); }
+          if (res.error) { e.target.disabled = false; return say(msg, /not_approved/.test(res.error.message) ? 'Your account is still waiting for approval.' : /too_many_attempts/.test(res.error.message) ? 'Please contact JDF to join this class.' : 'That session is no longer available.', true); }
           var s = byId[r] || {}, open = s.reveal_at && new Date(s.reveal_at) <= new Date();
           say(msg, res.data === 'confirmed'
             ? 'Your seat is confirmed and a confirmation email is on its way. ' + (open ? 'The location is shown with the session below.' : 'The location appears with the session below' + (s.reveal_at ? ' from ' + fmtWhen(s.reveal_at) : ' shortly before class') + ', and in a reminder email.')

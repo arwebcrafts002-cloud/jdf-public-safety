@@ -180,9 +180,12 @@
               <a href="#donations" data-tab="donations">Donations</a>
               <a href="#donors" data-tab="donors">Donors</a>
               <a href="#settings" data-tab="settings">Donate page settings</a>
+              <a href="#founders" data-tab="founders">Founders seats to review</a>
+              <a href="#statements" data-tab="statements">Year-end statements</a>
             </div>
             <div class="a-links">
               <a href="admin.html">Classes and members</a>
+              <a href="admin-people.html">People</a>
               <a href="admin-email.html">Email</a>
               <button type="button" class="p-link" data-signout>Sign out</button>
             </div>
@@ -228,6 +231,33 @@
                 <button class="p-link" type="button" data-csv>Download CSV</button>
               </form>
               <div class="p-scroll"><table class="p-table"><thead><tr><th>Donor</th><th>Gifts</th><th>Total given</th><th>First gift</th><th>Last gift</th><th>Monthly</th></tr></thead><tbody data-rows="donors"></tbody></table></div>
+            </div>
+          </section>
+
+          <!-- ============ Founders seats to review ============ -->
+          <section data-panel="founders" class="p-stack" hidden>
+            <div class="p-card">
+              <div class="p-bar"><h2>Founders seats to review</h2><span class="a-small" data-total="founders"></span></div>
+              <p class="p-note a-help">A refund does not free a Founders seat on its own. These seats belong to gifts that were fully refunded. Release a seat only when you have decided it should go back to the open pool. Releasing is recorded in the staff log.</p>
+              <div class="p-scroll"><table class="p-table"><thead><tr><th>Seat</th><th>Donor</th><th>Amount</th><th>Refunded on</th><th>Action</th></tr></thead><tbody data-rows="founders"></tbody></table></div>
+            </div>
+          </section>
+
+          <!-- ============ Year-end statements ============ -->
+          <section data-panel="statements" class="p-stack" hidden>
+            <div class="p-card">
+              <div class="p-bar"><h2>Year-end giving statements</h2></div>
+              <p class="p-note a-help">Each donor with a completed gift in the year and an email address gets one statement listing that year's gifts. Run the check first. Nothing is sent until you type the number of donors it found.</p>
+              <form id="st-form" class="a-filters">
+                <label>Year <input type="number" id="st-year" min="2000" max="2100" step="1" inputmode="numeric" required style="width:110px"></label>
+                <button class="btn gold a-btn" type="submit">Check (nothing is sent)</button>
+              </form>
+              <div id="st-result" class="p-note" role="status" aria-live="polite" style="margin-top:12px;"></div>
+              <form id="st-send" class="a-filters" hidden>
+                <label>Type the number of donors to confirm <input type="text" id="st-confirm" inputmode="numeric" autocomplete="off" style="width:110px"></label>
+                <button class="btn gold a-btn" type="submit" id="st-go" disabled>Send statements</button>
+              </form>
+              <div id="st-progress" class="p-note" role="status" aria-live="polite"></div>
             </div>
           </section>
 

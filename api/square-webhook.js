@@ -218,6 +218,15 @@ async function notifyOnce(donation, payment, seat) {
     if (!w.ok) console.error('square-webhook: welcome not sent: ' + w.error);
   }
 
+  // A Founders seat (monthly or one-time): the welcome, once per donation. The receipt above already shows a one-time seat.
+  if (seat) {
+    const f = await send({
+      template: 'founders-welcome', to, idempotencyKey: 'founder:' + d.id,
+      data: { first_name: first, founder_number: String(seat), full_name: full || to, signer_name: S.SIGNER.name, signer_title: S.SIGNER.title },
+    });
+    if (!f.ok) console.error('square-webhook: founders welcome not sent: ' + f.error);
+  }
+
   if (process.env.STAFF_NOTIFY_TO) {
     const fund = d.fund || 'general';
     const summary = money(d.amount_cents) + (monthly ? ' monthly' : '') + ', fund: ' + fund + (seat ? ', Founders seat No. ' + seat + (monthly ? ' (monthly gifts on this subscription reached the founder minimum)' : '') : '') +
