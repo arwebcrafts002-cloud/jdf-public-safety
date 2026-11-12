@@ -107,7 +107,7 @@
   var form = document.getElementById('give');
   if (!form) return;
 
-  var state = { amount: 180, freq: 'once', fund: 'general' };
+  var state = { amount: 180, freq: 'once', fund: 'general', preset: null };
   var card = null, intent = null, busy = false, cardTried = false;
   var $ = function (s) { return form.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(form.querySelectorAll(s)); };
@@ -162,24 +162,91 @@
     form.elements.anonymous.addEventListener('change', merchUI);
   }
 
+  var fundLabel = function () { var f = byId('g-fund'); return f && f.selectedIndex >= 0 ? f.options[f.selectedIndex].text : ''; };
+
+  /* The chosen gift button (null for a typed amount). Its sentence applies only while the fund still matches
+     the button, so a donor who changes the fund is never told something that is no longer true. */
+  function presetNow() {
+    var p = state.preset;
+    return p && p.amount === state.amount && p.fund === state.fund ? p : null;
+  }
+
+  function escapeHtml(x) { return String(x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
   function impact() {
     var a = state.amount, el = document.getElementById('give-impact'), per = state.freq === 'monthly' ? ' every month' : '';
     if (!a || a < 1) { el.textContent = 'Choose an amount, or enter your own.'; return; }
-    var hrs = a / COST_PER_PATROL_HOUR, txt;
-    if (hrs < 0.95) txt = '<b>' + money(a) + '</b>' + per + ' keeps a patrol unit on the street for about <b>' + Math.max(1, Math.round(hrs * 60)) + ' minutes</b>.';
-    else txt = '<b>' + money(a) + '</b>' + per + ' funds about <b>' + (hrs < 10 ? (Math.round(hrs * 2) / 2) : Math.round(hrs)) + ' hours</b> of patrol coverage.';
+    var p = presetNow(), txt, patrol = state.fund === 'patrol';
+    if (p && p.impact) {
+      txt = '<b>' + money(a) + '</b>' + per + ': ' + escapeHtml(p.impact);
+    } else if (patrol) {
+      var hrs = a / COST_PER_PATROL_HOUR;
+      if (hrs < 0.95) txt = '<b>' + money(a) + '</b>' + per + ' keeps a patrol unit on the street for about <b>' + Math.max(1, Math.round(hrs * 60)) + ' minutes</b>.';
+      else txt = '<b>' + money(a) + '</b>' + per + ' funds about <b>' + (hrs < 10 ? (Math.round(hrs * 2) / 2) : Math.round(hrs)) + ' hours</b> of patrol coverage.';
+      txt += ' One deployed hour costs about $90.';
+    } else {
+      var fl = fundLabel();
+      txt = '<b>' + money(a) + '</b>' + per + (fl && state.fund !== 'general' ? ' supports: ' + escapeHtml(fl) + '.' : ' goes where it is needed most.');
+    }
     var t = tier();
-    el.innerHTML = txt + ' One deployed hour costs about $90.' + (t ? ' This gift reaches the <b>' + t.name + '</b> level.' : '');
+    el.innerHTML = txt + (t ? ' This gift reaches the <b>' + t.name + '</b> level.' : '');
   }
 
-  function setAmount(a, fromCustom) {
+  function setFund(slug) {
+    var sel = byId('g-fund');
+    if (!sel || !slug) return;
+    var has = Array.prototype.some.call(sel.options, function (o) { return o.value === slug; });
+    if (!has) return;                      // fund not on offer (staff turned it off): leave the donor's choice
+    sel.value = slug; state.fund = slug;
+  }
+
+  function setAmount(a, fromCustom, preset) {
     state.amount = a;
+    state.preset = fromCustom ? null : (preset || null);
     $$('.x-amt').forEach(function (b) { b.setAttribute('aria-pressed', !fromCustom && Number(b.dataset.amt) === a ? 'true' : 'false'); });
     if (!fromCustom) custom.value = '';
     impact();
   }
 
-  $$('.x-amt').forEach(function (b) { b.addEventListener('click', function () { setAmount(Number(b.dataset.amt)); }); });
+  function presetOf(b) { return { amount: Number(b.dataset.amt), fund: b.dataset.fund || 'general', impact: b.dataset.impact || '' }; }
+
+  /* Gift buttons come from presets (GET /api/donation-settings -> gift_presets); the buttons in the page are the fallback. */
+  function bindTiles() {
+    $$('.x-amt').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var p = presetOf(b);
+        state.fundPicked = true;
+        setFund(p.fund);
+        setAmount(p.amount, false, p);
+      });
+    });
+  }
+  function renderPresets(list) {
+    var box = form.querySelector('.x-amts');
+    if (!box || !Array.isArray(list)) return;
+    var rows = list.filter(function (p) { return p && p.amount >= 1 && typeof p.label === 'string' && p.label; }).slice(0, 12);
+    if (!rows.length) return;
+    box.innerHTML = '';
+    rows.forEach(function (p) {
+      var b = document.createElement('button'), bold = document.createElement('b'), sp = document.createElement('span');
+      b.type = 'button'; b.className = 'x-amt'; b.dataset.amt = String(p.amount); b.dataset.fund = p.fund || 'general';
+      if (p.impact) b.dataset.impact = p.impact;
+      bold.textContent = money(p.amount).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      sp.textContent = p.label + (p.sub ? ' · ' + p.sub : '');
+      b.setAttribute('aria-pressed', 'false');
+      b.appendChild(bold); b.appendChild(sp); box.appendChild(b);
+    });
+    bindTiles();
+    var hit = null;
+    $$('.x-amt').forEach(function (b) { if (!hit && !custom.value && Number(b.dataset.amt) === state.amount) hit = b; });
+    if (hit) setAmount(state.amount, false, state.preset && state.preset.amount === state.amount ? state.preset : presetOf(hit)); else impact();
+  }
+
+  bindTiles();
+  (function initialTile() {           // the tile shown as chosen on load also sets its fund
+    var b = form.querySelector('.x-amt[aria-pressed="true"]');
+    if (b) { setFund(b.dataset.fund); state.preset = presetOf(b); }   // the fund list may not be loaded yet: applyCatalog repeats this
+  })();
   custom.addEventListener('input', function () {
     var v = parseFloat(custom.value.replace(/[^0-9.]/g, ''));
     setAmount(isNaN(v) ? 0 : Math.round(v * 100) / 100, true);
@@ -393,6 +460,11 @@
       sel.value = Array.prototype.some.call(sel.options, function (o) { return o.value === keep; }) ? keep : 'general';
       state.fund = sel.value;
     }
+    if (c.presets) renderPresets(c.presets);
+    if (!state.fundPicked) {                 // nothing chosen by the donor or the address: the tile shown as chosen sets its fund
+      var cur = state.preset || (function () { var b = form.querySelector('.x-amt[aria-pressed="true"]'); return b ? presetOf(b) : null; })();
+      if (cur) { state.preset = cur; setFund(cur.fund); }
+    }
     if (c.levels && c.levels.length) {
       TIERS.length = 0;
       c.levels.slice().sort(function (a, b) { return b.min - a.min; }).forEach(function (l) {
@@ -406,17 +478,17 @@
     impact();
   }
   var fundSel = byId('g-fund');
-  if (fundSel) fundSel.addEventListener('change', function () { state.fund = fundSel.value; });
+  if (fundSel) fundSel.addEventListener('change', function () { state.fund = fundSel.value; state.fundPicked = true; impact(); });
 
   /* A campaign link can preselect the gift: donate.html?fund=k9&amount=360 */
   (function fromAddress() {
     var q = new URLSearchParams(location.search), a = parseFloat(q.get('amount'));
     if (a >= 1 && a <= 50000) {
       var hit = $$('.x-amt').filter(function (b) { return Number(b.dataset.amt) === a; })[0];
-      if (hit) setAmount(a); else { custom.value = String(a); setAmount(Math.round(a * 100) / 100, true); }
+      if (hit) setAmount(a, false, presetOf(hit)); else { custom.value = String(a); setAmount(Math.round(a * 100) / 100, true); }
     }
     if (q.get('freq') === 'monthly') { var m = $('[data-freq="monthly"]'); if (m) m.click(); }
-    if (/^[a-z0-9-]{2,30}$/.test(q.get('fund') || '')) state.fund = q.get('fund');
+    if (/^[a-z0-9-]{2,30}$/.test(q.get('fund') || '')) { state.fund = q.get('fund'); state.fundPicked = true; }
   })();
 
   fetch('/api/donation-settings').then(function (r) { return r.ok ? r.json() : null; }).then(function (c) { if (c && c.ok) applyCatalog(c); }).catch(function () {});

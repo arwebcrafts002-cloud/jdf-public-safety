@@ -41,7 +41,7 @@
 .x-amts { grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .x-amt { padding: 18px 8px 14px; border-radius: 12px; border: 1.5px solid var(--slate-200); background: #fff; }
 .x-amt b { font-size: 24px; letter-spacing: -.01em; }
-.x-amt span { font-size: 12px; font-weight: 600; color: var(--slate-500); letter-spacing: 0; margin-top: 6px; }
+.x-amt span { line-height: 1.25; text-wrap: balance; font-size: 12px; font-weight: 600; color: var(--slate-500); letter-spacing: 0; margin-top: 6px; }
 .x-amt:hover { transform: translateY(-2px); border-color: var(--slate-300); box-shadow: 0 10px 22px -8px rgba(11, 19, 41, .18); }
 .x-amt[aria-pressed="true"], .js-motion .x-amt[aria-pressed="true"] { animation: none; transform: none; background: #fffbeb; border-color: var(--x-gold-2); box-shadow: 0 0 0 3px rgba(217, 119, 6, .16); }
 .x-amt[aria-pressed="true"] b { color: var(--brand-navy); }

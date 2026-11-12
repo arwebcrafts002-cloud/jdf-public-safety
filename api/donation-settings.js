@@ -34,7 +34,20 @@ const DEFAULTS = {
     { slug: 'comms', label: 'Communications and technology' },
     { slug: 'bike', label: 'Bicycle ambassadors' },
     { slug: 'training', label: 'Community training' },
+    { slug: 'classes', label: 'Community classes and self-defense' },
+    { slug: 'fuel', label: 'Patrol vehicles and fuel' },
+    { slug: 'team', label: 'Our team in the field' },
+    { slug: 'dispatch', label: 'Dispatch, 24/7' },
     { slug: 'founders', label: 'Founders Club' },
+  ],
+  // Donate-page gift buttons. No costs are stated; labels describe what a gift supports.
+  presets: [
+    { amount_cents: 1800, label: 'Chai', sub: null, fund: 'general', impact: 'A small gift that goes where it is needed most.' },
+    { amount_cents: 3600, label: 'Double chai', sub: null, fund: 'general', impact: 'A gift that goes where it is needed most.' },
+    { amount_cents: 18000, label: 'Patrol hours', sub: null, fund: 'patrol', impact: null },
+    { amount_cents: 61800, label: 'Sponsor a community class', sub: null, fund: 'classes', impact: 'Sponsors a community class or self-defense session for neighbors.' },
+    { amount_cents: 180000, label: 'Keep a patrol truck on the road', sub: null, fund: 'fuel', impact: 'Keeps our patrol vehicles fueled and running.' },
+    { amount_cents: 360000, label: 'Support our team', sub: null, fund: 'team', impact: 'Supports the people who patrol and respond in the field.' },
   ],
   levels: [
     { slug: 'founder', name: 'Founders Club', min_cents: 360000, items: 'Numbered challenge coin, lapel pin, Founders Wall plaque, plus hat, shirt, patch set and sticker', shirt: true },
@@ -90,15 +103,17 @@ function activeFunds(rows) {
 async function loadCatalog(opts) {
   if (!(opts && opts.fresh) && cache && Date.now() - cache.at < CACHE_MS) return cache.value;
   const out = {
-    source: 'defaults', funds: DEFAULTS.funds, levels: DEFAULTS.levels, settings: DEFAULTS.settings, foundersTaken: null,
+    source: 'defaults', funds: DEFAULTS.funds, presets: DEFAULTS.presets, levels: DEFAULTS.levels, settings: DEFAULTS.settings, foundersTaken: null,
   };
   if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    const [funds, levels, settings, taken] = await Promise.all([
+    const [funds, levels, settings, taken, presets] = await Promise.all([
       get('funds?select=slug,label,sort,active&active=eq.true&order=sort').catch(() => null),
       get('giving_levels?select=slug,name,min_cents,items,shirt&active=eq.true&order=min_cents.desc').catch(() => null),
       get('donation_settings?select=*&limit=1').catch(() => null),
       get('rpc/founders_taken').catch(() => null),
+      get('gift_presets?select=amount_cents,label,sub,fund,impact,sort&active=eq.true&order=sort').catch(() => null), // table may not exist yet
     ]);
+    if (Array.isArray(presets) && presets.length) out.presets = presets;
     let fromDb = 0;
     const live = Array.isArray(funds) ? activeFunds(funds) : [];
     if (live.length) { out.funds = live; fromDb++; }
@@ -111,6 +126,22 @@ async function loadCatalog(opts) {
   return out;
 }
 
+/** Gift buttons for the donate page: sane rows only, in staff order, amounts in dollars. */
+function cleanPresets(rows) {
+  const list = (Array.isArray(rows) ? rows : [])
+    .filter((p) => p && Number.isInteger(p.amount_cents) && p.amount_cents >= 100 && typeof p.label === 'string' && p.label.trim() && p.active !== false)
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => (Number(a.p.sort) || 0) === (Number(b.p.sort) || 0) ? a.i - b.i : (Number(a.p.sort) || 0) - (Number(b.p.sort) || 0))
+    .map(({ p }) => ({
+      amount: p.amount_cents / 100,
+      label: String(p.label).slice(0, 80),
+      sub: typeof p.sub === 'string' && p.sub.trim() ? p.sub.slice(0, 80) : null,
+      fund: typeof p.fund === 'string' && /^[a-z0-9-]{2,30}$/.test(p.fund) ? p.fund : 'general',
+      impact: typeof p.impact === 'string' && p.impact.trim() ? p.impact.slice(0, 200) : null,
+    }));
+  return list.length ? list : cleanPresets(DEFAULTS.presets);
+}
+
 function publicView(c) {
   const total = c.settings.founders_total;
   const taken = c.foundersTaken;
@@ -118,6 +149,7 @@ function publicView(c) {
     ok: true,
     source: c.source,
     funds: activeFunds(c.funds).map((f) => ({ slug: f.slug, label: f.label || f.slug })),
+    presets: cleanPresets(c.presets),
     levels: c.levels.map((l) => ({ slug: l.slug, name: l.name, min: l.min_cents / 100, items: l.items, shirt: !!l.shirt })),
     limits: { min: c.settings.min_cents / 100, max: c.settings.max_cents / 100 },
     monthlyEnabled: c.settings.monthly_enabled !== false,
@@ -145,5 +177,6 @@ module.exports.loadCatalog = loadCatalog;
 module.exports.publicView = publicView;
 module.exports.DEFAULTS = DEFAULTS;
 module.exports.safeCheckoutUrl = safeCheckoutUrl;
+module.exports.cleanPresets = cleanPresets;
 module.exports.activeFunds = activeFunds;
 module.exports._resetCache = () => { cache = null; };
