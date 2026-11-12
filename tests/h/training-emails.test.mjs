@@ -25,7 +25,6 @@ const NOW = new Date('2026-11-11T20:00:00.000Z');
 const SECRETS = ['Secret Venue 77', '999 Hidden Road', 'Knock twice at the blue gate'];
 const ENV = { SUPABASE_URL: 'https://example.invalid', SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test', RESEND_API_KEY: 'test', EMAIL_FROM: 'JDF <test@example.org>', STAFF_NOTIFY_TO: 'staff@example.org', SITE_URL: 'https://example.org' };
 const NAMES = ['training-signup-confirmation', 'training-waitlist', 'training-reminder', 'training-session-changed', 'training-session-cancelled'];
-const HEADER = 'https://www.lajdf.com/images/logo/jdf-email-header.png';
 
 // Merge tags lane C passes (docs/lanes/C-REPORT.md, ORCHESTRATOR TODO 4, and baseData() in api/training-notify.js).
 const BASE = ['first_name', 'session_name', 'session_type', 'session_date', 'session_time', 'session_length', 'area', 'reference_id', 'schedule_url', 'cancel_url', 'site_url'];
@@ -91,13 +90,15 @@ test('all five training templates exist, are built into templates.js, and are tr
   }
 });
 
-test('brand: header image, navy, gold and white, the shield in the footer, 911 first', () => {
+test('brand (lane J design): original shield in the navy masthead, gold rule, white sheet, 911 first', () => {
   for (const n of NAMES) {
     const h = src(n);
-    assert.ok(h.includes('<img src="' + HEADER + '"'), n + ' uses the branded header image');
+    assert.ok(h.includes('src="https://www.lajdf.com/images/jdf-official-badge.png"'), n + ' masthead uses the original shield');
+    assert.ok(!h.includes('jdf-email-header') && !h.includes('images/logo.png'), n + ' has no old header image or footer logo');
     for (const c of ['#0b1329', '#d97706', '#ffffff']) assert.ok(h.includes(c), n + ' uses ' + c);
-    assert.ok(h.includes('https://www.lajdf.com/images/logo.png'), n + ' footer shield');
-    assert.match(h, /911 comes first\./, n + ' footer keeps 911 first');
+    const foot = h.slice(h.lastIndexOf('<table role="presentation" class="wrap" width="600"'));
+    assert.ok(!foot.includes('bgcolor="#0b1329"'), n + ' footer sits quietly on the canvas');
+    assert.match(foot, /911 comes first\./, n + ' footer keeps 911 first');
   }
 });
 
