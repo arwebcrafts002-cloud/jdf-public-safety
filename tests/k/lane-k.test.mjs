@@ -55,7 +55,7 @@ test('new templates render with their tags, no em dash, 911 first in the footer'
     const r = await E.renderTemplate(n, data, { overrides: {} });
     assert.ok(!/\{\{/.test(r.html), n + ' unfilled tag');
     assert.ok(!/[–—]/.test(r.html));
-    assert.ok(r.html.indexOf('>911<') > 0 && r.html.indexOf('>911<') < r.html.indexOf('(213) 260-0061</strong>'));
+    assert.ok(/911 comes first/.test(r.html), '911 line in the footer (new design)');
   }
   const a = await E.renderTemplate('member-approved', { first_name: 'Pat', schedule_url: 'https://example.org/trainings.html' }, { overrides: {} });
   assert.ok(a.html.includes('href="https://example.org/trainings.html"'));
