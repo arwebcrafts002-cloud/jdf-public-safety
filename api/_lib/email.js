@@ -81,7 +81,7 @@ async function sb(path, opts) {
     let data = null;
     const txt = await res.text();
     if (txt) { try { data = JSON.parse(txt); } catch (e) { data = null; } }
-    return { ok: res.ok, status: res.status, data };
+    return { ok: res.ok, status: res.status, data, range: res.headers.get('content-range') };
   } catch (e) {
     return { ok: false, status: 0, data: null };
   }
@@ -405,9 +405,146 @@ async function startSubscription(opts) {
   }
 }
 
+/* ---------------------------------------------------------------- campaigns (used by email-campaign and email-cron) */
+/** Tags the system fills; staff never type these into a campaign. */
+const SYSTEM_TAGS = new Set(['first_name', 'body_html', 'unsubscribe_url', 'preferences_url', 'mailing_address', 'signer_name', 'signer_title',
+  'site_url', 'donate_url', 'training_url', 'logo_url', 'confirm_url']);
+const SEND_BUDGET_MS = () => Number(env().EMAIL_SEND_BUDGET_MS) || 8000; // raise with vercel.json maxDuration (see report)
+const BATCH_SIZE = 100;          // Resend batch API maximum
+const BATCH_GAP_MS = 600;        // Resend default limit is 2 requests per second; stay under it
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Merge tags staff still have to fill for this campaign. */
+function missingTags(campaign) {
+  const def = T.templates[campaign.template];
+  if (!def) return [];
+  const merge = campaign.merge || {};
+  const text = def.html + ' ' + (campaign.subject || '');
+  return tagsOf(text).filter((t) => !SYSTEM_TAGS.has(t) && !String(merge[t] == null ? '' : merge[t]).trim());
+}
+
+/** Count of people a campaign would reach right now: confirmed and not unsubscribed. */
+async function confirmedCount() {
+  const r = await sb('/rest/v1/subscribers?select=id&status=eq.confirmed&unsubscribed_at=is.null&limit=1', { prefer: 'count=exact' });
+  if (!r.ok) return null;
+  const m = /\/(\d+)$/.exec(r.range || '');
+  return m ? Number(m[1]) : null;
+}
+
+/** Atomically move a campaign from 'draft' or 'scheduled' into 'sending', or ('sending') take over one whose lock expired. Returns the row or null. */
+async function claimCampaign(id, fromStatus) {
+  const lock = new Date(Date.now() + 3 * 60 * 1000).toISOString();
+  const now = new Date().toISOString();
+  let q = '/rest/v1/email_campaigns?id=eq.' + encodeURIComponent(id);
+  let body;
+  if (fromStatus === 'sending') {
+    q += '&status=eq.sending&or=' + encodeURIComponent('(lock_until.is.null,lock_until.lt.' + now + ')');
+    body = { lock_until: lock, updated_at: now };
+  } else {
+    q += '&status=eq.' + (fromStatus === 'scheduled' ? 'scheduled' : 'draft');
+    body = { status: 'sending', started_at: now, lock_until: lock, updated_at: now };
+  }
+  const r = await sb(q, { method: 'PATCH', body, prefer: 'return=representation' });
+  return r.ok && Array.isArray(r.data) && r.data[0] ? r.data[0] : null;
+}
+
+/**
+ * Send (or continue sending) one campaign that is already in 'sending' and claimed by the caller.
+ * Mails confirmed subscribers in batches of 100 within a time budget, then releases the lock.
+ * Returns { done, sent, failed, error? }. When done, the campaign is marked 'sent'. Never throws.
+ */
+async function runCampaign(campaign, budgetMs) {
+  const started = Date.now();
+  budgetMs = budgetMs || SEND_BUDGET_MS();
+  try {
+    if (!emailConfigured() || !env().MAILING_ADDRESS) {
+      await releaseCampaign(campaign.id, {});
+      return { done: false, error: !emailConfigured() ? 'email not configured' : 'MAILING_ADDRESS not configured' };
+    }
+    const overrides = await loadOverrides();
+    const bodyHtml = markdownToHtml(campaign.body_md);
+    const merge = Object.assign({}, campaign.merge || {});
+    let cursor = '00000000-0000-0000-0000-000000000000';
+    let failedNow = 0, sentNow = 0, lastCall = 0, finished = false;
+    while (true) {
+      if (Date.now() - started > budgetMs) break;
+      const page = await sb('/rest/v1/subscribers?select=id,email,first_name,unsubscribe_token&status=eq.confirmed&unsubscribed_at=is.null&order=id.asc&limit=' + BATCH_SIZE + '&id=gt.' + cursor);
+      if (!page.ok) { await releaseCampaign(campaign.id, {}); return { done: false, error: 'could not read subscribers' }; }
+      const rows = page.data || [];
+      if (!rows.length) { finished = true; break; }
+      cursor = rows[rows.length - 1].id;
+      const ids = rows.map((x) => x.id);
+      const prior = await sb('/rest/v1/email_sends?select=subscriber_id&campaign_id=eq.' + campaign.id + '&status=eq.sent&subscriber_id=in.(' + ids.join(',') + ')');
+      const done = new Set((prior.data || []).map((x) => x.subscriber_id));
+      const todo = rows.filter((x) => !done.has(x.id) && x.unsubscribe_token);
+      if (todo.length) {
+        const msgs = [];
+        for (const sub of todo) {
+          const unsub = unsubscribeUrl(sub.unsubscribe_token);
+          const data = Object.assign({}, merge, { first_name: sub.first_name || 'neighbor', body_html: personalizeBody(bodyHtml, sub.first_name), unsubscribe_url: unsub, preferences_url: unsub });
+          const r = await renderTemplate(campaign.template, data, { subject: campaign.subject, overrides });
+          msgs.push({ from: env().EMAIL_FROM, to: [sub.email], subject: r.subject, html: r.html, text: r.text, headers: marketingHeaders(unsub) });
+        }
+        const wait = BATCH_GAP_MS - (Date.now() - lastCall);
+        if (wait > 0) await sleep(wait);
+        lastCall = Date.now();
+        // The key is derived from the exact recipients, so a retry after a timeout cannot double-send within Resend's 24 hours.
+        const key = 'campaign-' + campaign.id + '-' + crypto.createHash('sha1').update(todo.map((x) => x.id).join(',')).digest('hex').slice(0, 24) + '-' + Math.floor(Date.now() / 600000);
+        const out = await resendPost('/emails/batch', msgs, key);
+        const results = out.ok && out.data && Array.isArray(out.data.data) ? out.data.data : null;
+        const err = results ? null : 'resend ' + out.status + (out.data && out.data.message ? ': ' + out.data.message : '');
+        const logRows = todo.map((sub, i) => {
+          const id = results && results[i] && results[i].id;
+          return { template: campaign.template, to_email: sub.email, subject: msgs[i].subject.slice(0, 300), status: id ? 'sent' : 'failed', resend_id: id || null, error: id ? null : (err || 'no id returned'), idempotency_key: key + '-' + i, campaign_id: campaign.id, subscriber_id: sub.id, is_test: false };
+        });
+        // The log is also the "already sent" ledger, so write it before moving on. ignore-duplicates keeps a retry harmless.
+        await sb('/rest/v1/email_sends', { method: 'POST', body: logRows, prefer: 'resolution=ignore-duplicates,return=minimal' });
+        for (const l of logRows) { if (l.status === 'sent') sentNow++; else failedNow++; }
+        if (out.status === 429 || out.status === 401 || out.status === 403) { await releaseCampaign(campaign.id, {}); return { done: false, sent: sentNow, failed: failedNow, error: err }; }
+      }
+      if (rows.length < BATCH_SIZE) { finished = true; break; }
+    }
+    const totals = await campaignTotals(campaign.id);
+    if (finished) {
+      await sb('/rest/v1/email_campaigns?id=eq.' + campaign.id, { method: 'PATCH', prefer: 'return=minimal', body: { status: 'sent', sent_at: new Date().toISOString(), lock_until: null, updated_at: new Date().toISOString(), recipient_count: totals.sent + totals.failed, sent_count: totals.sent, failed_count: totals.failed } });
+      return { done: true, sent: totals.sent, failed: totals.failed };
+    }
+    await releaseCampaign(campaign.id, { sent_count: totals.sent, failed_count: totals.failed });
+    return { done: false, sent: totals.sent, failed: totals.failed };
+  } catch (e) {
+    try { await releaseCampaign(campaign.id, {}); } catch (e2) { /* ignore */ }
+    return { done: false, error: 'send failed' };
+  }
+}
+async function releaseCampaign(id, extra) {
+  await sb('/rest/v1/email_campaigns?id=eq.' + id, { method: 'PATCH', prefer: 'return=minimal', body: Object.assign({ lock_until: null, updated_at: new Date().toISOString() }, extra) });
+}
+async function campaignTotals(id) {
+  const count = async (status) => {
+    const r = await sb('/rest/v1/email_sends?select=id&campaign_id=eq.' + id + '&is_test=eq.false&status=eq.' + status + '&limit=1', { prefer: 'count=exact' });
+    const m = /\/(\d+)$/.exec(r.range || '');
+    return m ? Number(m[1]) : 0;
+  };
+  return { sent: await count('sent'), failed: await count('failed') };
+}
+
+/** A minimal branded page for the confirm and unsubscribe links. */
+function htmlPage(title, bodyHtml) {
+  return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<meta name="robots" content="noindex, nofollow"><title>' + escapeHtml(title) + ' | JDF Public Safety</title></head>' +
+    '<body style="margin:0;background:#eef1f6;font-family:Arial, Helvetica, sans-serif;color:#1e293b;">' +
+    '<div style="max-width:560px;margin:40px auto;background:#fff;border-radius:8px;overflow:hidden;">' +
+    '<div style="background:' + BRAND.navy + ';padding:20px 28px;border-bottom:4px solid ' + BRAND.gold + ';"><img src="' + LOGO_URL + '" alt="" width="44" height="44" style="vertical-align:middle;border:0;"> ' +
+    '<span style="color:#fff;font-weight:bold;letter-spacing:1px;margin-left:10px;">JDF PUBLIC SAFETY</span></div>' +
+    '<div style="padding:28px;line-height:1.6;font-size:16px;"><h1 style="margin:0 0 12px;font-size:24px;color:' + BRAND.navy + ';">' + escapeHtml(title) + '</h1>' + bodyHtml +
+    '<p style="font-size:13px;color:#5b6577;margin:24px 0 0;">In an emergency, call 911 first. Questions: <a href="mailto:' + SUPPORT_EMAIL + '" style="color:#b45309;">' + SUPPORT_EMAIL + '</a></p>' +
+    '</div></div></body></html>';
+}
+
 module.exports = {
   sendTemplate, renderTemplate, htmlToText, markdownToHtml, personalizeBody, templateNames, tagsOf, defaultSubject,
   startSubscription, requireStaff, loadOverrides,
+  runCampaign, claimCampaign, releaseCampaign, campaignTotals, confirmedCount, missingTags, htmlPage, SYSTEM_TAGS,
   // building blocks used by the email-* endpoints
   sb, sbHeaders, resendPost, logSend, subscriberByEmail, marketingHeaders, unsubscribeUrl, confirmUrl, validToken, token,
   escapeHtml, validEmail, oneLine, safeUrl, fill, dropEmptyRows,
