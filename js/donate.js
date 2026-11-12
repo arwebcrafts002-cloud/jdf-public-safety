@@ -85,6 +85,7 @@
           if (j.status === 'paid') {
             lead.textContent = j.frequency === 'monthly' ? 'Your monthly gift is set up and your first payment is confirmed.' : 'Your payment is confirmed. Thank you.';
             show(j);
+            $t('thanks-pdf').href = '/api/receipt?t=' + encodeURIComponent(t); $t('thanks-pdf-wrap').hidden = false;
             if (j.founderNumber) note('Your founding seat number is assigned. We will be in touch about your Founders Club items.');
           } else if (j.status === 'pending') {
             lead.textContent = 'We have your gift and are confirming it with Square.';

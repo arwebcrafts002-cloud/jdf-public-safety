@@ -5,15 +5,19 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parsePdf, allText } from '../v/pdfparse.mjs';
 import { require, FakeDb, FakeSquare, install, mockRes, setEnv, webhookReq, paymentEvent } from '../a/harness.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const hook = require('../../api/square-webhook.js');
 const S = require('../../api/_lib/statement.js');
+const RP = require('../../api/_lib/receipt-pdf.js');
 const E = require('../../api/_lib/email.js');
 const T = require('../../api/_lib/templates.js');
 
 const NO_GOODS = 'No goods or services were provided in exchange for this contribution';
+/** Text of the receipt PDF the webhook attached to a sent email (lane V: the legal receipt is the PDF). */
+const pdfText = (m) => { assert.ok(m.attachments && m.attachments.length === 1, 'one PDF attached'); const buf = Buffer.from(m.attachments[0].content, 'base64'); const x = parsePdf(buf); assert.deepEqual(x.errors, []); assert.equal(x.pages.length, 1); return allText(x).replace(/\s+/g, ' '); };
 const call = async (fn, req) => { const res = mockRes(); await fn(req, res); return res; };
 
 function world(extraEnv) {
@@ -48,8 +52,13 @@ test('a normal gift says no goods or services, and drops the goods rows', async 
     assert.equal(m.data.signer_name, 'David Sinai'); assert.equal(m.data.signer_title, 'Founder');
     assert.match(m.data.receipt_id, /^JDF-[0-9A-F]{8}$/); assert.equal(m.data.donor_phone, '(310) 555-0100');
     const r = await render('donation-receipt', m.data);
-    assert.ok(r.html.includes(NO_GOODS)); assert.ok(!/fair market value/.test(r.html));
-    assert.ok(!r.html.includes('>Estimated value of items<') && !r.html.includes('>Deductible amount<'));
+    assert.ok(!/fair market value/.test(r.html), 'the short email carries no goods wording');
+    const t = pdfText(m);                    // lane V: the goods statement lives in the PDF
+    assert.ok(t.includes(NO_GOODS)); assert.ok(!/fair market value/.test(t));
+    assert.ok(!t.includes('Estimated value of items') && !t.includes('Deductible amount'));
+    assert.equal(m.attachments[0].filename, 'JDF-receipt-' + m.data.receipt_id.slice(4) + '.pdf');
+    assert.match(m.data.receipt_url, /^https:\/\/www\.lajdf\.com\/api\/receipt\?t=d[A-Za-z0-9_-]{44}$/);
+    assert.equal(RP.parseReceiptToken(m.data.receipt_url.split('t=')[1]), w.db.t.donations[0].id, 'the link is for this gift');
   } finally { w.restore(); }
 });
 
@@ -65,8 +74,10 @@ test('a founder gift with items states the fair market value and the deductible 
     assert.ok(!m.data.goods_statement.includes(NO_GOODS));
     const r = await render('donation-receipt', m.data);
     assert.ok(!r.html.includes(NO_GOODS), 'receipt html must not claim no goods');
-    assert.ok(r.html.includes('>Estimated value of items<') && r.html.includes('$3,555.00'));
-    assert.ok(r.html.includes('No portion of your contribution is deductible to the extent that goods or services were received'));
+    const t = pdfText(m);                    // lane V: item value and deductible amount are on the PDF
+    assert.ok(!t.includes(NO_GOODS), 'receipt PDF must not claim no goods');
+    assert.ok(t.includes('Estimated value of items') && t.includes('$45.00') && t.includes('$3,555.00'));
+    assert.ok(t.includes('No portion of your contribution is deductible to the extent that goods or services were received'));
     const staff = w.sent.find((s) => s.template === 'internal-staff-notification');
     assert.ok(!/NEEDS ATTENTION/.test(staff.data.summary));
   } finally { hook._test._setTokenBenefits(true); w.restore(); }
@@ -121,28 +132,35 @@ test('monthly rotation through the webhook: payment 1 receipt + welcome, 2 -> 02
     assert.equal(w.sent.filter((s) => s.template === 'donation-receipt').length, 1, 'renewals do not also send the plain receipt');
     const m = w.sent.find((s) => s.idempotencyKey === 'PM2');
     assert.match(m.data.goods_statement, new RegExp(NO_GOODS)); assert.equal(m.data.frequency, 'Monthly gift');
+    for (const k of [1, 2, 3, 12, 13]) { const mk = w.sent.find((x) => x.idempotencyKey === 'PM' + k && /receipt|thanks/.test(x.template)); const tk = pdfText(mk); assert.ok(tk.includes('OFFICIAL DONATION RECEIPT') && tk.includes('Monthly gift') && tk.includes(NO_GOODS), 'payment ' + k + ' has its own receipt PDF'); }
+    assert.ok(!w.sent.find((x) => x.template === 'monthly-donor-welcome').attachments, 'the welcome carries no PDF');
     const r = await render(m.template, m.data);
     assert.ok(r.html.includes('42-2805708') && r.html.includes('JDF-') && r.html.includes('$36.00'));
   } finally { w.restore(); }
 });
 
-test('empty optional rows vanish; filled ones show', async () => {
-  const base = { first_name: 'Sarah', full_name: 'Sarah Levi', donor_email: 'sarah@example.com', amount: '$180.00', date: 'November 10, 2026', receipt_id: 'JDF-ABCD1234', frequency: 'One-time gift', goods_statement: S.NO_GOODS, signer_name: 'David Sinai', signer_title: 'Founder' };
+test('empty optional rows vanish; filled ones show (email: fund, gift type, dedication; PDF: the rest)', async () => {
+  const base = { first_name: 'Sarah', full_name: 'Sarah Levi', donor_email: 'sarah@example.com', amount: '$180.00', date: 'November 10, 2026', receipt_id: 'JDF-ABCD1234', frequency: 'One-time gift', goods_statement: S.NO_GOODS, signer_name: 'David Sinai', signer_title: 'Founder', receipt_url: 'https://www.lajdf.com/api/receipt?t=dX' };
   const bare = await render('donation-receipt', base);
-  for (const label of ['Phone', 'Mailing address', 'Dedication', 'Fund', 'Payment method', 'Recognition', 'Estimated value of items', 'Deductible amount', 'Receipt date'])
-    assert.ok(!bare.html.includes('>' + label + '<'), label + ' row should be gone');
-  assert.ok(!bare.html.includes('{{') && bare.html.includes('>Receipt ID<') && bare.html.includes('>Email<'));
+  for (const label of ['Dedication', 'Fund']) assert.ok(!bare.html.includes('>' + label + '<'), label + ' row should be gone');
+  assert.ok(!bare.html.includes('{{') && bare.html.includes('>Gift type<') && bare.html.includes('Download your receipt'));
   assert.ok(!/Tax note/.test(bare.html));
-  const full = await render('donation-receipt', { ...base, donor_phone: '(310) 555-0100', donor_address: '1 Main St', dedication: 'In honor of Abe', fund: 'K-9 explosive detection', payment_method: 'Visa ending 4242', tax_statement: 'Accountant sentence.' });
-  for (const label of ['Phone', 'Mailing address', 'Dedication', 'Fund', 'Payment method']) assert.ok(full.html.includes('>' + label + '<'), label + ' row should show');
+  const full = await render('donation-receipt', { ...base, dedication: 'In honor of Abe', fund: 'K-9 explosive detection', tax_statement: 'Accountant sentence.' });
+  for (const label of ['Dedication', 'Fund', 'Gift type']) assert.ok(full.html.includes('>' + label + '<'), label + ' row should show');
   assert.ok(full.html.includes('Accountant sentence.') && !bare.html.includes('Accountant sentence.'));
+  // the PDF drops the same way
+  const pb = allText(parsePdf(RP.buildReceiptPdf(base)));
+  for (const label of ['Phone', 'Mailing address', 'Dedication', 'Fund', 'Payment method', 'Estimated value of items', 'Deductible amount', 'Receipt date']) assert.ok(!pb.includes(label), label + ' line should be gone from the PDF');
+  const pf = allText(parsePdf(RP.buildReceiptPdf({ ...base, donor_phone: '(310) 555-0100', donor_address: '1 Main St', dedication: 'In honor of Abe', fund: 'K-9 explosive detection', payment_method: 'Visa ending 4242', tax_statement: 'Accountant sentence.' })));
+  for (const label of ['Phone', 'Mailing address', 'Dedication', 'Fund', 'Payment method', 'Accountant sentence.']) assert.ok(pf.includes(label), label + ' should show on the PDF');
 });
 
-test('receipt carries the facts from the IRS letter and Brandon\'s template', async () => {
-  const r = await render('donation-receipt', { first_name: 'A', full_name: 'A B', donor_email: 'a@b.org', amount: '$18.00', date: 'x', receipt_id: 'JDF-1', goods_statement: S.NO_GOODS, signer_name: S.SIGNER.name, signer_title: S.SIGNER.title });
-  for (const s of ['OFFICIAL DONATION RECEIPT'.toLowerCase(), 'JEWISH DEFENSE FEDERATION', 'Doing business as JDF and JDF Public Safety', '42-2805708', 'PO Box 24036, Los Angeles, CA 90024', 'Section 501(c)(3)', '170(b)(1)(A)(vi)', 'May 21, 2026', 'substantiate your charitable contribution as required by the IRS', 'Please keep it', 'images/jdf-official-badge.png', 'David Sinai', 'Founder'])
-    assert.ok(r.html.toLowerCase().includes(s.toLowerCase()), 'missing: ' + s);
-  assert.match(r.subject, /receipt/i);
+test('receipt PDF carries the facts from the IRS letter and Brandon\'s template', async () => {
+  const t = allText(parsePdf(RP.buildReceiptPdf({ full_name: 'A B', donor_email: 'a@b.org', amount: '$18.00', date: 'x', receipt_id: 'JDF-1', goods_statement: S.NO_GOODS }))).replace(/\s+/g, ' ');
+  for (const x of ['OFFICIAL DONATION RECEIPT', 'JEWISH DEFENSE FEDERATION', 'Doing business as JDF and JDF Public Safety', '42-2805708', 'PO Box 24036, Los Angeles, CA 90024', 'Section 501(c)(3)', '170(b)(1)(A)(vi)', 'May 21, 2026', 'substantiate your charitable contribution as required by the IRS', 'Please keep it', 'David Sinai', 'Founder'])
+    assert.ok(t.toLowerCase().includes(x.toLowerCase()), 'missing: ' + x);
+  const r = await render('donation-receipt', { first_name: 'A', full_name: 'A B', donor_email: 'a@b.org', amount: '$18.00', date: 'x', receipt_id: 'JDF-1', signer_name: S.SIGNER.name, signer_title: S.SIGNER.title });
+  assert.match(r.subject, /receipt/i); assert.ok(r.html.includes('images/icon-shield.png') && r.html.includes('42-2805708'));
 });
 
 test('goodsInfo edge cases', () => {
@@ -198,7 +216,7 @@ test('every template renders with sample data into tests/f/out/ (and the stateme
     fs.writeFileSync(path.join(here, 'out', name + '.html'), r.html); fs.writeFileSync(path.join(here, 'out', name + '.txt'), r.text);
     assert.ok(!/\{\{/.test(r.html + r.subject), name + ': unfilled tag');
     assert.ok(!/[–—]/.test(r.html + r.text + r.subject), name + ': dash');
-    assert.ok(r.html.includes('42-2805708') && r.html.includes('JEWISH DEFENSE FEDERATION'), name + ': legal block');
+    assert.ok(r.html.includes('42-2805708') && (/^(donation-receipt|monthly-thanks-\d\d)$/.test(name) || r.html.includes('JEWISH DEFENSE FEDERATION')), name + ': legal block (short tax line in the short emails, the full block in the PDF)');
     assert.ok(r.html.includes('911 comes first'), name + ': 911 line');
     out[name] = r;
   }

@@ -14,14 +14,14 @@ const E = require('../../api/_lib/email.js');
 const T = require('../../api/_lib/templates.js');
 const src = (n) => fs.readFileSync(path.join(root, 'emails', n + '.html'), 'utf8');
 const NAMES = fs.readdirSync(path.join(root, 'emails')).filter((f) => f.endsWith('.html')).map((f) => f.slice(0, -5)).sort();
-const BADGE = 'https://www.lajdf.com/images/jdf-official-badge.png';
+const BADGE = 'https://www.lajdf.com/images/icon-shield.png';   // lane V: the NEW shield (551x551), replacing the old badge
 const DASH = new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']');
 
 // Subject and merge tags of every template before the redesign (commit 75544ca). Content stays; only the look changes.
 const FROZEN = {
   'annual-giving-statement': { subject: 'Your {{year}} giving statement from JDF Public Safety', tags: ['body_html', 'deductible_total', 'donor_address', 'donor_email', 'first_name', 'full_name', 'gift_count', 'goods_note', 'goods_total', 'mailing_address', 'signer_name', 'signer_title', 'statement_date', 'tax_statement', 'total_amount', 'year'] },
   'campaign-sponsor-a-patrol-day': { subject: 'Sponsor a day of patrol before the High Holidays', tags: ['body_html', 'donate_url', 'first_name', 'mailing_address', 'phase1_percent', 'phase1_raised', 'preferences_url', 'signer_name', 'signer_title', 'unsubscribe_url'] },
-  'donation-receipt': { subject: 'Official donation receipt {{receipt_id}} from JDF Public Safety', tags: ['amount', 'date', 'dedication', 'deductible_amount', 'donor_address', 'donor_email', 'donor_phone', 'first_name', 'frequency', 'full_name', 'fund', 'goods_statement', 'goods_value', 'mailing_address', 'payment_method', 'receipt_date', 'receipt_id', 'recognition', 'signer_name', 'signer_title', 'tax_statement'] },
+  'donation-receipt': { subject: 'Official donation receipt {{receipt_id}} from JDF Public Safety', tags: ['amount', 'date', 'dedication', 'first_name', 'frequency', 'fund', 'mailing_address', 'receipt_id', 'receipt_url', 'signer_name', 'signer_title', 'tax_statement'] },
   'internal-staff-notification': { subject: '[JDF] New {{event_type}}: {{summary}}', tags: ['admin_url', 'amount', 'anonymous', 'category', 'contact_email', 'contact_name', 'contact_phone', 'dedication', 'details', 'event_type', 'frequency', 'location', 'mailing_address', 'receipt_id', 'session_name', 'sms_consent', 'source_page', 'submitted_at', 'summary'] },
   'founders-welcome': { subject: 'Welcome, Founder No. {{founder_number}}', tags: ['first_name', 'founder_number', 'mailing_address', 'signer_name', 'signer_title'] },
   'member-approved': { subject: 'You&#x27;re approved, {{first_name}}', tags: ['first_name', 'mailing_address', 'schedule_url', 'signer_name', 'signer_title'] },
@@ -37,7 +37,7 @@ const FROZEN = {
   'training-waitlist': { subject: 'You&#x27;re on the waitlist: {{session_name}}', tags: ['cancel_url', 'first_name', 'mailing_address', 'reference_id', 'schedule_url', 'session_date', 'session_length', 'session_name', 'session_time', 'session_type', 'signer_name', 'signer_title'] },
   'year-end-impact': { subject: 'What your support did this year', tags: ['body_html', 'donate_url', 'first_name', 'last_gift_date', 'mailing_address', 'phase1_percent', 'phase1_raised', 'preferences_url', 'signer_name', 'signer_title', 'unsubscribe_url', 'year', 'year_added_days', 'year_k9_sweeps', 'year_patrol_hours'] },
 };
-const THANKS_TAGS = ['amount', 'date', 'dedication', 'first_name', 'frequency', 'full_name', 'fund', 'goods_statement', 'mailing_address', 'next_charge_date', 'payment_method', 'receipt_date', 'receipt_id', 'signer_name', 'signer_title', 'tax_statement'];
+const THANKS_TAGS = ['amount', 'date', 'first_name', 'fund', 'mailing_address', 'next_charge_date', 'receipt_id', 'receipt_url', 'signer_name', 'signer_title', 'tax_statement'];   // lane V: the long legal block moved into the PDF
 const THANKS_SUBJECTS = {
   '02': 'Hours on the street, every month.', '03': 'Someone who knows the neighborhood picks up.', '04': 'A more prepared community.',
   '05': 'Teams that check before people arrive.', '06': 'The friendly face on the sidewalk.', '07': 'The streets in between.',
@@ -60,18 +60,18 @@ test('28 templates, built into templates.js, with the same subjects and merge ta
   }
 });
 
-test('logo: the original JDF shield only, never squashed, with alt text', () => {
+test('logo: the new JDF shield only, never squashed, with alt text', () => {
   for (const n of NAMES) {
     const h = src(n);
     const imgs = all(/<img\b[^>]*>/g, h).map((m) => m[0]);
     assert.equal(imgs.length, 1, n + ': one image, the shield');
     const img = imgs[0];
-    assert.ok(img.includes('src="' + BADGE + '"'), n + ': original badge url');
+    assert.ok(img.includes('src="' + BADGE + '"'), n + ': new shield url');
     const w = Number(/ width="(\d+)"/.exec(img)[1]), ht = Number(/ height="(\d+)"/.exec(img)[1]);
-    assert.ok(Math.abs(ht - (w * 469) / 466) < 0.5, n + ': ' + w + 'x' + ht + ' keeps the 466x469 shape');
+    assert.ok(Math.abs(ht - w) < 0.5, n + ': ' + w + 'x' + ht + ' keeps the square 551x551 shape');
     assert.match(img, /style="[^"]*height:auto/, n + ': height:auto so clients keep the exact ratio');
     assert.match(img, /alt="JDF Public Safety shield"/, n + ': alt text');
-    assert.ok(!/images\/logo|logo\.png|jdf-email-header/.test(h), n + ': no rejected draft logos');
+    assert.ok(!/images\/logo|logo\.png|jdf-email-header|jdf-official-badge/.test(h), n + ': no rejected draft or old logos');
   }
 });
 
@@ -139,17 +139,30 @@ test('rendered with every optional value empty, rows drop cleanly and the markup
   }
 });
 
-test('receipts read as official documents: legal block, IRS line and signer, word for word', async () => {
-  for (const n of RECEIPTS) {
+test('receipts read as official documents: the legal block word for word where it lives (PDF for gifts, email for statements)', async () => {
+  // Lane V: the donation receipt and the monthly thank-yous are SHORT emails with the official receipt attached as a PDF.
+  // The full legal block is checked word for word in tests/v (the PDF text). The statement and the welcome keep it in the email.
+  const SHORT = ['donation-receipt', ...Object.keys(THANKS_SUBJECTS).map((n) => 'monthly-thanks-' + n)];
+  for (const n of RECEIPTS.filter((x) => !SHORT.includes(x))) {
     const h = src(n);
     for (const s of ['JEWISH DEFENSE FEDERATION', 'Doing business as JDF and JDF Public Safety', 'EIN <strong', '42-2805708', 'PO Box 24036, Los Angeles, CA 90024',
       'Section 501(c)(3)', 'of the Internal Revenue Code and a public charity under', '170(b)(1)(A)(vi)', 'Contributions are deductible under Section 170. Exemption effective May 21, 2026.',
       '{{signer_name}}', '{{signer_title}}, JDF Public Safety', '{{tax_statement}}'])
       assert.ok(h.includes(s), n + ': ' + s);
   }
-  for (const n of RECEIPTS.filter((x) => x !== 'annual-giving-statement')) assert.ok(src(n).includes('{{goods_statement}}'), n + ': goods statement');
-  for (const n of RECEIPTS.filter((x) => x !== 'monthly-donor-welcome'))
+  for (const n of RECEIPTS.filter((x) => !SHORT.includes(x) && x !== 'annual-giving-statement')) assert.ok(src(n).includes('{{goods_statement}}'), n + ': goods statement');
+  for (const n of RECEIPTS.filter((x) => x !== 'monthly-donor-welcome' && !SHORT.includes(x)))
     assert.ok(src(n).includes('No portion of your contribution is deductible to the extent that goods or services were received in return. This receipt is provided for your records to substantiate your charitable contribution as required by the IRS. Please keep it.'), n + ': IRS line');
+  for (const n of SHORT) {
+    const h = src(n);
+    assert.ok(h.includes('is attached to this email as a PDF') || /receipt is attached/i.test(h), n + ': says the receipt is attached');
+    assert.ok(h.includes('href="{{receipt_url}}"') && h.includes('>Download your receipt<'), n + ': download button');
+    assert.ok(h.includes('is a 501(c)(3) nonprofit, EIN 42-2805708. Keep the PDF for your tax records.'), n + ': one short tax line');
+    assert.ok(h.includes('{{tax_statement}}') && h.includes('{{receipt_id}}') && h.includes('{{amount}}') && h.includes('{{date}}') && h.includes('{{fund}}'), n + ': amount, date, fund, receipt number');
+    assert.ok(h.includes('911 comes first. JDF coordinates with LAPD and never replaces it.'), n + ': 911 line');
+    assert.ok(!h.includes('JEWISH DEFENSE FEDERATION') && !h.includes('{{goods_statement}}') && !h.includes('substantiate'), n + ': the legal block is in the PDF, not the email');
+    assert.ok(src(n).length < 40000, n + ': short');
+  }
   const r = src('donation-receipt');
   assert.ok(r.indexOf('Official donation receipt') < r.indexOf('<h1') && r.indexOf('Receipt No. {{receipt_id}}') < r.indexOf('<h1'), 'receipt opens as a document: title and number first');
   assert.ok(r.includes('Thank you, {{first_name}}.'), 'receipt thank-you line');

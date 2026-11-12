@@ -53,6 +53,25 @@
     }).catch(function () { return { ok: false, error: 'network', status: 0 }; });
   }
 
+  // Download a PDF from /api/receipt with the CURRENT token (a plain link cannot send the sign-in header).
+  // Resolves { ok: true } after handing the file to the browser, or { ok: false, status }.
+  function downloadPdf(path, fallbackName) {
+    return db.auth.getSession().then(function (s) {
+      var token = s.data.session ? s.data.session.access_token : '';
+      return fetch(path, { headers: { Authorization: 'Bearer ' + token } }).then(function (r) {
+        if (!r.ok) return { ok: false, status: r.status };
+        var m = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '');
+        return r.blob().then(function (b) {
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(b); a.download = m ? m[1] : fallbackName;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+          return { ok: true };
+        });
+      });
+    }).catch(function () { return { ok: false, status: 0 }; });
+  }
+
   function signOut() {
     var home = function () { location.href = 'index.html'; };
     db.auth.signOut().then(home, home);
@@ -185,7 +204,7 @@
       $('#g-rows').innerHTML = d.gifts.map(function (g) {
         var amt = usd(g.net_cents) + (g.refunded_cents ? '<small>after a ' + usd(g.refunded_cents) + ' refund</small>' : '');
         return '<tr><td class="g-date">' + esc(day(g.paid_at)) + '</td><td class="g-fund">' + esc(g.fund_label) + '</td><td class="g-type">' + (g.frequency === 'monthly' ? 'Monthly' : 'One-time') + '</td><td class="num">' + amt + '</td>' +
-          '<td class="g-rec">' + (g.status === 'refunded' ? '<span class="p-pill muted">Refunded</span>' : '<button type="button" class="m-text-link" data-receipt="' + esc(g.id) + '">View receipt ' + esc(g.receipt_id) + '</button>') + '</td></tr>';
+          '<td class="g-rec">' + (g.status === 'refunded' ? '<span class="p-pill muted">Refunded</span>' : '<button type="button" class="m-text-link" data-receipt="' + esc(g.id) + '">View receipt ' + esc(g.receipt_id) + '</button> <button type="button" class="m-text-link" data-receipt-pdf="' + esc(g.id) + '" data-receipt-no="' + esc(g.receipt_id) + '">Download receipt (PDF)</button>') + '</td></tr>';
       }).join('');
 
       $('#g-statement').hidden = !d.years.length;
@@ -226,9 +245,15 @@
     }
 
     $('#g-panel').addEventListener('click', function (e) {
-      var t = e.target.closest ? e.target.closest('[data-receipt],[data-sub-act]') : e.target;
+      var t = e.target.closest ? e.target.closest('[data-receipt],[data-receipt-pdf],[data-sub-act]') : e.target;
       if (!t) return;
-      var rid = t.getAttribute('data-receipt'), act = t.getAttribute('data-sub-act');
+      var rid = t.getAttribute('data-receipt'), act = t.getAttribute('data-sub-act'), pdf = t.getAttribute('data-receipt-pdf');
+      if (pdf) {
+        say(msg, 'Preparing your receipt…');
+        downloadPdf('/api/receipt?id=' + encodeURIComponent(pdf), 'JDF-receipt-' + String(t.getAttribute('data-receipt-no') || '').replace(/^JDF-/, '') + '.pdf').then(function (r) {
+          say(msg, r.ok ? 'Your receipt was downloaded.' : 'We could not prepare that receipt just now. Try again, or write to info@lajdf.com.', !r.ok);
+        });
+      }
       if (rid) {
         say(msg, 'Opening your receipt…');
         call('/api/donor-giving', { action: 'receipt', id: rid }).then(function (j) {
@@ -267,6 +292,16 @@
       call('/api/donor-giving', { action: 'statement', year: Number(y) }).then(function (j) {
         if (!j.ok) return say(msg, errText(j), true);
         say(msg, ''); view('Giving statement ' + y, j.html);
+      });
+    });
+    var stmtPdf = document.createElement('button');
+    stmtPdf.type = 'button'; stmtPdf.className = 'm-btn ghost'; stmtPdf.textContent = 'Download statement (PDF)';
+    $('#g-stmt-btn').insertAdjacentElement('afterend', stmtPdf);
+    stmtPdf.addEventListener('click', function () {
+      var y = $('#g-year').value;
+      say(msg, 'Preparing your statement…');
+      downloadPdf('/api/receipt?year=' + encodeURIComponent(y), 'JDF-giving-statement-' + y + '.pdf').then(function (r) {
+        say(msg, r.ok ? 'Your statement was downloaded.' : 'We could not prepare that statement just now. Try again, or write to info@lajdf.com.', !r.ok);
       });
     });
     $('#g-close').addEventListener('click', function () { $('#g-viewer').hidden = true; $('#g-frame').srcdoc = ''; });

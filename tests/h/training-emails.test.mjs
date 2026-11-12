@@ -93,7 +93,7 @@ test('all five training templates exist, are built into templates.js, and are tr
 test('brand (lane J design): original shield in the navy masthead, gold rule, white sheet, 911 first', () => {
   for (const n of NAMES) {
     const h = src(n);
-    assert.ok(h.includes('src="https://www.lajdf.com/images/jdf-official-badge.png"'), n + ' masthead uses the original shield');
+    assert.ok(h.includes('src="https://www.lajdf.com/images/icon-shield.png"'), n + ' masthead uses the new shield (lane V)');
     assert.ok(!h.includes('jdf-email-header') && !h.includes('images/logo.png'), n + ' has no old header image or footer logo');
     for (const c of ['#0b1329', '#d97706', '#ffffff']) assert.ok(h.includes(c), n + ' uses ' + c);
     const foot = h.slice(h.lastIndexOf('<table role="presentation" class="wrap" width="600"'));

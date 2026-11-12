@@ -160,7 +160,8 @@ test('real templates: the receipt and the statement page render with the facts i
   const db = world();
   const r = await post(giving, db, ME, { action: 'receipt', id: '11111111-0000-4000-8000-000000000001' }, { render: realRender });
   assert.equal(r.code, 200);
-  for (const must of ['JDF-11111111', '$180.00', 'K-9 explosive detection', 'No goods or services were provided in exchange for this contribution', 'David Sinai']) assert.ok(r.body.html.includes(must), must);
+  // lane V: the emailed/in-app receipt is short; the goods statement and legal block are on the PDF (checked in tests/v)
+  for (const must of ['JDF-11111111', '$180.00', 'K-9 explosive detection', 'David Sinai', 'Download your receipt']) assert.ok(r.body.html.includes(must), must);
   assert.ok(!/\{\{/.test(r.body.html), 'no unfilled merge tag');
   const s = await post(giving, db, ME, { action: 'statement', year: 2026 }, { render: realRender });
   assert.equal(s.code, 200);
