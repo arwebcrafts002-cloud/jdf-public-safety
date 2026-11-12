@@ -70,7 +70,7 @@ test('staff check: every call re-verifies the token and the profile', async () =
 });
 
 test('the browser files hold no secret key and no em dash', () => {
-  const files = ['js/admin.js', 'js/portal.js', 'admin.html', 'admin-donations.html', 'trainings.html', 'account.html', 'css/portal.css'];
+  const files = ['js/staff-app.js', 'js/admin-people.js', 'js/admin-donations.js', 'js/admin-messages.js', 'js/admin-classes.js', 'js/admin-settings.js', 'js/portal.js', 'admin.html', 'trainings.html', 'account.html', 'css/portal.css'];
   const EM_DASH = String.fromCharCode(0x2014);
   for (const f of files) {
     const s = fs.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');

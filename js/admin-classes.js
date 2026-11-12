@@ -1,0 +1,290 @@
+/* ============================================================
+   JDF STAFF APP: Classes and Approvals.
+   Classes: sessions, who is registered, add / edit / cancel, reminders, and the setting that decides how long before
+   class a confirmed member sees the address.
+   Approvals: people who asked to register for classes. Approving emails them; block and unblock.
+   Registered into js/staff-app.js. Talks to /api/admin-tools and /api/admin-people (reveal.get / reveal.set).
+   ============================================================ */
+(function () {
+  'use strict';
+  if (typeof window === 'undefined' || !window.JDFStaff) return;
+  var S = window.JDFStaff, u = S.u, html = u.html, raw = u.raw, put = u.put, $ = u.$, $$ = u.$$, enc = u.enc;
+  var pad = function (n) { return String(n).padStart(2, '0'); };
+  var CHANGE_WORDS = { time: 'date and time', length: 'length', title: 'name', type: 'class type', location: 'location' };
+
+  function revealHours() { var me = S.getMe(); return (me && me.reveal_hours) || 48; }
+
+  /* ---------- the address-reveal setting (shown in Classes and in Settings) ---------- */
+  S.revealForm = function (box) {
+    put(box, html`<form class="inline" id="reveal-form"><label class="f">Show the address to confirmed members this many hours before class<input type="number" name="hours" min="1" max="336" step="1" inputmode="numeric" value="${revealHours()}" required style="width:110px"></label>
+      <button class="btn primary" type="submit" style="align-self:flex-end">Save</button><span class="small muted" id="reveal-msg" role="status" aria-live="polite" style="align-self:flex-end"></span></form>`);
+    var f = $('#reveal-form', box), msg = $('#reveal-msg', box);
+    S.people('reveal.get').then(function (j) { f.elements.namedItem('hours').value = j.hours; S.setRevealHours(j.hours); }, function () { /* the staff check on the page itself handles the rest */ });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault(); msg.textContent = 'Saving…';
+      S.people('reveal.set', { hours: Number(f.elements.namedItem('hours').value) }).then(function (j) {
+        S.setRevealHours(j.hours);
+        msg.textContent = 'Saved. A confirmed member now sees the address ' + j.hours + ' hours before class, and the reminder email goes out then.';
+      }, function (err) { msg.textContent = S.errText(err); });
+    });
+  };
+
+  /* ============================================================ Classes */
+  S.register('classes', function (ctx) {
+    var el = ctx.el, cache = [];
+    put(el, html`
+      <div class="head"><div><h1>Classes</h1><p class="sub">Sessions, who is registered, and when the address becomes visible</p></div>
+        <div class="actions"><label class="f" style="flex-direction:row;align-items:center;gap:8px;">Show<select id="cl-scope"><option value="upcoming">Upcoming</option><option value="drafts">Drafts</option><option value="past">Past</option><option value="cancelled">Cancelled</option><option value="all">All</option></select></label>
+          <button type="button" class="btn" id="cl-remind">Send reminders due now</button><button type="button" class="btn primary" id="cl-add">Add a session</button></div></div>
+      <div class="notice" id="cl-email-off" hidden>Email is not set up on the server yet. Saving changes works, but nobody is emailed. Call attendees about changes and cancellations.</div>
+      <section class="panel"><h2>Address visibility</h2><div class="panel-b"><p class="small muted" style="margin-bottom:8px;">Members see the date, time, type and area. The venue and address go only to members with a confirmed seat, ${revealHours()} hours before class, on their schedule page and in their reminder email.</p><div id="cl-reveal"></div></div></section>
+      <section class="panel" id="cl-form-card" hidden>
+        <h2 id="cl-form-title">Add a session</h2>
+        <form id="cl-form" class="form-grid" novalidate>
+          <input type="hidden" name="id">
+          <label class="f">Class type<select id="f-track" name="track_id" required></select></label>
+          <label class="f">Title (optional)<input name="title" type="text" maxlength="120" placeholder="Self-defense for women, level 1"></label>
+          <label class="f">Date<input name="date" type="date" required></label>
+          <label class="f">Start time (Los Angeles time)<input name="start" type="time" required></label>
+          <label class="f">Length<select id="f-length" name="length_minutes"><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option><option value="90" selected>1 hour 30 minutes</option><option value="120">2 hours</option><option value="150">2 hours 30 minutes</option><option value="180">3 hours</option><option value="240">4 hours</option><option value="360">6 hours</option><option value="480">8 hours</option></select></label>
+          <label class="f">Seats<input name="capacity" type="number" min="1" max="500" step="1" value="12" required></label>
+          <label class="f">Price in dollars (0 for free)<input name="price" type="number" min="0" max="10000" step="1" value="0"></label>
+          <label class="f">Status<select name="status"><option value="scheduled">Scheduled: members can see it</option><option value="draft">Draft: staff only</option></select></label>
+          <label class="f full">Area shown to every approved member (never an address)<input name="area" type="text" maxlength="80" placeholder="Pico-Robertson"></label>
+          <fieldset class="full private"><legend>Private location</legend>
+            <p class="small muted" style="margin-bottom:8px;">Only members with a confirmed seat see this, starting ${revealHours()} hours before class. It is never in a staff alert or a change email.</p>
+            <div class="form-grid" style="padding:0">
+              <label class="f">Venue<input name="venue" type="text" maxlength="160"></label><label class="f">Address<input name="address" type="text" maxlength="240"></label>
+              <label class="f full">Arrival notes<textarea name="arrival_notes" rows="2" maxlength="500" placeholder="Bring ID. Arrive 10 minutes early."></textarea></label></div></fieldset>
+          <label class="check full" id="f-notify-wrap" hidden><input type="checkbox" name="notify" checked><span>Email the members who are registered or waitlisted if the date, time, length, name, type or location changed. The email never includes the address; a fresh reminder with the address follows ${revealHours()} hours before class.</span></label>
+          <div class="full row"><button class="btn primary" type="submit" id="f-submit">Add session</button><button type="button" class="link" id="f-close">Close without saving</button><span class="small" id="f-msg" role="status" aria-live="polite"></span></div>
+        </form>
+      </section>
+      <section class="panel" id="cl-list"><p class="empty">Loading the sessions…</p></section>`);
+
+    S.revealForm($('#cl-reveal'));
+    if (S.getMe() && S.getMe().email_configured === false) $('#cl-email-off').hidden = false;
+
+    S.call('tracks.list').then(function (r) {
+      put($('#f-track'), r.tracks.map(function (t) { return html`<option value="${t.id}">${t.name}${t.audience ? ' (' + t.audience + ')' : ''}</option>`; }));
+    }, function (e) { S.toast(S.errText(e), true); });
+
+    function loadSessions() {
+      var box = $('#cl-list');
+      var open = $$('details[open][data-session]', box).map(function (d) { return d.getAttribute('data-session'); });
+      return S.call('sessions.list', { scope: $('#cl-scope').value }).then(function (r) {
+        cache = r.sessions;
+        put(box, r.sessions.length ? r.sessions.map(function (s) { return sessionHtml(s, open.indexOf(s.id) >= 0); }) : html`<p class="empty">No sessions here. Use "Add a session" to create one.</p>`);
+      }, function (e) { put(box, html`<p class="empty">${S.errText(e)}</p>`); });
+    }
+
+    function sessionHtml(s, isOpen) {
+      var st = s.status === 'scheduled' ? (s.past ? u.pill('held', 'muted') : u.pill('scheduled', 'ok')) : s.status === 'draft' ? u.pill('draft', 'wait') : u.pill('cancelled', 'bad');
+      var regs = s.registrations.map(function (x) {
+        var notes = [x.promoted ? 'from the waitlist' : '', x.emailed ? 'confirmation sent' : '', x.reminded ? 'reminder sent' : '', x.member_status && x.member_status !== 'approved' ? 'account ' + x.member_status : ''].filter(Boolean).join(', ');
+        return html`<tr><td class="who-cell">${x.email ? u.personLink(x.email, x.full_name || x.email) : html`<b>${x.full_name || 'No name given'}</b>`}<span class="sub">${x.full_name ? x.email : ''}${x.phone ? ' · ' + x.phone : ''}</span></td>
+          <td>${x.status === 'confirmed' ? u.pill('confirmed', 'ok') : u.pill('waitlist', 'wait')}${notes ? html`<span class="sub">${notes}</span>` : ''}</td>
+          <td class="num">${s.status !== 'cancelled' && !s.past ? html`<button type="button" class="link bad" data-act="remove" data-id="${s.id}" data-reg="${x.id}" data-who="${x.full_name || x.email}">Remove seat</button>` : ''}</td></tr>`;
+      });
+      var acts = [];
+      if (s.status !== 'cancelled') acts.push(html`<button type="button" class="btn sm" data-act="edit" data-id="${s.id}">Edit</button>`);
+      acts.push(html`<button type="button" class="btn sm" data-act="csv" data-id="${s.id}">Download attendee list (CSV)</button>`);
+      if (s.status === 'scheduled' && !s.past && s.revealed) acts.push(html`<button type="button" class="btn sm" data-act="remind" data-id="${s.id}">Send due reminders</button>`);
+      if (s.status !== 'cancelled' && !s.past) acts.push(html`<button type="button" class="btn sm danger" data-act="cancel" data-id="${s.id}">Cancel this session</button>`);
+      return html`<details class="session" data-session="${s.id}"${isOpen ? raw(' open') : ''}><summary><b>${s.date_text}, ${s.time_text}</b> ${s.name} ${st}
+        <span class="seats">${s.confirmed} of ${s.capacity} seats${s.waitlist ? ', ' + s.waitlist + ' waiting' : ''}</span></summary>
+        <div class="inner"><dl class="facts"><div><dt>Class type</dt><dd>${s.track_name || 'Not set'}${s.audience ? ' (' + s.audience + ')' : ''}</dd></div><div><dt>Length</dt><dd>${s.length_text || 'Not set'}</dd></div>
+          <div><dt>Price</dt><dd>${s.price_cents ? u.money(s.price_cents) : 'Free'}</dd></div><div><dt>Area (all members)</dt><dd>${s.area || 'None'}</dd></div>
+          <div><dt>Address visible from</dt><dd>${s.reveal_text || 'Unknown: update the database'}${s.revealed && s.status === 'scheduled' ? html` ${u.pill('visible now', 'info')}` : ''}</dd></div></dl>
+          <p class="small"><b>${s.venue || 'No venue set'}</b> ${s.address}${s.arrival_notes ? html`<br>${s.arrival_notes}` : ''}</p>
+          <div class="tbl-wrap" style="margin-top:8px">${s.registrations.length ? html`<table class="tbl"><thead><tr><th>Member</th><th>Seat</th><th></th></tr></thead><tbody>${regs}</tbody></table>` : html`<p class="empty">No registrations yet.</p>`}</div>
+          <div class="row">${acts}</div></div></details>`;
+    }
+
+    function setLength(min) {
+      var sel = $('#f-length');
+      if (!$$('option', sel).some(function (o) { return Number(o.value) === min; })) {
+        var o = document.createElement('option'); o.value = String(min); o.textContent = Math.floor(min / 60) + 'h ' + pad(min % 60) + 'm'; sel.appendChild(o);
+      }
+      sel.value = String(min);
+    }
+    function openForm(s) {
+      var f = $('#cl-form'), E = f.elements;
+      f.reset(); $('#f-msg').textContent = '';
+      E.namedItem('id').value = s ? s.id : '';
+      if (s) {
+        E.namedItem('track_id').value = s.track_id; E.namedItem('title').value = s.title || ''; E.namedItem('date').value = s.date; E.namedItem('start').value = s.start;
+        setLength(s.length_minutes || 90); E.namedItem('capacity').value = s.capacity; E.namedItem('price').value = (s.price_cents || 0) / 100;
+        E.namedItem('status').value = s.status === 'draft' ? 'draft' : 'scheduled'; E.namedItem('area').value = s.area || '';
+        E.namedItem('venue').value = s.venue || ''; E.namedItem('address').value = s.address || ''; E.namedItem('arrival_notes').value = s.arrival_notes || '';
+      }
+      $('#f-notify-wrap').hidden = !s || s.status !== 'scheduled';
+      $('#cl-form-title').textContent = s ? 'Edit: ' + s.name + ', ' + s.date_text : 'Add a session';
+      $('#f-submit').textContent = s ? 'Save changes' : 'Add session';
+      $('#cl-form-card').hidden = false;
+      $('#cl-form-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      E.namedItem('track_id').focus({ preventScroll: true });
+    }
+
+    $('#cl-scope').addEventListener('change', loadSessions);
+    $('#cl-add').addEventListener('click', function () { openForm(null); });
+    $('#f-close').addEventListener('click', function () { $('#cl-form-card').hidden = true; });
+    $('#cl-remind').addEventListener('click', function (e) {
+      var b = e.currentTarget; b.disabled = true; S.toast('Checking for reminders that are due…');
+      S.call('reminders.run', {}).then(function (r) { S.toast(u.emailSummary(r.emails) || 'Nothing was due. Reminders go out on their own once the address becomes visible.'); loadSessions(); },
+        function (err) { S.toast(S.errText(err), true); }).then(function () { b.disabled = false; });
+    });
+    $('#cl-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var E = e.target.elements, out = $('#f-msg'), btn = $('#f-submit'), data = {};
+      ['id', 'track_id', 'title', 'date', 'start', 'length_minutes', 'capacity', 'price', 'status', 'area', 'venue', 'address', 'arrival_notes'].forEach(function (n) { data[n] = E.namedItem(n).value; });
+      data.length_minutes = Number(data.length_minutes); data.capacity = Number(data.capacity); data.notify = !!E.namedItem('notify').checked;
+      var editing = !!data.id; if (!editing) delete data.id;
+      if (!data.date || !data.start) { out.textContent = 'Pick the date and the start time.'; return; }
+      if (data.status === 'scheduled' && (!data.venue.trim() || !data.address.trim())) { out.textContent = 'Add the venue and the address. Only members with a confirmed seat see them, shortly before class.'; return; }
+      btn.disabled = true; out.textContent = 'Saving…';
+      S.call('sessions.save', data).then(function (r) {
+        var text = !editing ? 'Session added.' : r.changes && r.changes.length ? 'Saved. Changed: ' + r.changes.map(function (c) { return CHANGE_WORDS[c] || c; }).join(', ') + '.' : 'Saved. Nothing an attendee would notice changed, so nobody was emailed.';
+        if (r.over_capacity) text += ' More members hold a confirmed seat than there are seats now. Nobody was removed.';
+        var em = u.emailSummary(r.emails); if (em) text += ' ' + em;
+        S.toast(text); $('#cl-form-card').hidden = true; loadSessions();
+      }, function (err) { out.textContent = S.errText(err); }).then(function () { btn.disabled = false; });
+    });
+    $('#cl-list').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-act]');
+      if (!b) return;
+      var id = b.getAttribute('data-id'), act = b.getAttribute('data-act'), s = cache.filter(function (x) { return x.id === id; })[0];
+      if (!s) return;
+      if (act === 'edit') return openForm(s);
+      if (act === 'csv') return S.downloadCsv(function () { return S.call('sessions.list', { id: id, format: 'csv' }, true); });
+      if (act === 'remind') {
+        b.disabled = true;
+        return S.call('reminders.run', { session_id: id }).then(function (r) { S.toast(u.emailSummary(r.emails) || 'No reminders were due for this session.'); loadSessions(); }, function (err) { S.toast(S.errText(err), true); b.disabled = false; });
+      }
+      if (act === 'cancel') {
+        var n = s.confirmed + s.waitlist;
+        var reason = window.prompt('Cancel "' + s.name + '" on ' + s.date_text + '?\n\n' +
+          (n ? n + ' registered or waitlisted ' + (n === 1 ? 'member is' : 'members are') + ' emailed that it is cancelled (no address in that email). ' : 'Nobody is registered yet. ') +
+          'Optional: type a short reason to include in the email. Press Cancel to keep the session.', '');
+        if (reason === null) return;
+        b.disabled = true;
+        return S.call('sessions.cancel', { id: id, reason: reason }).then(function (r) { S.toast(r.already_cancelled ? 'That session was already cancelled.' : ('Session cancelled. ' + u.emailSummary(r.emails)).trim()); loadSessions(); }, function (err) { S.toast(S.errText(err), true); b.disabled = false; });
+      }
+      if (act === 'remove') {
+        var who = b.getAttribute('data-who') || 'this member';
+        if (!window.confirm('Remove ' + who + ' from "' + s.name + '"?\n\nIf someone is on the waitlist, they get the seat and an email. ' + who + ' is not emailed; let them know yourself.')) return;
+        b.disabled = true;
+        return S.call('registrations.remove', { id: b.getAttribute('data-reg') }).then(function (r) { S.toast(r.already_removed ? 'That seat was already cancelled.' : ('Seat removed. ' + u.emailSummary(r.emails)).trim()); loadSessions(); }, function (err) { S.toast(S.errText(err), true); b.disabled = false; });
+      }
+    });
+    loadSessions();
+  });
+
+  /* ============================================================ Approvals */
+  var STATUS_TABS = [['pending', 'Waiting for approval'], ['approved', 'Approved'], ['blocked', 'Blocked'], ['all', 'Everyone']];
+
+  S.register('approvals', function (ctx) {
+    var el = ctx.el, q = ctx.q;
+    var st = { page: 0, status: q.status || 'pending', ready: q.ready || '', q: q.q || '', from: q.from || '', to: q.to || '', sort: q.sort || 'created_at', dir: q.dir || (q.sort ? 'asc' : 'desc') };
+    var all = [], counts = null, seq = 0, PAGE = 100;
+
+    put(el, html`
+      <div class="head"><div><h1>Approvals</h1><p class="sub" id="ap-sub">People who asked to register for classes. Approve them and they are emailed.</p></div></div>
+      <nav class="tabs" id="ap-tabs" aria-label="Status"></nav>
+      <form class="toolbar" id="ap-filters" autocomplete="off" role="search">
+        <label class="f grow">Search<input type="search" name="q" placeholder="Name, email or phone" value="${st.q}"></label>
+        <label class="f">Email confirmed<select name="confirmed"><option value="any">Any</option><option value="yes"${q.confirmed === 'yes' ? raw(' selected') : ''}>Yes</option><option value="no"${q.confirmed === 'no' ? raw(' selected') : ''}>No</option></select></label>
+        <label class="f">Asked from<input type="date" name="from" value="${st.from}"></label>
+        <label class="f">to<input type="date" name="to" value="${st.to}"></label>
+        <label class="check" style="align-self:center"><input type="checkbox" name="ready" value="1"${st.ready ? raw(' checked') : ''}> Ready to approve only</label>
+      </form>
+      <div class="tbl-wrap"><table class="tbl"><thead id="ap-head"></thead><tbody id="ap-rows"></tbody></table></div>
+      <div id="ap-pager"></div>
+      <p class="small muted" style="margin-top:10px;">Approve only after the person has confirmed their email. Approving sends them the approved email with a link to the schedule. Unblocking returns an account to "waiting for approval"; seats cancelled by a block are not restored. Staff accounts are managed in the database.</p>`);
+
+    var form = $('#ap-filters'), head = $('#ap-head'), body = $('#ap-rows');
+    function head_() {
+      put(head, html`<tr>${u.th('Person', 'name', st, '')}${u.th('Asked', 'created_at', st, '')}${u.th('Email', 'confirmed', st, 'hide-sm')}${u.th('Status', 'status', st, '')}${u.th('Seats', 'seats', st, 'hide-sm num')}<th class="hide-sm">Staff note (they never see it)</th><th></th></tr>`);
+    }
+    function tabs() {
+      put($('#ap-tabs'), STATUS_TABS.map(function (t) {
+        var n = counts ? (t[0] === 'all' ? counts.total : counts[t[0]] || 0) : '';
+        return html`<a href="#approvals?status=${t[0]}" data-status="${t[0]}"${st.status === t[0] ? raw(' aria-current="page"') : ''}>${t[1]}${n !== '' ? html`<span class="count" style="${t[0] === 'pending' && n ? '' : 'background:#e3e6eb;color:#334155'}">${n}</span>` : ''}</a>`;
+      }));
+    }
+    var SORTS = {
+      name: function (m) { return (m.full_name || m.email).toLowerCase(); }, created_at: function (m) { return m.created_at; }, confirmed: function (m) { return m.email_confirmed ? 1 : 0; },
+      status: function (m) { return m.status; }, seats: function (m) { return m.upcoming_seats || 0; },
+    };
+    function render() {
+      var key = SORTS[st.sort] || SORTS.created_at, dir = st.dir === 'asc' ? 1 : -1;
+      var list = all.slice().sort(function (a, b) { var x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * dir; });
+      var page = list.slice(st.page * PAGE, st.page * PAGE + PAGE);
+      head_(); tabs();
+      put(body, page.length ? page.map(memberRow) : html`<tr><td colspan="7" class="empty">${st.status === 'pending' ? 'Nobody is waiting for approval.' : 'No accounts match these filters.'}</td></tr>`);
+      put($('#ap-pager'), u.pager(st, list.length, PAGE));
+    }
+    function memberRow(m) {
+      var name = m.full_name || 'No name given';
+      var set = function (status, label, cls) { return html`<button type="button" class="btn sm${cls ? ' ' + cls : ''}" data-set="${status}" data-id="${m.id}" data-who="${name}">${label}</button>`; };
+      var acts = [];
+      if (m.is_me) acts.push(html`<span class="small muted">This is you</span>`);
+      else if (m.role === 'staff') acts.push(html`<span class="small muted">Staff account</span>`);
+      else {
+        if (m.status === 'pending') acts.push(m.email_confirmed ? set('approved', 'Approve and email', 'primary') : html`<span class="small muted">Waiting for them to confirm their email</span>`);
+        acts.push(m.status === 'blocked' ? set('pending', 'Unblock') : set('blocked', 'Block', 'danger'));
+      }
+      return html`<tr><td class="who-cell">${m.email ? u.personLink(m.email, name) : html`<b>${name}</b>`}<span class="sub">${m.email}${m.phone ? ' · ' + m.phone : ''}</span></td>
+        <td class="nowrap">${u.day(m.created_at)}${m.last_sign_in_at ? html`<span class="sub">last sign-in ${u.day(m.last_sign_in_at)}</span>` : ''}</td>
+        <td class="hide-sm">${m.email_confirmed ? u.pill('confirmed', 'ok') : u.pill('not confirmed', 'wait')}</td>
+        <td>${u.pill(m.status === 'pending' ? 'waiting' : m.status, m.status === 'approved' ? 'ok' : m.status === 'blocked' ? 'bad' : 'wait')}${m.role === 'staff' ? html` ${u.pill('staff', 'info')}` : ''}</td>
+        <td class="hide-sm num">${m.upcoming_seats || 0}</td>
+        <td class="hide-sm" style="min-width:200px"><textarea rows="2" maxlength="4000" data-note="${m.id}" aria-label="Staff note about ${name}">${m.note}</textarea><button type="button" class="link small" data-save-note="${m.id}">Save note</button>${m.note_updated_at ? html` <span class="small muted">saved ${u.day(m.note_updated_at)}</span>` : ''}</td>
+        <td><div style="display:flex;gap:6px;flex-wrap:wrap">${acts}</div></td></tr>`;
+    }
+    function params() {
+      var f = u.readForm(form), o = {};
+      if (st.status !== 'all') o.status = st.status;
+      if (f.q) o.q = f.q; if (f.confirmed && f.confirmed !== 'any') o.confirmed = f.confirmed; if (f.from) o.from = f.from; if (f.to) o.to = f.to;
+      if (f.ready) o.ready = true;
+      return o;
+    }
+    function load() {
+      var mine = ++seq, p = params();
+      u.syncHash('approvals', '', Object.assign({}, p, { ready: p.ready ? '1' : '', status: st.status, sort: st.sort === 'created_at' && st.dir === 'desc' ? '' : st.sort, dir: st.sort === 'created_at' && st.dir === 'desc' ? '' : st.dir }));
+      put(body, u.skeleton(6, 7)); head_(); tabs();
+      S.call('members.list', p).then(function (r) {
+        if (mine !== seq) return;
+        all = r.members; counts = r.counts; st.page = 0;
+        $('#ap-sub').textContent = counts.total + ' accounts · ' + (counts.pending || 0) + ' waiting (' + counts.ready + ' ready to approve) · ' + (counts.approved || 0) + ' approved · ' + (counts.blocked || 0) + ' blocked';
+        render();
+      }, function (e) { if (mine === seq) put(body, html`<tr><td colspan="7" class="empty">${S.errText(e)}</td></tr>`); });
+    }
+    form.addEventListener('submit', function (e) { e.preventDefault(); load(); });
+    form.addEventListener('input', u.debounce(function (e) { if (e.target.type === 'search') load(); }, 350));
+    form.addEventListener('change', function (e) { if (e.target.type !== 'search') load(); });
+    $('#ap-tabs').addEventListener('click', function (e) { var a = e.target.closest('a[data-status]'); if (!a) return; e.preventDefault(); st.status = a.getAttribute('data-status'); load(); });
+    u.bindSort(head, st, { created_at: 'desc', name: 'asc', status: 'asc', confirmed: 'desc', seats: 'desc' }, render);
+    u.bindPager($('#ap-pager'), st, render);
+    body.addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      var noteId = b.getAttribute('data-save-note');
+      if (noteId) {
+        var ta = $('textarea[data-note="' + noteId + '"]');
+        b.disabled = true;
+        return S.call('members.note', { id: noteId, note: ta.value }).then(function () { S.toast('Note saved.'); }, function (err) { S.toast(S.errText(err), true); }).then(function () { b.disabled = false; });
+      }
+      var status = b.getAttribute('data-set');
+      if (!status) return;
+      var who = b.getAttribute('data-who');
+      if (status === 'blocked' && !window.confirm('Block ' + who + '?\n\nTheir class seats are cancelled (the next people waiting get them) and they can no longer see the schedule.')) return;
+      b.disabled = true;
+      S.call('members.set_status', { id: b.getAttribute('data-id'), status: status }).then(function (r) {
+        var words = { approved: who + ' is approved and can now register for classes.' + (r.email === 'sent' ? ' They were sent the approved email.' : r.email ? ' The approved email was not sent (' + r.email + ').' : ''), blocked: who + ' is blocked.', pending: who + ' is unblocked and waiting for approval again.' };
+        S.toast((words[status] + ' ' + u.emailSummary(r.emails)).trim()); S.refreshBadges(); load();
+      }, function (err) { S.toast(S.errText(err), true); b.disabled = false; });
+    });
+    load();
+  });
+})();

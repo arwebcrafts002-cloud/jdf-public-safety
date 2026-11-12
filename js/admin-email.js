@@ -1,16 +1,15 @@
 /* ============================================================
-   JDF PUBLIC SAFETY: EMAIL COMPOSER (admin-email.html)
+   JDF STAFF APP: EMAIL COMPOSER (the #email view of admin.html)
    Staff only. Talks to /api/email-campaign with the signed-in
    member's access token; the server checks staff again.
+   js/staff-app.js calls JDFStaffEmail.show() when #email opens.
    ============================================================ */
 (function () {
   'use strict';
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var show = function (id) { $$('[data-view]').forEach(function (v) { v.hidden = v.getAttribute('data-view') !== id; }); };
-  var cfg = window.JDF_CONFIG || {};
-  var db = null, token = '';
+  var host = null, token = '';
   var state = { id: null, status: 'draft', templates: [], confirmed: null, pendingAction: null, sending: false };
 
   var ERR = {
@@ -23,12 +22,12 @@
     template_placeholders: 'This template still has a placeholder note that needs a real fact (for example the tax statement or the price of a patrol day). It cannot be sent yet.',
     empty_campaign: 'Add a subject and a message first.', already_started: 'This campaign has already started.', bad_template: 'Choose a template.'
   };
-  function say(text, kind) { var m = $('#e-msg'); m.textContent = text || ''; m.className = 'p-msg' + (kind ? ' ' + kind : ''); if (text) m.scrollIntoView({ block: 'nearest' }); }
+  function say(text, kind) { var m = $('#e-msg'); m.textContent = text || ''; m.className = 'small ' + (kind === 'bad' ? 'msg-bad' : kind === 'ok' ? 'msg-ok' : ''); if (text) m.scrollIntoView({ block: 'nearest' }); }
   function errText(r) { return (r && (ERR[r.error] || r.error)) || 'Something went wrong. Try again.'; }
 
   function api(method, body) {
-    // Read the session each time so a long editing session never sends an expired token.
-    return db.auth.getSession().then(function (s) { if (s.data && s.data.session) token = s.data.session.access_token; return rawApi(method, body); });
+    // Ask the app for the session each time so a long editing session never sends an expired token.
+    return host.token().then(function (t) { token = t; return rawApi(method, body); });
   }
   function rawApi(method, body) {
     return fetch('/api/email-campaign' + (method === 'GET' && body ? '?id=' + encodeURIComponent(body) : ''), {
@@ -51,8 +50,8 @@
     var cur = values || mergeValues();
     $('#e-merge').innerHTML = tags.map(function (g) {
       var v = cur[g] == null ? '' : cur[g];
-      return '<div class="p-field"><label for="m-' + esc(g) + '">' + esc(tagLabel(g)) + '</label><input id="m-' + esc(g) + '" name="' + esc(g) + '" value="' + esc(v) + '" maxlength="2000"' + ((missing || []).indexOf(g) >= 0 ? ' class="e-missing"' : '') + '></div>';
-    }).join('') || '<p class="p-note">This template has no extra fields.</p>';
+      return '<label class="f" for="m-' + esc(g) + '">' + esc(tagLabel(g)) + '<input type="text" id="m-' + esc(g) + '" name="' + esc(g) + '" value="' + esc(v) + '" maxlength="2000"' + ((missing || []).indexOf(g) >= 0 ? ' class="e-missing"' : '') + '></label>';
+    }).join('') || '<p class="small muted">This template has no extra fields.</p>';
   }
   function setLocked(locked) {
     $$('#e-form input, #e-form select, #e-form textarea, #e-save').forEach(function (el) { el.disabled = locked; });
@@ -83,8 +82,8 @@
   function when(c) { var d = c.status === 'sent' ? c.sent_at : c.scheduled_at; return d ? new Date(d).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '-'; }
   function renderList(list) {
     $('#e-list').innerHTML = (list.length ? list : []).map(function (c) {
-      return '<tr><td>' + esc(c.name || c.subject) + '<br><span class="p-note" style="margin:0;">' + esc(c.subject) + '</span></td><td><span class="e-pill ' + esc(c.status) + '">' + esc(c.status) + '</span></td><td>' + esc(when(c)) + '</td><td>' +
-        (c.status === 'sent' || c.status === 'sending' ? esc(c.sent_count) + (c.failed_count ? ' (' + esc(c.failed_count) + ' failed)' : '') : '-') + '</td><td><button class="p-link" type="button" data-open="' + esc(c.id) + '">' + (c.status === 'draft' ? 'Edit' : 'View') + '</button></td></tr>';
+      return '<tr><td>' + esc(c.name || c.subject) + '<br><span class="small muted">' + esc(c.subject) + '</span></td><td><span class="e-pill ' + esc(c.status) + '">' + esc(c.status) + '</span></td><td>' + esc(when(c)) + '</td><td>' +
+        (c.status === 'sent' || c.status === 'sending' ? esc(c.sent_count) + (c.failed_count ? ' (' + esc(c.failed_count) + ' failed)' : '') : '-') + '</td><td><button class="link" type="button" data-open="' + esc(c.id) + '">' + (c.status === 'draft' ? 'Edit' : 'View') + '</button></td></tr>';
     }).join('') || '<tr><td colspan="5">No campaigns yet. Start one below.</td></tr>';
     $$('[data-open]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -94,7 +93,7 @@
   }
   function refresh() {
     return api('GET').then(function (r) {
-      if (r.httpStatus === 401 || r.httpStatus === 403) { show('denied'); return null; }
+      if (r.httpStatus === 401 || r.httpStatus === 403) { if (host.onDenied) host.onDenied(); return null; }
       if (!r.ok) { say(errText(r), 'bad'); return null; }
       state.templates = r.templates; state.confirmed = r.audience.confirmed; state.defaultMerge = r.defaultMerge;
       $('#e-template').innerHTML = r.templates.map(function (t) { return '<option value="' + esc(t.name) + '">' + esc(t.name.replace(/-/g, ' ')) + '</option>'; }).join('');
@@ -184,8 +183,9 @@
   }
 
   /* ---------- wiring ---------- */
-  function start(session) {
-    token = session.access_token;
+  var started = false;
+  function start() {
+    started = true;
     $('#e-form').addEventListener('submit', function (e) { e.preventDefault(); save().then(function (c) { if (c) say('Draft saved.', 'ok'); }); });
     $('#e-preview').addEventListener('click', preview);
     $('#e-test').addEventListener('click', test);
@@ -202,14 +202,14 @@
       if (!window.confirm('Delete this draft?')) return;
       api('POST', { action: 'delete', id: state.id }).then(function (r) { if (r.ok) { say('Draft deleted.', 'ok'); load(null); refresh(); } else say(errText(r), 'bad'); });
     });
-    refresh().then(function (r) { if (r) { show('composer'); load(null); } });
+    refresh().then(function (r) { if (r) load(null); });
   }
 
-  $$('[data-signout]').forEach(function (b) { b.addEventListener('click', function () { if (db) db.auth.signOut().then(function () { location.href = 'account.html'; }); }); });
-  if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY || !window.supabase) { show('offline'); return; }
-  db = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
-  db.auth.getSession().then(function (r) {
-    if (!r.data || !r.data.session) { show('denied'); return; }
-    start(r.data.session);
-  });
+  window.JDFStaffEmail = {
+    // Called each time #email is opened. The first call wires the page up; later calls just refresh the list.
+    show: function (h) {
+      host = h;
+      if (!started) start(); else refresh();
+    },
+  };
 })();

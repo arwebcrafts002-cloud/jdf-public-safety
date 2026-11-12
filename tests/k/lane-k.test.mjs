@@ -148,14 +148,13 @@ test('webhook: Founders seat sends founders-welcome once with key founder:<donat
 
 test('static: portal message, nav links, panels, no em dash, no secrets in browser files', () => {
   assert.ok(read('js/portal.js').includes("too_many_attempts") && read('js/portal.js').includes('Please contact JDF to join this class.'));
-  assert.ok(read('admin-donations.html').includes('href="admin-people.html">People</a>'));
-  assert.ok(read('admin-email.html').includes('href="admin-people.html"'));
-  assert.ok(read('admin.html').includes('href="admin-people.html">People</a>'));
-  const js = read('js/admin.js');
+  assert.ok(read('admin.html').includes('href="#people" data-nav="people">People</a>'));
+  assert.ok(read('admin.html').includes('href="#donations" data-nav="donations">Donations</a>'));
+  const js = read('js/admin-donations.js');
   assert.ok(js.includes("'founders.review'") && js.includes("'founders.release'") && js.includes("'statements.run'"));
   const mine = js.slice(js.indexOf('Founders seats to review'), js.indexOf('function fundName'));
   assert.ok(mine.length > 500 && !/confirm\(/.test(mine), 'no confirm() dialogs in the new panels');
-  for (const f of ['js/admin.js', 'js/portal.js', 'admin-donations.html', 'emails/member-approved.html', 'emails/founders-welcome.html']) {
+  for (const f of ['js/admin-donations.js', 'js/portal.js', 'admin.html', 'emails/member-approved.html', 'emails/founders-welcome.html']) {
     assert.ok(!/[–—]/.test(read(f)), f + ' has a dash');
     assert.ok(!/service_role|sb_secret/.test(read(f)), f);
   }

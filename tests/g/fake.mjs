@@ -34,7 +34,7 @@ function test(row, col, cond) {
   if (op === 'eq') return String(val) === arg;
   if (op === 'neq') return String(val) !== arg;
   if (op === 'in') return list(arg).includes(String(val));
-  if (op === 'ilike') return new RegExp('^' + unquote(arg).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.') + '$', 'i').test(String(val == null ? '' : val));
+  if (op === 'ilike') return new RegExp('^' + unquote(arg).split(/[%*]/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/_/g, '.')).join('.*') + '$', 'i').test(String(val == null ? '' : val));
   if (op === 'gte') return String(val) >= arg;
   if (op === 'lte') return String(val) <= arg;
   throw new Error('fake: unsupported ' + col + '=' + cond);
