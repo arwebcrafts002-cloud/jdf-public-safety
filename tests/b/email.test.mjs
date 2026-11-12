@@ -54,7 +54,8 @@ for (const n of files) {
   ok(!/\{\{/.test(r.html) && !/\{\{/.test(r.subject) && !/\{\{/.test(r.text), n + ': no unfilled tags');
   ok(!/[–—]/.test(r.html + r.text + r.subject), n + ': no dashes');
   ok(r.text.length > 200 && !/<[a-z]/i.test(r.text), n + ': plain-text part is text');
-  ok(r.html.includes('https://www.lajdf.com/images/logo.png') && !r.html.includes('jdf-safety.vercel.app'), n + ': logo url');
+  // Lane J: the ORIGINAL shield only (466x469), never the rejected drafts in images/logo/ or logo.png.
+  ok(r.html.includes('src="https://www.lajdf.com/images/jdf-official-badge.png"') && !r.html.includes('jdf-safety.vercel.app') && !r.html.includes('/images/logo'), n + ': logo url');
   ok(/<title>[^<]+<\/title>/.test(r.html) && r.subject.length > 3, n + ': subject');
   ok(/#0b1329/.test(r.html) && /#d97706/.test(r.html), n + ': brand navy and gold');
   if (E.MARKETING_TEMPLATES.has(n)) ok(r.html.includes('api/email-unsubscribe?t=abc') && /Unsubscribe/.test(r.text), n + ': unsubscribe link');
