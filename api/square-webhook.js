@@ -2,8 +2,8 @@
  * POST /api/square-webhook
  * Square calls this when a payment, refund, invoice or subscription changes. It is the ONLY place a gift
  * becomes paid (donations.status = 'completed'); the browser is never trusted for that. When a gift is
- * paid it sends the designed receipt exactly once, alerts staff, assigns a Founders seat for a
- * qualifying one-time gift, and for the first payment of a monthly gift also sends the monthly welcome.
+ * paid it sends the designed receipt exactly once, alerts staff, asks the database to assign a Founders seat
+ * (a one-time gift at the founder level, or the monthly payment that brings a subscription to the founder minimum), and for the first payment of a monthly gift also sends the monthly welcome.
  * Later payments of a monthly gift (payment 2 onward, counted as completed donations on the subscription)
  * get monthly-thanks-NN instead of the receipt: payment 2 sends 02, payment 12 sends 12, payment 13 cycles
  * back to 02. Each of those templates carries that month's receipt facts, so it is the month's receipt.
@@ -83,6 +83,12 @@ async function sb(method, path, body, prefer) {
 }
 
 const S = require('./_lib/statement.js');   // receipt wording, signer, goods and fair-market-value text (lane F)
+
+/** Brandon, 12 Nov 2026: the thank-you items are token benefits (a sticker and card, and for Founders the numbered coin,
+    lapel pin and Founders Wall plaque; hats, shirts and patches moved to the Merch page). Until the accountant says
+    otherwise a receipt states that no goods or services were provided. Set to false to go back to listing each level's
+    items with their fair market value (giving_levels.items / fmv_cents). api/donor-giving.js uses the same constant. */
+let ITEMS_ARE_TOKEN_BENEFITS = true;
 
 /** Month N of a monthly gift (N >= 2) uses template monthly-thanks-NN. Twelve templates, 02 to 12; month 13 cycles back to 02. */
 const THANKS_FIRST = 2, THANKS_LAST = 12;
@@ -177,7 +183,7 @@ async function notifyOnce(donation, payment, seat) {
 
   // Goods and services wording. Monthly gifts never carry items. A one-time gift carries them only when the
   // donor did not opt out and the giving level lists items.
-  const level = (!monthly && d.tier && d.merch_opt_out === false) ? await givingLevel(d.tier) : null;
+  const level = (!ITEMS_ARE_TOKEN_BENEFITS && !monthly && d.tier && d.merch_opt_out === false) ? await givingLevel(d.tier) : null;
   const goods = S.goodsInfo({ amountCents: d.amount_cents, items: level ? level.items : '', fmvCents: level ? level.fmv_cents : null });
   if (goods.unknownValue) console.error('square-webhook: receipt ' + receiptId + ' went out with the fair market value of thank-you items to be confirmed (set giving_levels.fmv_cents for ' + d.tier + ')');
 
@@ -214,7 +220,7 @@ async function notifyOnce(donation, payment, seat) {
 
   if (process.env.STAFF_NOTIFY_TO) {
     const fund = d.fund || 'general';
-    const summary = money(d.amount_cents) + (monthly ? ' monthly' : '') + ', fund: ' + fund + (seat ? ', Founders seat No. ' + seat : '') +
+    const summary = money(d.amount_cents) + (monthly ? ' monthly' : '') + ', fund: ' + fund + (seat ? ', Founders seat No. ' + seat + (monthly ? ' (monthly gifts on this subscription reached the founder minimum)' : '') : '') +
       (d.tier === 'founder' && !seat && !monthly ? ', founder-level gift but NO seat assigned (seats full?)' : '') +
       (goods.unknownValue ? ', RECEIPT NEEDS ATTENTION: thank-you items went out with the fair market value still to be confirmed (set it on the giving level, then send the donor the figure)' : '') +
       (renewal ? ', month ' + paymentNumber + ' of the subscription' : '');
@@ -243,8 +249,15 @@ async function linkDonation(donation, payment) {
   }
   // 2. A monthly renewal arrives with a Square customer that has a subscription with us.
   if (!intent && payment.customer_id) {
-    const subs = await sb('GET', 'subscriptions?select=id,donor_id,is_anonymous,dedication_type,dedication_name,donor_email,fund&square_customer_id=eq.' +
-      encodeURIComponent(payment.customer_id) + '&amount_cents=eq.' + donation.amount_cents + '&order=created_at.desc&limit=1');
+    // A donor who changed their monthly amount (api/donor-subscription.js) has pending_amount_cents until the first
+    // payment at the new amount arrives; match either, and then make the new amount the current one.
+    const subs = await sb('GET', 'subscriptions?select=id,donor_id,is_anonymous,dedication_type,dedication_name,donor_email,fund,amount_cents,pending_amount_cents&square_customer_id=eq.' +
+      encodeURIComponent(payment.customer_id) + '&or=(amount_cents.eq.' + donation.amount_cents + ',pending_amount_cents.eq.' + donation.amount_cents + ')&order=created_at.desc&limit=1')
+      .catch(async () => sb('GET', 'subscriptions?select=id,donor_id,is_anonymous,dedication_type,dedication_name,donor_email,fund&square_customer_id=eq.' +   // db/crm.sql not applied yet
+        encodeURIComponent(payment.customer_id) + '&amount_cents=eq.' + donation.amount_cents + '&order=created_at.desc&limit=1'));
+    if (subs[0] && subs[0].pending_amount_cents === donation.amount_cents && subs[0].amount_cents !== donation.amount_cents) {
+      await sb('PATCH', 'subscriptions?id=eq.' + subs[0].id, { amount_cents: donation.amount_cents, pending_amount_cents: null }, 'return=minimal').catch(() => {});
+    }
     if (subs[0]) {
       Object.assign(patch, {
         donor_id: subs[0].donor_id, frequency: 'monthly', subscription_id: subs[0].id, source: 'subscription', fund: subs[0].fund || 'general',
@@ -308,12 +321,19 @@ async function onPayment(payment) {
 
   if (donation.status !== 'completed') return;
 
-  // Founders seat: once per qualifying paid gift. The database function decides (one-time only, paid,
-  // at or above the founder minimum, seats left) and is idempotent: a gift that has a seat keeps it.
+  // Founders seat. The database function decides, for one-time AND monthly gifts (db/founders.sql): a one-time gift
+  // at or above the founder minimum, or the monthly payment at which a subscription's completed gifts reach it.
+  // It is idempotent: a gift that has a seat keeps it, and a gift that does not qualify gets null. Gifts imported
+  // from Square's history are skipped by the function itself (a staff confirmation is needed for those).
   let seat = donation.founder_number || null;
-  if (!seat && donation.frequency === 'once') {
-    const r = await sb('POST', 'rpc/assign_founder_number', { p_donation: donation.id });
-    seat = typeof r === 'number' ? r : null;
+  if (!seat) {
+    try {
+      const r = await sb('POST', 'rpc/assign_founder_number', { p_donation: donation.id });
+      seat = typeof r === 'number' ? r : null;
+    } catch (e) {
+      // Do not lose the receipt over a seat problem; the next payment event for this gift tries again.
+      console.error('square-webhook: assign_founder_number failed: ' + String(e.message).slice(0, 120));
+    }
   }
   await notifyOnce(donation, payment, seat);
 }
@@ -442,4 +462,4 @@ async function handler(req, res) {
 module.exports = handler;
 // Vercel: do not parse the body, so the signed bytes are intact.
 module.exports.config = { api: { bodyParser: false } };
-module.exports._test = { validSignature, expectedSignature, STATUS, cardLabel, nextMonth, thanksTemplate, donorAddress, _setSend: (fn) => { sendTemplateFn = fn; } };
+module.exports._test = { get ITEMS_ARE_TOKEN_BENEFITS() { return ITEMS_ARE_TOKEN_BENEFITS; }, _setTokenBenefits: (v) => { ITEMS_ARE_TOKEN_BENEFITS = !!v; }, validSignature, expectedSignature, STATUS, cardLabel, nextMonth, thanksTemplate, donorAddress, _setSend: (fn) => { sendTemplateFn = fn; } };

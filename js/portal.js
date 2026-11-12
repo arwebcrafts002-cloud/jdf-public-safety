@@ -49,7 +49,7 @@
       var f = e.target; say(msg, 'Signing in…');
       db.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value }).then(function (r) {
         if (r.error) return say(msg, /confirm/i.test(r.error.message) ? 'Confirm your email first. Check your inbox for the link we sent.' : 'That email and password do not match an account.', true);
-        location.href = 'trainings.html';
+        location.href = 'account.html';
       });
     });
 
@@ -65,7 +65,7 @@
         if (r.error) return say(msg, r.error.message, true);
         f.reset();
         say(msg, r.data.session ? 'Account created.' : 'Check your email and click the link to confirm your address. Then sign in.');
-        if (r.data.session) location.href = 'trainings.html';
+        if (r.data.session) location.href = 'account.html';
       });
     });
 
@@ -83,14 +83,137 @@
       if (pw.length < 10) return say($('#p-newpw-msg'), 'Use a password of at least 10 characters.', true);
       db.auth.updateUser({ password: pw }).then(function (r) {
         if (r.error) return say($('#p-newpw-msg'), r.error.message, true);
-        location.href = 'trainings.html';
+        location.href = 'account.html';
       });
     });
 
     db.auth.getSession().then(function (r) {
       if (isRecovery) return show(r.data.session ? 'newpw' : 'auth');
-      if (r.data.session) location.href = 'trainings.html'; else show('auth');
+      if (r.data.session) { show('me'); giving(r.data.session); } else show('auth');
     });
+  }
+
+  /* ---------------- account.html: My giving (donor section) --------------
+     One account per person: a donor signs in with the same login as a member. The server (/api/donor-giving and
+     /api/donor-subscription) checks the token and that the email is confirmed, and returns only this person's
+     gifts. Nothing here decides who may see what; this only draws what the server returns. */
+  function giving(session) {
+    var token = session.access_token;
+    var usd = function (c) { return '$' + (Number(c || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 }); };
+    var day = function (iso) { return new Date(iso).toLocaleDateString('en-US', { timeZone: TZ, year: 'numeric', month: 'short', day: 'numeric' }); };
+    var msg = $('#g-msg'), data = null;
+
+    function call(path, body) {
+      return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; }); });
+    }
+    var errText = function (j) {
+      if (j.error === 'email_not_confirmed') return 'Confirm your email address first (check your inbox for the link we sent), then your giving appears here.';
+      if (j.error === 'bad_amount') return 'That amount is outside what can be given online. Write to info@lajdf.com.';
+      if (j.error === 'same_amount') return 'That is already your monthly amount.';
+      if (j.error === 'cannot_now') return 'That change cannot be made right now, for example because the gift is already paused or ending. Write to info@lajdf.com if you need help.';
+      if (j.error === 'not_active') return 'This monthly gift is not active right now.';
+      if (j.error === 'not_configured' || j.error === 'square_not_configured') return 'This is not available yet. Write to info@lajdf.com.';
+      return 'That did not work. Please try again, or write to info@lajdf.com.';
+    };
+
+    function draw(d) {
+      data = d;
+      $('#g-hello').textContent = d.name ? 'Welcome, ' + d.name.split(' ')[0] : 'Your account';
+      $('#g-totals').textContent = d.gifts.length ? 'This year ' + usd(d.year_total_cents) + ' · All time ' + usd(d.lifetime_cents) : '';
+      var seat = d.founder_number ? '<p class="p-banner">Founders Club, seat No. ' + esc(d.founder_number) + ' of 20. Thank you.</p>' : '';
+      $('#g-body').innerHTML = seat + (d.gifts.length ? '' : '<p class="p-empty">No gifts are linked to ' + esc(d.email) + ' yet. If you gave with a different email address, write to <a href="mailto:info@lajdf.com" style="color:#b45309;font-weight:700;">info@lajdf.com</a>.</p>');
+
+      $('#g-gifts').hidden = !d.gifts.length;
+      $('#g-rows').innerHTML = d.gifts.map(function (g) {
+        var amt = usd(g.net_cents) + (g.refunded_cents ? ' <span class="p-seats">(after a ' + usd(g.refunded_cents) + ' refund)</span>' : '');
+        return '<tr><td>' + esc(day(g.paid_at)) + '</td><td>' + esc(g.fund_label) + '</td><td>' + (g.frequency === 'monthly' ? 'Monthly' : 'One-time') + '</td><td>' + amt + '</td>' +
+          '<td>' + (g.status === 'refunded' ? '<span class="p-seats">Refunded</span>' : '<button type="button" class="p-link" data-receipt="' + esc(g.id) + '">View receipt ' + esc(g.receipt_id) + '</button>') + '</td></tr>';
+      }).join('');
+
+      $('#g-statement').hidden = !d.years.length;
+      $('#g-year').innerHTML = d.years.map(function (y) { return '<option value="' + esc(y) + '">' + esc(y) + '</option>'; }).join('');
+
+      var subs = d.subscriptions || [];
+      $('#g-monthly').hidden = !subs.length;
+      $('#g-subs').innerHTML = subs.map(function (s) {
+        var live = s.active || s.paused;
+        var state = s.canceled_at || s.canceled_date ? '<span class="p-pill bad">Ending' + (s.canceled_date ? ' ' + esc(s.canceled_date) : '') + '</span>'
+          : s.paused ? '<span class="p-pill wait">Paused</span>'
+          : s.next_change && s.next_change.type === 'pause' ? '<span class="p-pill wait">Pausing' + (s.next_change.date ? ' ' + esc(s.next_change.date) : '') + '</span>'
+          : s.active ? '<span class="p-pill ok">Active</span>' : '<span class="p-pill muted">' + esc(s.status) + '</span>';
+        var pending = s.pending_amount_cents ? '<br><span class="p-seats">Changing to ' + usd(s.pending_amount_cents) + ' from your next payment</span>' : '';
+        var ended = s.canceled_at || s.canceled_date || !live;
+        var actions = ended ? '' :
+          (s.paused ? '<button type="button" class="p-link" data-sub-act="resume" data-sub="' + esc(s.id) + '">Resume</button>' :
+            '<form data-sub-change="' + esc(s.id) + '" style="display:inline-flex;gap:8px;align-items:center;"><label class="p-seats" for="g-amt-' + esc(s.id) + '">New amount $</label><input id="g-amt-' + esc(s.id) + '" type="number" min="1" step="1" inputmode="numeric" style="width:90px;padding:8px 10px;border-radius:10px;border:1px solid var(--border-light);" required><button type="submit" class="btn gold" style="padding:8px 14px;">Change</button></form>' +
+            ' <button type="button" class="p-link" data-sub-act="pause" data-sub="' + esc(s.id) + '">Pause</button>') +
+          ' <button type="button" class="p-link bad" data-sub-act="cancel" data-sub="' + esc(s.id) + '">Cancel</button>';
+        return '<div class="p-card" style="padding:18px;margin-bottom:12px;"><div style="display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:center;"><div><b>' + usd(s.amount_cents) + ' a month</b> · ' + esc(s.fund_label) + ' ' + state + pending +
+          '<br><span class="p-seats">Since ' + esc(day(s.created_at)) + '</span></div><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;">' + actions + '</div></div></div>';
+      }).join('');
+    }
+
+    function load() {
+      return call('/api/donor-giving', { action: 'summary' }).then(function (j) {
+        if (!j.ok) { $('#g-body').innerHTML = ''; say(msg, errText(j), true); return; }
+        draw(j);
+      }, function () { $('#g-body').innerHTML = ''; say(msg, 'Your giving could not be loaded. Please try again in a minute.', true); });
+    }
+
+    function view(title, html) {
+      $('#g-viewer').hidden = false;
+      $('#g-viewer-title').textContent = title;
+      $('#g-frame').srcdoc = html;
+      $('#g-viewer').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    $('#giving').addEventListener('click', function (e) {
+      var rid = e.target.getAttribute('data-receipt'), act = e.target.getAttribute('data-sub-act');
+      if (rid) {
+        say(msg, 'Opening your receipt…');
+        call('/api/donor-giving', { action: 'receipt', id: rid }).then(function (j) {
+          if (!j.ok) return say(msg, errText(j), true);
+          say(msg, ''); view('Receipt ' + j.receipt_id, j.html);
+        });
+      }
+      if (act) {
+        var sid = e.target.getAttribute('data-sub');
+        var ask = { cancel: 'Cancel your monthly gift? Payments already made are not refunded, and nothing more is charged after the period you have paid for.', pause: 'Pause your monthly gift from your next billing date?', resume: 'Resume your monthly gift?' }[act];
+        if (ask && !window.confirm(ask)) return;
+        e.target.disabled = true;
+        call('/api/donor-subscription', { action: act, subscription_id: sid }).then(function (j) {
+          e.target.disabled = false;
+          if (!j.ok) return say(msg, errText(j), true);
+          say(msg, { cancel: 'Your monthly gift will end after the period you have paid for. Thank you for what you have given.', pause: 'Your monthly gift will pause from your next billing date.', resume: 'Your monthly gift is resumed.' }[act]);
+          load();
+        });
+      }
+    });
+    $('#giving').addEventListener('submit', function (e) {
+      var sid = e.target.getAttribute('data-sub-change');
+      if (!sid) return;
+      e.preventDefault();
+      var dollars = Number(e.target.querySelector('input').value);
+      if (!isFinite(dollars) || dollars < 1) return say(msg, 'Enter a whole-dollar amount.', true);
+      say(msg, 'Saving…');
+      call('/api/donor-subscription', { action: 'change_amount', subscription_id: sid, amount_cents: Math.round(dollars * 100) }).then(function (j) {
+        if (!j.ok) return say(msg, errText(j), true);
+        say(msg, 'Done. Your monthly gift becomes ' + usd(j.amount_cents) + ' from your next payment.'); load();
+      });
+    });
+    $('#g-stmt-btn').addEventListener('click', function () {
+      var y = $('#g-year').value;
+      say(msg, 'Opening your statement…');
+      call('/api/donor-giving', { action: 'statement', year: Number(y) }).then(function (j) {
+        if (!j.ok) return say(msg, errText(j), true);
+        say(msg, ''); view('Giving statement ' + y, j.html);
+      });
+    });
+    $('#g-close').addEventListener('click', function () { $('#g-viewer').hidden = true; $('#g-frame').srcdoc = ''; });
+    $('#g-print').addEventListener('click', function () { var f = $('#g-frame'); try { f.contentWindow.focus(); f.contentWindow.print(); } catch (err) { window.print(); } });
+
+    load();
   }
 
   /* ---------------- trainings.html -------------------------- */

@@ -23,11 +23,12 @@ insert into funds (slug, label, description, sort) values
   ('comms',    'Communications and technology',    null, 50),
   ('bike',     'Bicycle ambassadors',              null, 60),
   ('training', 'Community training',               null, 70),
-  ('founders', 'Founders Club',                    'Set automatically for a one-time gift at the founder level.', 80)
+  ('founders', 'Founders Club',                    'Set automatically for a gift at the founder level, or when a monthly donor reaches the founder minimum.', 80)
 on conflict (slug) do nothing;
 
 -- ---------- giving_levels ---------------------------------------------------
--- Placeholders pending David's approval. Levels apply to one-time gifts only.
+-- Placeholders pending David's approval. Levels apply to one-time gifts. A monthly donor can still take a Founders
+-- seat: see assign_founder_number() in db/founders.sql.
 create table if not exists giving_levels (
   slug       text primary key check (slug in ('friend','supporter','guardian','shield','founder')),
   name       text not null,
@@ -37,13 +38,28 @@ create table if not exists giving_levels (
   sort       integer not null default 100,
   active     boolean not null default true
 );
+-- Thank-you items (Brandon, 12 Nov 2026): hats, shirts and patches are no longer part of any giving level. They are
+-- sold or given out separately on the Merch page (merch.html, "coming soon"). Founders keep the numbered coin, the
+-- lapel pin and the Founders Wall plaque. All of these are token benefits; the receipt says no goods or services
+-- were provided, pending the accountant (api/_lib/statement.js).
 insert into giving_levels (slug, name, min_cents, items, shirt, sort) values
   ('friend',    'Friend',        18000, 'Sticker and thank-you card', false, 50),
-  ('supporter', 'Supporter',     36000, 'Hat, sticker and thank-you card', false, 40),
-  ('guardian',  'Guardian',      61800, 'Shirt, hat, sticker and thank-you card', true, 30),
-  ('shield',    'Shield',       180000, 'Supporter patch set, shirt, hat, sticker and card, and your name on the supporters page', true, 20),
-  ('founder',   'Founders Club',360000, 'Numbered challenge coin, lapel pin, Founders Wall plaque, plus hat, shirt, patch set and sticker', true, 10)
+  ('supporter', 'Supporter',     36000, 'Sticker and thank-you card', false, 40),
+  ('guardian',  'Guardian',      61800, 'Sticker and thank-you card', false, 30),
+  ('shield',    'Shield',       180000, 'Sticker and thank-you card, and your name on the supporters page', false, 20),
+  ('founder',   'Founders Club',360000, 'Numbered challenge coin, lapel pin and Founders Wall plaque', false, 10)
 on conflict (slug) do nothing;
+
+-- A database that already holds the earlier placeholder text is moved to the new text. Only a row that still has
+-- EXACTLY the old default is touched, so anything staff have edited is left alone. Re-running does nothing.
+update giving_levels set items = 'Sticker and thank-you card', shirt = false
+ where slug = 'supporter' and items = 'Hat, sticker and thank-you card';
+update giving_levels set items = 'Sticker and thank-you card', shirt = false
+ where slug = 'guardian' and items = 'Shirt, hat, sticker and thank-you card';
+update giving_levels set items = 'Sticker and thank-you card, and your name on the supporters page', shirt = false
+ where slug = 'shield' and items = 'Supporter patch set, shirt, hat, sticker and card, and your name on the supporters page';
+update giving_levels set items = 'Numbered challenge coin, lapel pin and Founders Wall plaque', shirt = false
+ where slug = 'founder' and items = 'Numbered challenge coin, lapel pin, Founders Wall plaque, plus hat, shirt, patch set and sticker';
 
 -- Estimated fair market value, in cents, of the thank-you items at each level (coin, pin, shirt, hat ...).
 -- Needed for the receipt: the deductible amount is the gift minus this value. Null until the accountant

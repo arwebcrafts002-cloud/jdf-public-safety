@@ -9,7 +9,10 @@
 // Checks marked [C] need the lane C SQL (db/training.sql re-run, db/admin.sql). If that is not applied yet
 // they print SKIP and the run ends with exit code 2, so a missing step is never mistaken for a pass.
 // Checks marked [A] need lane A's db/funds.sql and are skipped (not failed) when those tables do not exist.
+// Checks marked [G] need lane G's db/crm.sql and the reveal-hours setting in db/training.sql; each is skipped (not failed) until
+// that SQL is applied. They prove: nobody but staff sees people, tags, notes or merges; a member sees only their own giving.
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 
 function loadEnv(file) {
   const out = {};
@@ -34,8 +37,10 @@ const H = 3600e3;
 const results = { pass: 0, fail: 0, skip: 0 };
 const check = (name, ok, extra = '') => { results[ok ? 'pass' : 'fail']++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (extra ? '   ' + extra : '')); };
 const skip = (name, why) => { results.skip++; console.log('SKIP  ' + name + '   (' + why + ')'); };
-let laneC = false, adminSql = false;
+let laneC = false, adminSql = false, crmSql = false, settingsSql = false;
 const checkC = (name, ok, extra) => (laneC ? check('[C] ' + name, ok, extra) : skip('[C] ' + name, 'db/training.sql not re-applied yet'));
+const checkG = (name, ok, extra) => (crmSql ? check('[G] ' + name, ok, extra) : skip('[G] ' + name, 'db/crm.sql not applied yet'));
+const checkS = (name, ok, extra) => (settingsSql ? check('[G] ' + name, ok, extra) : skip('[G] ' + name, 'training_settings (db/training.sql) not applied yet'));
 
 async function api(path, { method = 'GET', key = PUB, bearer, body, prefer } = {}) {
   const headers = { apikey: key, 'Content-Type': 'application/json' };
@@ -64,7 +69,7 @@ async function makeUser(label, approve, role) {
   if (Object.keys(patch).length) await svc('/rest/v1/profiles?id=eq.' + c.json.id, { method: 'PATCH', body: patch, prefer: 'return=minimal' });
 }
 
-const sessions = [];
+const sessions = [], giftIds = [], subIds = [];
 async function makeSession(label, hoursAhead, capacity) {
   const s = await svc('/rest/v1/training_sessions', { method: 'POST', prefer: 'return=representation', body: { track_id: trackId, title: tag + '-' + label, starts_at: new Date(Date.now() + hoursAhead * H).toISOString(), capacity, status: 'scheduled', area: 'Test area' } });
   if (!s.json || !s.json[0]) throw new Error('could not create session ' + label + ': HTTP ' + s.status);
@@ -79,11 +84,13 @@ const seesLoc = async (who, id) => { const r = await api('/rest/v1/session_locat
 // promoted_at and reminder_sent_at exist only once db/training.sql is re-applied.
 const regRow = async (who, id) => ((await svc('/rest/v1/registrations?select=status,notified_at' + (laneC ? ',promoted_at,reminder_sent_at' : '') + '&session_id=eq.' + id + '&user_id=eq.' + users[who].id)).json || [])[0] || {};
 
-let trackId;
+let trackId, revealHours = 24;
 try {
   laneC = (await svc('/rest/v1/training_sessions?select=reveal_at&limit=1')).status === 200 &&
     (await svc('/rest/v1/registrations?select=promoted_at,reminder_sent_at&limit=1')).status === 200;
   adminSql = (await svc('/rest/v1/staff_audit?select=id&limit=1')).status === 200;
+  crmSql = (await svc('/rest/v1/people_tags?select=email&limit=1')).status === 200 && (await svc('/rest/v1/people?select=email&limit=1')).status === 200;
+  settingsSql = (await svc('/rest/v1/training_settings?select=address_reveal_hours&limit=1')).status === 200;
   console.log('lane C training SQL applied: ' + (laneC ? 'yes' : 'NO') + '   db/admin.sql applied: ' + (adminSql ? 'yes' : 'NO') + '\n');
 
   await makeUser('approved', true);
@@ -101,8 +108,8 @@ try {
   const tracks = await api('/rest/v1/training_tracks?select=slug');
   checkC('kids and women self-defense types exist and are public', Array.isArray(tracks.json) && ['self-defense-kids', 'self-defense-women'].every((s) => tracks.json.some((t) => t.slug === s)));
 
-  const far = await makeSession('far', 5 * 24, 1);     // five days out: address not yet visible
-  const near = await makeSession('near', 2, 1);        // two hours out: inside the 24-hour window
+  const far = await makeSession('far', 5 * 24, 1);     // five days out: address not yet visible (the window is 24 or 48 hours)
+  const near = await makeSession('near', 2, 1);        // two hours out: inside the reveal window
   const cap = await makeSession('cap', 3 * 24, 1);     // for the capacity and blocking tests
 
   // ---------------- visitors ----------------
@@ -131,9 +138,10 @@ try {
     checkC('a confirmed seat 5 days ahead does NOT show the address yet', !(await seesLoc('approved', far)));
     const ra = await api('/rest/v1/training_sessions?select=starts_at,reveal_at&id=eq.' + far, { bearer: users.approved.token });
     const row = ra.json && ra.json[0];
-    checkC('reveal_at is 24 hours before the start', !!row && new Date(row.starts_at) - new Date(row.reveal_at) === 24 * H, row ? row.reveal_at : 'HTTP ' + ra.status);
     const hrs = await api('/rest/v1/rpc/address_reveal_hours', { method: 'POST', bearer: users.approved.token, body: {} });
-    checkC('address_reveal_hours() is 24', hrs.json === 24, 'got ' + hrs.text.slice(0, 40));
+    revealHours = typeof hrs.json === 'number' ? hrs.json : 24;
+    checkC('reveal_at is address_reveal_hours() before the start', !!row && new Date(row.starts_at) - new Date(row.reveal_at) === revealHours * H, row ? row.reveal_at : 'HTTP ' + ra.status);
+    checkC('address_reveal_hours() answers for a member (24 before the setting exists, 48 by default after)', hrs.json === 24 || hrs.json === 48 || settingsSql, 'got ' + hrs.text.slice(0, 40));
   } else {
     check('after registering, the member CAN read the location (rule before lane C)', await seesLoc('approved', far));
   }
@@ -181,6 +189,91 @@ try {
     const upd = await api('/rest/v1/' + t, { method: 'PATCH', bearer: users.approved.token, prefer: 'return=representation', body: {} });
     const anonUpd = await api('/rest/v1/' + t, { method: 'PATCH', prefer: 'return=representation', body: {} });
     check('[A] members and visitors cannot change ' + t, deniedWrite(ins) && deniedWrite(upd) && deniedWrite(anonUpd), 'HTTP ' + ins.status + '/' + upd.status + '/' + anonUpd.status);
+  }
+
+
+  // ---------------- lane G: people (CRM), settings, and "My giving" ----------------
+  for (const t of ['people_tags', 'people_notes', 'people_merges']) {
+    if (!crmSql) { skip('[G] ' + t + ' is staff only', 'db/crm.sql not applied yet'); continue; }
+    check('[G] visitor cannot read ' + t, denied(await api('/rest/v1/' + t + '?select=*&limit=1')));
+    check('[G] member cannot read ' + t, denied(await api('/rest/v1/' + t + '?select=*&limit=1', { bearer: users.approved.token })));
+    const body = t === 'people_tags' ? { email: tag + '-x@example.com', tag: 'hack' } : t === 'people_notes' ? { email: tag + '-x@example.com', note: 'hack' } : { from_email: tag + '-x@example.com', into_email: tag + '-y@example.com' };
+    check('[G] member cannot write ' + t, deniedWrite(await api('/rest/v1/' + t, { method: 'POST', bearer: users.approved.token, prefer: 'return=representation', body })));
+    check('[G] visitor cannot write ' + t, deniedWrite(await api('/rest/v1/' + t, { method: 'POST', prefer: 'return=representation', body })));
+  }
+  if (crmSql) {
+    check('[G] visitor cannot read the people view', denied(await api('/rest/v1/people?select=email&limit=1')));
+    check('[G] member cannot read the people view', denied(await api('/rest/v1/people?select=email&limit=1', { bearer: users.approved.token })));
+    check('[G] not even staff read the people view with a browser login (server only)', denied(await api('/rest/v1/people?select=email&limit=1', { bearer: users.staff.token })));
+    const mp = await api('/rest/v1/rpc/staff_people', { method: 'POST', bearer: users.approved.token, body: {} });
+    check('[G] a member gets nothing from staff_people()', Array.isArray(mp.json) ? mp.json.length === 0 : mp.status >= 400, 'HTTP ' + mp.status);
+    const vp = await api('/rest/v1/rpc/staff_people', { method: 'POST', body: {} });
+    check('[G] a visitor gets nothing from staff_people()', Array.isArray(vp.json) ? vp.json.length === 0 : vp.status >= 400, 'HTTP ' + vp.status);
+    const sp = await api('/rest/v1/rpc/staff_people', { method: 'POST', bearer: users.staff.token, body: {} });
+    check('[G] staff get the people list through staff_people()', sp.status === 200 && Array.isArray(sp.json) && sp.json.some((p) => p.email === users.staff.email.toLowerCase()), 'HTTP ' + sp.status);
+    const emails = sp.json || [];
+    check('[G] one row per person: no email appears twice', new Set(emails.map((p) => p.email)).size === emails.length);
+    const mrg = await api('/rest/v1/rpc/merge_people', { method: 'POST', bearer: users.staff.token, body: { p_from: tag + '-a@example.com', p_into: tag + '-b@example.com' } });
+    check('[G] merge_people() is server only (not callable even by staff browsers)', mrg.status >= 400, 'HTTP ' + mrg.status);
+    const st = await api('/rest/v1/people_tags', { method: 'POST', bearer: users.staff.token, prefer: 'return=minimal', body: { email: users.pending.email.toLowerCase(), tag: 'zz-test-tag' } });
+    const rt = await api('/rest/v1/people_tags?select=tag&email=eq.' + encodeURIComponent(users.pending.email.toLowerCase()), { bearer: users.staff.token });
+    check('[G] staff can add and read a free tag', st.status < 300 && rt.json && rt.json.some((r) => r.tag === 'zz-test-tag'), 'HTTP ' + st.status);
+    const view = await svc('/rest/v1/people?select=tags,staff_tags&email=eq.' + encodeURIComponent(users.pending.email.toLowerCase()));
+    check('[G] the view derives Member: pending and shows the staff tag, once', view.json && view.json.length === 1 && view.json[0].tags.includes('Member: pending') && view.json[0].staff_tags.includes('zz-test-tag'), JSON.stringify(view.json).slice(0, 120));
+  }
+  if (settingsSql) {
+    check('[G] visitor cannot read training_settings', denied(await api('/rest/v1/training_settings?select=*&limit=1')));
+    check('[G] member cannot read training_settings', denied(await api('/rest/v1/training_settings?select=*&limit=1', { bearer: users.approved.token })));
+    check('[G] member cannot change the reveal hours', deniedWrite(await api('/rest/v1/training_settings?id=eq.true', { method: 'PATCH', bearer: users.approved.token, prefer: 'return=representation', body: { address_reveal_hours: 1 } })));
+    const cur = (await svc('/rest/v1/training_settings?select=address_reveal_hours')).json[0].address_reveal_hours;
+    const set = await api('/rest/v1/training_settings?id=eq.true', { method: 'PATCH', bearer: users.staff.token, prefer: 'return=representation', body: { address_reveal_hours: 36 } });
+    const seen = await api('/rest/v1/rpc/address_reveal_hours', { method: 'POST', bearer: users.approved.token, body: {} });
+    check('[G] staff change the reveal hours and a member\'s address_reveal_hours() follows', set.status < 300 && seen.json === 36, 'HTTP ' + set.status + ' got ' + JSON.stringify(seen.json));
+    const rr = await api('/rest/v1/training_sessions?select=starts_at,reveal_at&id=eq.' + far, { bearer: users.approved.token });
+    check('[G] reveal_at follows the setting', rr.json && rr.json[0] && new Date(rr.json[0].starts_at) - new Date(rr.json[0].reveal_at) === 36 * H);
+    await svc('/rest/v1/training_settings?id=eq.true', { method: 'PATCH', body: { address_reveal_hours: cur }, prefer: 'return=minimal' });   // put it back
+  } else skip('[G] reveal hours setting', 'training_settings not applied yet');
+
+  // "My giving": a member sees only their own gifts. In-process against the real database unless JDF_API_BASE is set.
+  {
+    const mk = async (u, cents, extra) => (await svc('/rest/v1/donations', { method: 'POST', prefer: 'return=representation', body: Object.assign({ donor_email: u.email.toLowerCase(), amount_cents: cents, status: 'completed', frequency: 'once', source: 'zz-test' }, extra) })).json;
+    const before = users.approved.email.toLowerCase();
+    const mine = await mk(users.approved, 12345), theirs = await mk(users.other, 777700);
+    giftIds.push(...[mine, theirs].map((r) => r && r[0] && r[0].id).filter(Boolean));
+    const subMine = (await svc('/rest/v1/subscriptions', { method: 'POST', prefer: 'return=representation', body: { donor_email: before, square_subscription_id: tag + '-sub-a', amount_cents: 3600, status: 'active' } })).json;
+    const subTheirs = (await svc('/rest/v1/subscriptions', { method: 'POST', prefer: 'return=representation', body: { donor_email: users.other.email.toLowerCase(), square_subscription_id: tag + '-sub-b', amount_cents: 5000, status: 'active' } })).json;
+    subIds.push(...[subMine, subTheirs].map((r) => r && r[0] && r[0].id).filter(Boolean));
+    if (!giftIds.length || subIds.length < 2) skip('[G] My giving', 'could not create test gifts (donations/subscriptions columns missing?)');
+    else {
+      const callApi = async (path, who, body) => {
+        if (env.JDF_API_BASE) {
+          const r = await fetch(env.JDF_API_BASE.replace(/\/+$/, '') + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + users[who].token }, body: JSON.stringify(body) });
+          return { code: r.status, body: await r.json().catch(() => ({})) };
+        }
+        process.env.SUPABASE_URL = URL_; process.env.SUPABASE_SERVICE_ROLE_KEY = SEC; process.env.SQUARE_ACCESS_TOKEN = process.env.SQUARE_ACCESS_TOKEN || 'x-never-used'; process.env.SQUARE_API_VERSION = process.env.SQUARE_API_VERSION || 'x';
+        const mod = createRequire(import.meta.url)(path === '/api/donor-giving' ? './../api/donor-giving.js' : './../api/donor-subscription.js');
+        const res = { code: 200, body: null, setHeader() {}, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
+        await mod({ method: 'POST', headers: { authorization: 'Bearer ' + users[who].token }, body }, res);
+        return { code: res.code, body: res.body };
+      };
+      const a = await callApi('/api/donor-giving', 'approved', { action: 'summary' });
+      const o = await callApi('/api/donor-giving', 'other', { action: 'summary' });
+      check('[G] My giving: a member sees their own gift', a.code === 200 && a.body.gifts.some((g) => g.net_cents === 12345), 'HTTP ' + a.code);
+      check('[G] My giving: a member sees nobody else\'s gift', a.body.gifts.every((g) => g.net_cents !== 777700) && o.body.gifts.every((g) => g.net_cents !== 12345));
+      check('[G] My giving: the other member sees theirs', o.code === 200 && o.body.gifts.some((g) => g.net_cents === 777700));
+      check('[G] My giving: a member with no gifts sees none', (await callApi('/api/donor-giving', 'waiter', { action: 'summary' })).body.gifts.length === 0);
+      const rcpt = await callApi('/api/donor-giving', 'approved', { action: 'receipt', id: theirs[0].id });
+      check('[G] My giving: someone else\'s receipt id answers 404', rcpt.code === 404, 'HTTP ' + rcpt.code);
+      check('[G] My giving: a visitor with no token gets 401', await (async () => { if (env.JDF_API_BASE) return (await fetch(env.JDF_API_BASE.replace(/\/+$/, '') + '/api/donor-giving', { method: 'POST', body: '{}' })).status === 401; users.nobody = { token: '' }; return (await callApi('/api/donor-giving', 'nobody', {})).code === 401; })());
+      const own = await callApi('/api/donor-subscription', 'approved', { action: 'change_amount', subscription_id: subMine[0].id, amount_cents: 50 });
+      check('[G] Monthly: my own subscription passes the ownership check (then the amount limit stops it before Square)', own.code === 400 && own.body.error === 'bad_amount', 'HTTP ' + own.code + ' ' + JSON.stringify(own.body));
+      for (const action of ['change_amount', 'pause', 'resume', 'cancel']) {
+        const x = await callApi('/api/donor-subscription', 'approved', { action, subscription_id: subTheirs[0].id, amount_cents: 7000 });
+        check('[G] Monthly: ' + action + ' on someone else\'s subscription answers 404', x.code === 404, 'HTTP ' + x.code);
+      }
+      const still = await svc('/rest/v1/subscriptions?select=status,canceled_at&id=eq.' + subTheirs[0].id);
+      check('[G] Monthly: the other member\'s subscription is untouched', still.json[0].status === 'active' && !still.json[0].canceled_at);
+    }
   }
 
   // ---------------- staff ----------------
@@ -246,7 +339,7 @@ try {
     check('API: admin-tools refuses a member asking for donations', (await post('/api/admin-tools', users.other.token, { action: 'donations.list' })).status === 403);
     const me = await post('/api/admin-tools', users.staff.token, { action: 'me' });
     check('API: admin-tools accepts staff', me.status === 200 && me.json && me.json.ok, 'HTTP ' + me.status);
-    checkC('API: staff see the reveal hours from the database', me.json && me.json.reveal_hours === 24);
+    checkC('API: staff see the reveal hours from the database', me.json && me.json.reveal_hours === revealHours);
     const mem = await post('/api/admin-tools', users.staff.token, { action: 'members.list', q: tag });
     check('API: staff member list includes the test accounts', mem.status === 200 && mem.json.members.length >= 4, 'HTTP ' + mem.status);
     check('API: training-notify refuses a bad request', (await post('/api/training-notify', null, {})).status >= 400);
@@ -257,6 +350,9 @@ try {
   console.log('ERROR ' + e.message); results.fail++;
 } finally {
   for (const id of sessions) await svc('/rest/v1/training_sessions?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' });
+  for (const id of giftIds) await svc('/rest/v1/donations?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' });
+  for (const id of subIds) await svc('/rest/v1/subscriptions?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' });
+  if (crmSql) await svc('/rest/v1/people_tags?tag=eq.zz-test-tag', { method: 'DELETE', prefer: 'return=minimal' });
   for (const u of Object.values(users)) await svc('/auth/v1/admin/users/' + u.id, { method: 'DELETE' });
   if (adminSql && Object.keys(users).length) await svc('/rest/v1/staff_audit?actor_id=in.(' + Object.values(users).map((u) => u.id).join(',') + ')', { method: 'DELETE', prefer: 'return=minimal' });
   const leftP = await svc('/rest/v1/profiles?select=id&email=like.' + tag + '*');
