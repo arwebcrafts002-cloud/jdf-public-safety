@@ -26,7 +26,7 @@
     var max = root.scrollHeight - window.innerHeight;
     bar.style.transform = 'scaleX(' + (max > 0 ? Math.min(1, y / max) : 0) + ')';
     if (header) header.classList.toggle('is-scrolled', y > 40);
-    if (sticky) sticky.classList.toggle('is-on', y > 520);
+    if (sticky) { var on = y > 520; sticky.classList.toggle('is-on', on); doc.body.classList.toggle('sticky-on', on); }
   }
   window.addEventListener('scroll', function () {
     if (!ticking) { ticking = true; requestAnimationFrame(onScroll); }
@@ -35,7 +35,7 @@
   /* ---------- Hero: static photo layer, one short fade-in ---- */
   var hero = $('.hero');
   if (hero) {
-    var bg = hero.style.backgroundImage;
+    var bg = getComputedStyle(hero).backgroundImage;   // computed, so phones get the small file chosen in css/site-shell.css
     if (bg && bg !== 'none') {
       var heroBg = doc.createElement('div');
       heroBg.className = 'x-hero-bg';
@@ -148,7 +148,7 @@
   if (!/donate|report-concern|contact/.test(location.pathname) && !$('.x-give') && !doc.body.hasAttribute('data-portal')) {
     sticky = doc.createElement('div');
     sticky.className = 'x-sticky';
-    sticky.innerHTML = '<a class="s-911" href="tel:911">Call 911</a><a class="s-hot" href="tel:2132600061">Hotline</a><a class="s-don" href="donate.html">Donate</a>';
+    sticky.innerHTML = '<a class="s-911" href="tel:911">Call 911</a><a class="s-hot" href="tel:2132600061">Hotline</a><a class="s-don" href="donate.html">Donate</a><a class="s-ask" href="#ask">Ask us</a>';
     doc.body.appendChild(sticky);
     doc.body.classList.add('has-sticky');   // css/widget.css lifts the Ask us button above the bar only when the bar exists
   }

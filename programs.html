@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Armed patrols, K-9 explosive detection, bicycle ambassadors, 24/7 dispatch, and added Shabbat and High Holiday coverage from JDF Public Safety.">
   <title>Programs | JDF Public Safety</title>
+  <!-- u:perf -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&display=swap">
+  <link rel="preload" as="image" href="images/sm/programs-collage-4.jpg" media="(max-width: 600px)" fetchpriority="high">
+  <link rel="preload" as="image" href="images/programs-collage-4.jpg?v=140" media="(min-width: 601px)" fetchpriority="high">
+  <!-- /u:perf -->
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/motion.css">
   <link rel="stylesheet" href="css/widget.css">
@@ -36,7 +43,7 @@
     <div class="container">
       <div class="navbar">
         <a href="index.html" class="brand" aria-label="JDF Public Safety, home">
-          <img src="images/icon-shield.png" alt="JDF Public Safety" class="brand-logo" width="72" height="72">
+          <img src="images/icon-shield.png" alt="JDF Public Safety" class="brand-logo" width="76" height="76" fetchpriority="high" decoding="async">
         </a>
 
         <nav class="main-nav" aria-label="Main navigation">
@@ -177,7 +184,7 @@
         <h2>Where you will see US</h2>
         <div class="grid two">
           <div class="program-card">
-            <img src="images/jdf-master-fleet.jpg?v=140" alt="JDF marked patrol vehicles">
+            <img src="images/jdf-master-fleet.jpg?v=140" alt="JDF marked patrol vehicles" srcset="images/sm/jdf-master-fleet.jpg 800w, images/jdf-master-fleet.jpg?v=140 1024w" sizes="(max-width: 700px) calc(100vw - 40px), (max-width: 1100px) 50vw, 560px" width="1024" height="576" loading="lazy" decoding="async">
             <div class="pc-body">
               <h3>Marked and unmarked responders</h3>
               <p>Visible uniformed responders deter. Unmarked responders observe and report. They are first responders, with medical training to treat people until help arrives.</p>
@@ -185,7 +192,7 @@
             </div>
           </div>
           <div class="program-card">
-            <img src="images/support-officer-vehicle.jpg?v=140" alt="Patrol Operations">
+            <img src="images/support-officer-vehicle.jpg?v=140" alt="Patrol Operations" srcset="images/sm/support-officer-vehicle.jpg 800w, images/support-officer-vehicle.jpg?v=140 1024w" sizes="(max-width: 700px) calc(100vw - 40px), (max-width: 1100px) 50vw, 560px" width="1024" height="576" loading="lazy" decoding="async">
             <div class="pc-body">
               <h3>Patrol Operations</h3>
               <p>Units cover every street in Zone 1, from the I-10 Freeway to Olympic Boulevard, between La Cienega and Roxbury, day and night.</p>
@@ -193,7 +200,7 @@
             </div>
           </div>
           <div class="program-card">
-            <img src="images/field-coordination-team.jpg?v=140" alt="JDF field supervisor coordinating institutional security support and emergency planning">
+            <img src="images/field-coordination-team.jpg?v=140" alt="JDF field supervisor coordinating institutional security support and emergency planning" srcset="images/sm/field-coordination-team.jpg 800w, images/field-coordination-team.jpg?v=140 1376w" sizes="(max-width: 700px) calc(100vw - 40px), (max-width: 1100px) 50vw, 560px" width="1376" height="768" loading="lazy" decoding="async">
             <div class="pc-body">
               <h3>Special Event Coverage</h3>
               <p>Supplemental units for Shabbat, the High Holidays and community events, with K-9 sweeps of the venue.</p>
@@ -201,7 +208,7 @@
             </div>
           </div>
           <div class="program-card">
-            <img src="images/advisory-board-room.jpg?v=140" alt="Security Advisory Board">
+            <img src="images/advisory-board-room.jpg?v=140" alt="Security Advisory Board" srcset="images/sm/advisory-board-room.jpg 800w, images/advisory-board-room.jpg?v=140 1376w" sizes="(max-width: 700px) calc(100vw - 40px), (max-width: 1100px) 50vw, 560px" width="1376" height="768" loading="lazy" decoding="async">
             <div class="pc-body">
               <h3>Security Advisory Board</h3>
               <p>Experienced professionals providing strategic guidance and oversight to continuously improve our security programs.</p>
@@ -252,7 +259,7 @@
     <div class="container">
       <div class="footer-top">
         <div class="footer-brand">
-          <a href="index.html" aria-label="JDF Public Safety, home"><img src="images/icon-shield.png" alt="JDF Public Safety" class="footer-logo" width="72" height="72" loading="lazy"></a>
+          <a href="index.html" aria-label="JDF Public Safety, home"><img src="images/icon-shield.png" alt="JDF Public Safety" class="footer-logo" width="72" height="72" loading="lazy" decoding="async"></a>
           <div class="footer-brand-text">
             <strong>JDF Public Safety</strong>
             <p>A public safety nonprofit serving Pico-Robertson and Beverlywood, Los Angeles.</p>
@@ -292,9 +299,9 @@
       </div>
     </div>
   </footer>
-  <script src="js/main.js"></script>
-  <script src="js/motion.js"></script>
-  <script src="js/widget.js"></script>
+  <script src="js/main.js" defer></script>
+  <script src="js/motion.js" defer></script>
+  <script src="js/widget.js" defer></script>
 
 </body>
 </html>

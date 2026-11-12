@@ -114,3 +114,13 @@
   .a-filters label, .a-filters input, .a-filters select { width: 100%; }
 }
 .p-table td input[readonly] { background: var(--slate-100); color: var(--slate-500); cursor: not-allowed; }
+
+/* Lane U: signed-out account screen and class list on phones */
+@media (max-width: 860px) {
+  .p-tabs button { min-height: 48px; display: flex; align-items: center; justify-content: center; }
+  .p-field input, .p-field select, .p-field textarea { font-size: 16px; min-height: 50px; }
+  .p-link { min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px; }
+  .p-grid { grid-template-columns: 1fr; }
+  .p-card { padding-left: 20px; padding-right: 20px; }
+  .p-scroll { -webkit-overflow-scrolling: touch; max-width: 100%; }
+}

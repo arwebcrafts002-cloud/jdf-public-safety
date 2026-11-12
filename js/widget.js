@@ -44,15 +44,22 @@
     panel.hidden = !yes;
     fab.setAttribute('aria-expanded', yes ? 'true' : 'false');
     root.classList.toggle('is-open', yes);
+    document.body.classList.toggle('w-open', yes);   // phones: the bottom bar steps aside while the help panel is open (css/site-shell.css)
     if (yes) setTimeout(function () { form.elements.message.focus(); }, 60); else fab.focus();
   }
   fab.addEventListener('click', function () { open(panel.hidden); });
   // QA L17: on phones the button covered the amount tiles of the donate form. Hide it while the form is in view.
-  var giveForm = document.getElementById('give');
-  if (giveForm && 'IntersectionObserver' in window) {
-    new IntersectionObserver(function (entries) {
-      root.classList.toggle('is-away', entries[0].isIntersecting);
-    }).observe(giveForm);
+  // Lane U: same for every page form (contact, report a concern, merch notify, account): the button steps away while a form is on screen,
+  // so it never sits on top of a field or a Send button.
+  var giveForm = document.getElementById('give');   // QA L17: the donate form
+  var pageForms = [].slice.call(document.querySelectorAll('form')).filter(function (f) { return !root.contains(f); });
+  if (pageForms.length && 'IntersectionObserver' in window) {
+    var onScreen = {};
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { onScreen[e.target.id || e.target.getAttribute('data-wf')] = e.isIntersecting; });
+      root.classList.toggle('is-away', Object.keys(onScreen).some(function (k) { return onScreen[k]; }));
+    });
+    pageForms.forEach(function (f, i) { if (!f.id) f.setAttribute('data-wf', 'f' + i); io.observe(f); });
   }
   root.querySelector('.w-x').addEventListener('click', function () { open(false); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) open(false); });

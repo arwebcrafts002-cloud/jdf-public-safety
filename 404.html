@@ -7,6 +7,11 @@
   <meta name="description" content="That page could not be found. In an emergency call 911. Return to the JDF Public Safety home page.">
   <meta name="robots" content="noindex">
   <!-- Served by Vercel for any unknown address, at any depth, so every path below starts with a slash. -->
+  <!-- u:perf -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&display=swap">
+  <!-- /u:perf -->
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/motion.css">
   <link rel="stylesheet" href="/css/widget.css">
@@ -24,7 +29,7 @@
     <div class="container">
       <div class="navbar">
         <a href="/index.html" class="brand" aria-label="JDF Public Safety, home">
-          <img src="/images/icon-shield.png" alt="JDF Public Safety" class="brand-logo" width="72" height="72">
+          <img src="/images/icon-shield.png" alt="JDF Public Safety" class="brand-logo" width="76" height="76" fetchpriority="high" decoding="async">
         </a>
 
         <nav class="main-nav" aria-label="Main navigation">
@@ -150,7 +155,7 @@
     <div class="container">
       <div class="footer-top">
         <div class="footer-brand">
-          <a href="/index.html" aria-label="JDF Public Safety, home"><img src="/images/icon-shield.png" alt="JDF Public Safety" class="footer-logo" width="72" height="72" loading="lazy"></a>
+          <a href="/index.html" aria-label="JDF Public Safety, home"><img src="/images/icon-shield.png" alt="JDF Public Safety" class="footer-logo" width="72" height="72" loading="lazy" decoding="async"></a>
           <div class="footer-brand-text">
             <strong>JDF Public Safety</strong>
             <p>A public safety nonprofit serving Pico-Robertson and Beverlywood, Los Angeles.</p>
@@ -190,8 +195,8 @@
       </div>
     </div>
   </footer>
-  <script src="/js/main.js"></script>
-  <script src="/js/motion.js"></script>
-  <script src="/js/widget.js"></script>
+  <script src="/js/main.js" defer></script>
+  <script src="/js/motion.js" defer></script>
+  <script src="/js/widget.js" defer></script>
 </body>
 </html>

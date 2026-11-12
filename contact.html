@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Contact | JDF Public Safety</title>
   <meta name="description" content="Contact JDF Public Safety about coverage, training, volunteering or giving. Public Safety Hotline: (213) 260-0061.">
+  <!-- u:perf -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&display=swap">
+  <link rel="preload" as="image" href="images/sm/report-officer-desk.jpg" media="(max-width: 600px)" fetchpriority="high">
+  <link rel="preload" as="image" href="images/report-officer-desk.jpg?v=140" media="(min-width: 601px)" fetchpriority="high">
+  <!-- /u:perf -->
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/motion.css">
   <link rel="stylesheet" href="css/widget.css">
@@ -36,7 +43,7 @@
     <div class="container">
       <div class="navbar">
         <a href="index.html" class="brand" aria-label="JDF Public Safety, home">
-          <img src="images/icon-shield.png" alt="JDF Public Safety" class="brand-logo" width="72" height="72">
+          <img src="images/icon-shield.png" alt="JDF Public Safety" class="brand-logo" width="76" height="76" fetchpriority="high" decoding="async">
         </a>
 
         <nav class="main-nav" aria-label="Main navigation">
@@ -183,11 +190,11 @@
               <div class="form-row two-col">
                 <div class="form-group">
                   <label for="contact-email">Email <span class="req" aria-hidden="true">*</span></label>
-                  <input type="email" id="contact-email" name="email" autocomplete="email" placeholder="your@email.com" required>
+                  <input type="email" id="contact-email" name="email" autocomplete="email" inputmode="email" placeholder="your@email.com" required>
                 </div>
                 <div class="form-group">
                   <label for="contact-phone">Phone <span class="optional">(optional)</span></label>
-                  <input type="tel" id="contact-phone" name="phone" autocomplete="tel" placeholder="(555) 000-0000">
+                  <input type="tel" id="contact-phone" name="phone" autocomplete="tel" inputmode="tel" placeholder="(555) 000-0000">
                 </div>
               </div>
 
@@ -229,7 +236,7 @@
     <div class="container">
       <div class="footer-top">
         <div class="footer-brand">
-          <a href="index.html" aria-label="JDF Public Safety, home"><img src="images/icon-shield.png" alt="JDF Public Safety" class="footer-logo" width="72" height="72" loading="lazy"></a>
+          <a href="index.html" aria-label="JDF Public Safety, home"><img src="images/icon-shield.png" alt="JDF Public Safety" class="footer-logo" width="72" height="72" loading="lazy" decoding="async"></a>
           <div class="footer-brand-text">
             <strong>JDF Public Safety</strong>
             <p>A public safety nonprofit serving Pico-Robertson and Beverlywood, Los Angeles.</p>
@@ -269,9 +276,9 @@
       </div>
     </div>
   </footer>
-  <script src="js/main.js"></script>
-  <script src="js/motion.js"></script>
-  <script src="js/widget.js"></script>
+  <script src="js/main.js" defer></script>
+  <script src="js/motion.js" defer></script>
+  <script src="js/widget.js" defer></script>
 
 </body>
 </html>
