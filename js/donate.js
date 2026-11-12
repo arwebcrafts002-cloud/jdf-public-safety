@@ -332,7 +332,7 @@
 
   function drawWallet() {
     var box = byId('d-wallet-btn');
-    JDFSquare.showWallet(state.method, totalCents(), box, function (token) { payWith(token, 'wallet'); }, function (m) { showPayError(m); })
+    JDFSquare.showWallet(state.method, totalCents(), box, function (token) { payWith(token, 'wallet', null, state.method); }, function (m) { showPayError(m); })
       .then(function (ok) {
         if (ok) return;
         walletIds = walletIds.filter(function (w) { return w !== state.method; });
@@ -545,10 +545,10 @@
   });
 
   /* Stores the intent, then sends the token. The amount sent is only a cross-check against what the server computes. */
-  function payWith(token, method, payload) {
+  function payWith(token, method, payload, wallet) {
     if (!busy) setBusy(true);
     return storeIntent(payload || data()).then(function (it) {
-      return JDFSquare.pay({ token: token, method: method, intentId: it.id, amount: totalCents() / 100 }).then(function (r) {
+      return JDFSquare.pay({ token: token, method: method, wallet: wallet, intentId: it.id, amount: totalCents() / 100 }).then(function (r) {
         window.location.href = 'thank-you.html?t=' + encodeURIComponent(r.token || it.token || '');
       });
     }).catch(payFail);

@@ -406,7 +406,8 @@ async function handler(req, res) {
   let recorded = true;
   try {
     const donorId = await upsertDonor(intent, result.customerId || (result.payment && result.payment.customer_id));
-    const feeCols = { fee_covered: price.fee > 0, fee_cents: price.fee, payment_method: price.method };
+    const walletId = /^(applepay|googlepay|cashapp)$/.test(String(body.wallet || '')) && price.method !== 'ach' ? body.wallet : null;   // which wallet the donor used (receipt label)
+    const feeCols = { fee_covered: price.fee > 0, fee_cents: price.fee, payment_method: walletId || price.method };
     const shared = {
       donor_id: donorId, donor_email: intent.email, is_anonymous: !!intent.is_anonymous,
       dedication_type: intent.dedication_type, dedication_name: intent.dedication_name, fund: intent.fund || 'general',

@@ -276,6 +276,7 @@
       amount: Number(opts.amount),
       intentId: opts.intentId,
       idempotencyKey: attemptKey,
+      wallet: /^(applepay|googlepay|cashapp)$/.test(opts.wallet || '') ? opts.wallet : undefined,
       page: location.pathname
     };
 
