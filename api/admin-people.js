@@ -10,10 +10,17 @@
  * confirmed. Only then does the action run, with the server's secret key (which never leaves this function).
  *
  * Actions
- *   list         filters: q, tags[], amount_min, amount_max (dollars), from, to (Los Angeles days), fund,
- *                sort, dir, limit, offset. Answers one page of the filtered, sorted list plus `total`.
+ *   list         filters: q, tags[], match ('any' or 'all', default 'all'), amount_min, amount_max (dollars),
+ *                from, to (Los Angeles days), fund, sort, dir, limit, offset. Answers one page of the filtered,
+ *                sorted list plus `total` and `tag_options` (every tag with how many people carry it).
+ *                emails[] (up to 15,000) keeps only those people: "Export selected" in the staff app.
  *                format: 'csv' answers with a CSV of the whole filtered list (limit and offset are ignored).
+ *                format: 'emails' answers { emails, total }: every matching address, for "select all matching".
  *                When a date range or fund is given, amounts and "has given" are measured inside that range.
+ *   tags.list    every staff tag in use with how many people carry it (suggestions for the profile tag editor)
+ *   tags.bulk    { op: 'add'|'remove', tags[] (1 to 10), emails[] (1 to 1,000) }  staff tags on many people
+ *                at once. More than 1,000 people is refused (the staff app sends 1,000 at a time). Audited
+ *                with counts only. Automatic tags (Donor, Member, ...) cannot be added.
  *   emails       { email, limit?, offset? }  email_sends rows sent to this person, newest first (date, template,
  *                subject, status) plus `total`; with limit, one page of them
  *   email.get    { id }     one sent email: saved html, or rebuilt from saved data, or "preview not available"
@@ -40,6 +47,12 @@ const EMAIL_RE = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]{2,}$/;
 const TZ = 'America/Los_Angeles';
 const PAGE_MAX = 200;
 const DERIVED = ['donor', 'monthly donor', 'founders club', 'member', 'class attendee', 'newsletter', 'alerts opt-in'];
+const MEMBER_TAGS = ['Member: approved', 'Member: pending', 'Member: blocked'];
+const BULK_MAX = 1000;        // people per tags.bulk call
+const BULK_TAGS_MAX = 10;     // tags per tags.bulk call
+const FILTER_TAGS_MAX = 20;   // tags in one list filter
+const LIST_EMAILS_MAX = 15000; // emails[] on list (Export selected); the same cap as a CSV
+const DELETE_CHUNK = 100;     // emails per DELETE request, so the address stays short
 
 class Refuse extends Error {
   constructor(status, code, extra) { super(code); this.status = status; this.code = code; this.extra = extra || {}; }
@@ -61,6 +74,46 @@ function hasTag(p, tag) {
   const t = lower(tag);
   if (!t) return true;
   return (p.tags || []).concat(p.staff_tags || []).some((x) => { const y = lower(x); return y === t || y.startsWith(t + ':') || y.startsWith(t + ' #'); });
+}
+
+/** Does this person carry the tags? match 'any': at least one of them; anything else: every one. No tags: yes. */
+function matchTags(p, tags, match) {
+  if (!tags || !tags.length) return true;
+  return match === 'any' ? tags.some((t) => hasTag(p, t)) : tags.every((t) => hasTag(p, t));
+}
+
+/** Tags set automatically from the data (Donor, Member: approved, Founders Club #3, ...) cannot be added by staff. */
+function isAutomatic(tag) {
+  return DERIVED.includes(lower(tag).split(':')[0].replace(/ #.*$/, ''));
+}
+
+/** Clean a list of staff tags: each one through cleanTag, blanks dropped, one of each (letter case ignored, first spelling kept). */
+function cleanTagList(list) {
+  const seen = new Set(), out = [];
+  for (const v of Array.isArray(list) ? list : []) {
+    const t = cleanTag(v);
+    if (!t || seen.has(lower(t))) continue;
+    seen.add(lower(t)); out.push(t);
+  }
+  return out;
+}
+
+/**
+ * Every tag a filter can use, with how many people carry it (the same matching as the filter):
+ * the automatic tags (as in DERIVED, plus the three member statuses), then every staff tag, A to Z.
+ * [{ value, count, auto }]
+ */
+function tagOptions(people) {
+  const staff = Array.from(new Set(people.flatMap((p) => p.staff_tags || []))).sort((a, b) => lower(a).localeCompare(lower(b)) || (a < b ? -1 : 1));
+  const values = DERIVED.slice(0, 4).concat(MEMBER_TAGS, DERIVED.slice(4));
+  const lists = people.map((p) => (p.tags || []).concat(p.staff_tags || []).map(lower));
+  const count = (v) => {
+    const t = lower(v);
+    let n = 0;
+    for (const l of lists) if (l.some((y) => y === t || y.startsWith(t + ':') || y.startsWith(t + ' #'))) n++;
+    return n;
+  };
+  return values.map((v) => ({ value: v, count: count(v), auto: true })).concat(staff.map((v) => ({ value: v, count: count(v), auto: false })));
 }
 
 function laDay(iso) {
@@ -114,8 +167,9 @@ function filterPeople(people, f, rng) {
   const max = f.amount_max === '' || f.amount_max == null ? null : Math.round(Number(f.amount_max) * 100);
   let out = people.map((p) => (rng ? Object.assign({}, p, { range_cents: (rng[p.email] || {}).cents || 0, range_gifts: (rng[p.email] || {}).count || 0 }) : p));
   out = out.filter((p) => {
+    if (f.emails && !f.emails.has(p.email) && !(p.merged_from || []).some((e) => f.emails.has(e))) return false;
     if (!AT.matches(f.q, p.email, p.name, p.phone, (p.staff_tags || []).join(' '), (p.merged_from || []).join(' '))) return false;
-    if (!tags.every((t) => hasTag(p, t))) return false;
+    if (!matchTags(p, tags, f.match)) return false;
     if (f.status && f.status !== 'all' && (f.status === 'none' ? !!p.member_status : p.member_status !== f.status)) return false;
     if (f.first_from && (!p.first_gift_at || laDay(p.first_gift_at) < f.first_from)) return false;   // new donors: first gift on or after this day
     if (rng && !p.range_gifts) return false;
@@ -181,23 +235,41 @@ async function allGiftsWithKeys(ctx, f) {
 }
 
 /* ------------------------------------------------------------------ actions */
-async function list(ctx, b) {
+/** The list filters from a request body. Tags: tags[] (or one `tag`), up to 20; match 'any' or 'all' (the default). */
+function listFilters(b) {
   const f = {
-    q: typeof b.q === 'string' ? b.q.slice(0, 100) : '', tags: Array.isArray(b.tags) ? b.tags.map(String).slice(0, 10) : (b.tag ? [String(b.tag)] : []),
+    q: typeof b.q === 'string' ? b.q.slice(0, 100) : '',
+    tags: (Array.isArray(b.tags) ? b.tags : (b.tag ? [b.tag] : [])).map((t) => String(t == null ? '' : t).trim().slice(0, 60)).filter(Boolean).slice(0, FILTER_TAGS_MAX),
+    match: b.match === 'any' ? 'any' : 'all',
     amount_min: b.amount_min, amount_max: b.amount_max, fund: typeof b.fund === 'string' ? b.fund.slice(0, 30) : '',
     sort: b.sort, dir: b.dir, status: typeof b.status === 'string' ? b.status.slice(0, 20) : '',
   };
   f.from = /^\d{4}-\d{2}-\d{2}$/.test(String(b.from || '')) ? b.from : '';
   f.to = /^\d{4}-\d{2}-\d{2}$/.test(String(b.to || '')) ? b.to : '';
   f.first_from = /^\d{4}-\d{2}-\d{2}$/.test(String(b.first_from || '')) ? b.first_from : '';
+  // emails[]: only these people ("Export selected"). An empty list selects nobody.
+  if (Array.isArray(b.emails)) {
+    if (b.emails.length > LIST_EMAILS_MAX) throw new Refuse(413, 'too_many_rows');
+    f.emails = new Set(b.emails.map(normEmail).filter(Boolean));
+  }
+  return f;
+}
+
+async function list(ctx, b) {
+  const f = listFilters(b);
   const people = await ctx.db.restAll('people?select=*&order=email', 100000);
   const rng = (f.from || f.to || f.fund) ? rangeTotals(await allGiftsWithKeys(ctx, f), f) : null;
   const rows = filterPeople(people, f, rng);
 
   if (b.format === 'csv') {
-    if (rows.length > 15000) throw new Refuse(413, 'too_many_rows');
-    await audit(ctx, 'people.export', null, { count: rows.length, filtered: !!(f.q || f.status || f.first_from || f.tags.length || f.from || f.to || f.fund || f.amount_min || f.amount_max) });
+    if (rows.length > LIST_EMAILS_MAX) throw new Refuse(413, 'too_many_rows');
+    await audit(ctx, 'people.export', null, { count: rows.length, selected: !!f.emails, filtered: !!(f.q || f.status || f.first_from || f.tags.length || f.from || f.to || f.fund || f.amount_min || f.amount_max) });
     return { csv: AT.toCsv(CSV_COLUMNS, rows), filename: 'jdf-people-' + new Date().toISOString().slice(0, 10) + '.csv', count: rows.length };
+  }
+  // Every matching address and nothing else: the staff app's "select all that match", taken when a bulk action starts.
+  if (b.format === 'emails') {
+    if (rows.length > LIST_EMAILS_MAX) throw new Refuse(413, 'too_many_rows');
+    return { emails: rows.map((p) => p.email), total: rows.length };
   }
   // One page of the filtered, sorted list (an offset past the end moves to the last page); totals cover every match.
   const page = AT.pageOf(rows, b, { def: 100, max: PAGE_MAX });
@@ -206,9 +278,10 @@ async function list(ctx, b) {
     rows: page.rows.map((p) => Object.assign({}, p, { note: undefined, has_note: !!p.note })),
     total: page.total, offset: page.offset, limit: page.limit,
     totals: { people: rows.length, lifetime_cents: sum((p) => p.lifetime_cents), range_cents: rng ? sum((p) => p.range_cents) : null, monthly_cents: sum((p) => p.active_monthly_cents) },
-    ranged: !!rng,
+    ranged: !!rng, match: f.match,
     all_tags: DERIVED.slice(),
     staff_tags: Array.from(new Set(people.flatMap((p) => p.staff_tags || []))).sort(),
+    tag_options: tagOptions(people),
   };
 }
 
@@ -307,11 +380,111 @@ async function emailGet(ctx, b) {
   return Object.assign(meta, { available: false, source: 'none', html: '', note: NO_PREVIEW });
 }
 
+/**
+ * What a bulk tag change will do, worked out from the people list before anything is written (pure).
+ *   op      'add' | 'remove'
+ *   tags    cleaned staff tags (cleanTagList)
+ *   emails  normalized addresses from the request
+ *   people  [{ email, staff_tags }] from the people view (email is the person's canonical address)
+ *   merges  [{ from_email, into_email }]
+ * An address that was joined into another profile counts as that profile. Letter case is ignored when comparing
+ * tags: adding "board contact" where "Board contact" already exists uses the existing spelling, and removing
+ * "VIP" also removes "vip". Returns { tags, people, changed, rows (add: new rows), already (add), del (remove:
+ * { emails, tags } to delete), removed (remove), not_had (remove), not_found }.
+ */
+function planBulk(op, tags, emails, people, merges) {
+  const alias = {};
+  (merges || []).forEach((m) => { alias[m.from_email] = m.into_email; });
+  const byEmail = new Map(people.map((p) => [p.email, p]));
+  const keys = Array.from(new Set(emails.map((e) => alias[e] || e)));
+  const found = keys.filter((k) => byEmail.has(k));
+  const out = { tags: tags.slice(), people: found.length, changed: 0, not_found: keys.length - found.length };
+  if (op === 'add') {
+    const spelling = new Map();
+    people.forEach((p) => (p.staff_tags || []).forEach((t) => { if (!spelling.has(lower(t))) spelling.set(lower(t), t); }));
+    out.tags = tags.map((t) => spelling.get(lower(t)) || t);
+    out.rows = []; out.already = 0;
+    for (const k of found) {
+      const have = new Set((byEmail.get(k).staff_tags || []).map(lower));
+      let n = 0;
+      for (const t of out.tags) { if (have.has(lower(t))) out.already++; else { out.rows.push({ email: k, tag: t }); n++; } }
+      if (n) out.changed++;
+    }
+    return out;
+  }
+  const want = new Set(tags.map(lower)), delEmails = [], delTags = new Set();
+  out.removed = 0; out.not_had = 0;
+  for (const k of found) {
+    const hit = (byEmail.get(k).staff_tags || []).filter((t) => want.has(lower(t)));
+    const hitLower = new Set(hit.map(lower));
+    out.not_had += tags.filter((t) => !hitLower.has(lower(t))).length;
+    if (!hit.length) continue;
+    out.removed += hit.length; out.changed++;
+    hit.forEach((t) => delTags.add(t));
+    // Rows can still sit under an address that was joined into this profile: delete those too.
+    delEmails.push(k);
+    for (const from of Object.keys(alias)) if (alias[from] === k) delEmails.push(from);
+  }
+  out.del = { emails: delEmails, tags: Array.from(delTags) };
+  return out;
+}
+
+/** Every staff tag in use, A to Z, with how many people carry it: the suggestions in the profile tag editor. */
+async function tagsList(ctx) {
+  const rows = await ctx.db.restAll('people_tags?select=email,tag&order=tag,email', 100000);
+  const by = new Map();
+  for (const r of rows) {
+    const t = String(r.tag || '');
+    if (!t) continue;
+    if (!by.has(t)) by.set(t, new Set());
+    by.get(t).add(lower(r.email));
+  }
+  const tags = Array.from(by.keys()).sort((a, b) => lower(a).localeCompare(lower(b)) || (a < b ? -1 : 1));
+  return { tags: tags.map((t) => ({ value: t, count: by.get(t).size, auto: false })) };
+}
+
+/** Staff tags on many people at once: { op: 'add'|'remove', tags[], emails[] }. At most 1,000 people per call. */
+async function tagsBulk(ctx, b) {
+  const op = b.op === 'add' || b.op === 'remove' ? b.op : '';
+  if (!op) throw new Refuse(400, 'bad_request');
+  if (!Array.isArray(b.tags) || b.tags.length > BULK_TAGS_MAX) throw new Refuse(400, 'too_many_tags', { max: BULK_TAGS_MAX });
+  const tags = cleanTagList(b.tags);
+  if (!tags.length) throw new Refuse(400, 'bad_tag');
+  if (op === 'add' && tags.some(isAutomatic)) throw new Refuse(400, 'tag_is_automatic');
+  if (!Array.isArray(b.emails) || !b.emails.length) throw new Refuse(400, 'no_people');
+  if (b.emails.length > BULK_MAX) throw new Refuse(413, 'too_many_people', { max: BULK_MAX });
+  const emails = Array.from(new Set(b.emails.map(normEmail).filter(Boolean)));
+  const invalid = b.emails.length - b.emails.map(normEmail).filter(Boolean).length;
+
+  const [people, merges] = await Promise.all([
+    ctx.db.restAll('people?select=email,staff_tags&order=email', 100000),
+    ctx.db.restAll('people_merges?select=from_email,into_email&order=from_email', 100000),
+  ]);
+  const plan = planBulk(op, tags, emails, people, merges);
+  if (op === 'add') {
+    const rows = plan.rows.map((r) => ({ email: r.email, tag: r.tag, created_by: ctx.staff.id }));
+    for (let i = 0; i < rows.length; i += 1000) {
+      await ctx.db.rest('people_tags?on_conflict=email,tag', { method: 'POST', prefer: 'resolution=ignore-duplicates,return=minimal', body: rows.slice(i, i + 1000) });
+    }
+  } else if (plan.del.emails.length) {
+    for (let i = 0; i < plan.del.emails.length; i += DELETE_CHUNK) {
+      const chunk = plan.del.emails.slice(i, i + DELETE_CHUNK);
+      await ctx.db.rest('people_tags?email=in.' + encodeURIComponent(inList(chunk)) + '&tag=in.' + encodeURIComponent(inList(plan.del.tags)), { method: 'DELETE', prefer: 'return=minimal' });
+    }
+  }
+  const result = op === 'add'
+    ? { op, tags: plan.tags, people: plan.people, changed: plan.changed, added: plan.rows.length, already: plan.already, not_found: plan.not_found, invalid }
+    : { op, tags: plan.tags, people: plan.people, changed: plan.changed, removed: plan.removed, not_had: plan.not_had, not_found: plan.not_found, invalid };
+  // One audit row per call: the tags and the counts, never the addresses (people_tags.created_by records who added each tag).
+  await audit(ctx, 'people.tags_bulk', null, { op, tags: plan.tags, people: plan.people, changed: plan.changed, rows: op === 'add' ? plan.rows.length : plan.removed, not_found: plan.not_found + invalid });
+  return result;
+}
+
 async function tagAdd(ctx, b) {
   const key = await keyOf(ctx, b.email);
   const tag = cleanTag(b.tag);
   if (!tag) throw new Refuse(400, 'bad_tag');
-  if (DERIVED.includes(lower(tag).split(':')[0].replace(/ #.*$/, ''))) throw new Refuse(400, 'tag_is_automatic');
+  if (isAutomatic(tag)) throw new Refuse(400, 'tag_is_automatic');
   await ctx.db.rest('people_tags?on_conflict=email,tag', { method: 'POST', prefer: 'resolution=ignore-duplicates,return=minimal', body: { email: key, tag, created_by: ctx.staff.id } });
   await audit(ctx, 'people.tag_add', key, { tag });
   return { email: key, tag };
@@ -371,7 +544,7 @@ async function revealSet(ctx, b) {
 }
 
 const ACTIONS = {
-  list, get, emails: emailsList, 'email.get': emailGet, 'tag.add': tagAdd, 'tag.remove': tagRemove, 'note.save': noteSave, merge, unmerge,
+  list, get, emails: emailsList, 'email.get': emailGet, 'tag.add': tagAdd, 'tag.remove': tagRemove, 'tags.bulk': tagsBulk, 'tags.list': tagsList, 'note.save': noteSave, merge, unmerge,
   'reveal.get': revealGet, 'reveal.set': revealSet,
 };
 
@@ -410,4 +583,5 @@ async function handler(req, res, opts) {
 }
 
 module.exports = handler;
-module.exports.lib = { sentTo, NO_PREVIEW, normEmail, cleanTag, inList, hasTag, netCents, rangeTotals, filterPeople, CSV_COLUMNS, ACTIONS, laDay, DERIVED };
+module.exports.lib = { sentTo, NO_PREVIEW, normEmail, cleanTag, inList, hasTag, netCents, rangeTotals, filterPeople, CSV_COLUMNS, ACTIONS, laDay, DERIVED,
+  matchTags, isAutomatic, cleanTagList, tagOptions, planBulk, listFilters, BULK_MAX, BULK_TAGS_MAX, MEMBER_TAGS };
