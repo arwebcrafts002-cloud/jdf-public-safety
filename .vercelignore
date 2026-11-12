@@ -14,3 +14,5 @@ tools/
 package-lock.json
 emails/
 images/logo/src/
+tests/
+qa-out/
