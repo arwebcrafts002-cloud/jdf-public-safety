@@ -63,7 +63,7 @@ for (const p of PAGES) {
   ok(strip(hf(head)) === strip(hf(fs.readFileSync(`${p}.html`, 'utf8'))), `${p}: header/footer/head changed`);
 }
 // assets exist
-for (const f of ['favicon.ico','favicon.svg','apple-touch-icon.png','images/og-share.jpg','images/logo/jdf-icon.svg','images/logo/jdf-icon-onecolor.svg','images/logo/jdf-icon-white-on-navy.svg','images/logo/jdf-lockup.svg','images/logo/jdf-shield-full-466.png','images/logo/jdf-email-header.png','css/brand.css','docs/BRAND.md','docs/lanes/D-header.md']) ok(fs.existsSync(f), `missing ${f}`);
+for (const f of ['favicon.ico','favicon-32.png','site.webmanifest','apple-touch-icon.png','images/og-share.jpg','images/logo/jdf-icon.svg','images/logo/jdf-icon-onecolor.svg','images/logo/jdf-icon-white-on-navy.svg','images/logo/jdf-lockup.svg','images/logo/jdf-shield-full-466.png','images/logo/jdf-email-header.png','css/brand.css','docs/BRAND.md','docs/lanes/D-header.md']) ok(fs.existsSync(f), `missing ${f}`);
 // image dimensions
 const png = f => { const b = fs.readFileSync(f); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
 ok(png('apple-touch-icon.png').join() === '180,180', 'apple-touch-icon size');
