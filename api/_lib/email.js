@@ -423,6 +423,16 @@ function missingTags(campaign) {
   return tagsOf(text).filter((t) => !SYSTEM_TAGS.has(t) && !String(merge[t] == null ? '' : merge[t]).trim());
 }
 
+/** Bracketed "[Placeholder ...]" / "[Tax-deductibility ...]" notes still in a template (after any email_templates override).
+ *  A campaign with any of these left is not allowed to go to the real audience. */
+async function findPlaceholders(name) {
+  const def = T.templates[name];
+  if (!def) return [];
+  const ov = (await loadOverrides())[name] || {};
+  const src = (ov.html && String(ov.html).trim()) ? ov.html : def.html;
+  return Array.from(new Set((src.match(/\[(?:Placeholder|Tax-deductibility|Mailing address)[^\]]*\]/g) || []).map((x) => x.slice(0, 160))));
+}
+
 /** Count of people a campaign would reach right now: confirmed and not unsubscribed. */
 async function confirmedCount() {
   const r = await sb('/rest/v1/subscribers?select=id&status=eq.confirmed&unsubscribed_at=is.null&limit=1', { prefer: 'count=exact' });
@@ -544,7 +554,7 @@ function htmlPage(title, bodyHtml) {
 module.exports = {
   sendTemplate, renderTemplate, htmlToText, markdownToHtml, personalizeBody, templateNames, tagsOf, defaultSubject,
   startSubscription, requireStaff, loadOverrides,
-  runCampaign, claimCampaign, releaseCampaign, campaignTotals, confirmedCount, missingTags, htmlPage, SYSTEM_TAGS,
+  runCampaign, findPlaceholders, claimCampaign, releaseCampaign, campaignTotals, confirmedCount, missingTags, htmlPage, SYSTEM_TAGS,
   // building blocks used by the email-* endpoints
   sb, sbHeaders, resendPost, logSend, subscriberByEmail, marketingHeaders, unsubscribeUrl, confirmUrl, validToken, token,
   escapeHtml, validEmail, oneLine, safeUrl, fill, dropEmptyRows,

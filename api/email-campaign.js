@@ -133,6 +133,8 @@ module.exports = async (req, res) => {
       const missing = E.missingTags(c);
       if (missing.length) return fail(409, 'unfilled_tags', { missing });
       if (!c.subject || !c.body_md.trim()) return fail(409, 'empty_campaign');
+      const holes = await E.findPlaceholders(c.template);
+      if (holes.length) return fail(409, 'template_placeholders', { placeholders: holes });
       const n = await E.confirmedCount();
       if (n == null) return fail(502, 'db_error');
       if (n === 0) return fail(409, 'no_confirmed_subscribers');
