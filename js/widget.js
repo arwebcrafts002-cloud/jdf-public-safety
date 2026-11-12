@@ -18,11 +18,11 @@
   var root = document.createElement('div');
   root.className = 'w-root';
   root.innerHTML =
-    '<button class="w-fab" type="button" aria-expanded="false" aria-controls="w-panel">' +
-      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.800 7L4 20l1.200-4.600A8 8 0 1 1 21 12Z"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.700.300-1 .800-1 1.500M12 16.500h.010"/></svg>' +
-      '<span>Ask us</span></button>' +
+    '<button class="w-fab" type="button" aria-expanded="false" aria-controls="w-panel" aria-label="Chat with us">' +
+      '<span class="w-fab-label">Chat with us</span>' +
+      '<span class="w-avatar"><img src="/images/dispatch-avatar.jpg" alt="" width="60" height="60"><i aria-hidden="true"></i></span></button>' +
     '<section class="w-panel" id="w-panel" role="dialog" aria-label="Ask JDF a question" hidden>' +
-      '<header><div><b>Ask us a question</b><small>We reply by email.</small></div><button type="button" class="w-x" aria-label="Close">&times;</button></header>' +
+      '<header><span class="w-avatar w-avatar-sm"><img src="/images/dispatch-avatar.jpg" alt="" width="40" height="40"></span><div><b>Chat with us</b><small>Ask a question. We reply by email.</small></div><button type="button" class="w-x" aria-label="Close">&times;</button></header>' +
       '<p class="w-911">Not for emergencies. For an emergency call <a href="tel:911">911</a>, then the hotline <a href="tel:2132600061">(213) 260-0061</a>.</p>' +
       '<form novalidate>' +
         '<label for="w-topic">Topic</label><select id="w-topic" name="topic">' + TOPICS.map(function (t) { return '<option>' + t + '</option>'; }).join('') + '</select>' +
