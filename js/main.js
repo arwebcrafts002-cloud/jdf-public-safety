@@ -68,6 +68,47 @@
       dropdown.classList.remove('is-open');
       toggle.setAttribute('aria-expanded', 'false');
     });
+
+    // Keyboard: Down arrow opens and moves into the list, Escape closes and returns to the button,
+    // tabbing out of the dropdown closes it.
+    toggle.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        dropdown.classList.add('is-open');
+        toggle.setAttribute('aria-expanded', 'true');
+        var first = dropdown.querySelector('.dropdown-link');
+        if (first) first.focus();
+      }
+    });
+    dropdown.addEventListener('keydown', function (e) {
+      var links = Array.prototype.slice.call(dropdown.querySelectorAll('.dropdown-link'));
+      var i = links.indexOf(document.activeElement);
+      if (e.key === 'Escape') {
+        dropdown.classList.remove('is-open');
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.focus();
+      } else if (e.key === 'ArrowDown' && i > -1) {
+        e.preventDefault(); (links[i + 1] || links[0]).focus();
+      } else if (e.key === 'ArrowUp' && i > -1) {
+        e.preventDefault(); (i === 0 ? toggle : links[i - 1]).focus();
+      }
+    });
+    dropdown.addEventListener('focusout', function (e) {
+      if (!dropdown.contains(e.relatedTarget)) {
+        dropdown.classList.remove('is-open');
+        toggle.setAttribute('aria-expanded', 'false');
+      }
+    });
+  });
+
+  // Mobile drawer: Escape closes it.
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && hamburger && mobileNav && mobileNav.classList.contains('open')) {
+      mobileNav.classList.remove('open');
+      hamburger.classList.remove('open');
+      hamburger.setAttribute('aria-expanded', 'false');
+      hamburger.focus();
+    }
   });
 
   document.addEventListener('click', function (e) {

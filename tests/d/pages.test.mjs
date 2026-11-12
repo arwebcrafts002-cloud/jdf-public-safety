@@ -59,14 +59,36 @@ has('report-concern.html', /Secure and confidential/, 'report-concern: secure');
 has('contact.html', /Secure and confidential/, 'contact: secure');
 has('operational-models.html', /Every alternative covers a piece/, 'op-models: alternatives');
 has('advisory-board.html', /OUR ADVISORY BOARD/, 'advisory-board: content restored');
-// header/footer unchanged vs HEAD
-import { execSync } from 'node:child_process';
-const hf = h => h.slice(0, h.indexOf('<main')) + h.slice(h.indexOf('</main>'));
-for (const p of PAGES) {
-  const head = execSync(`git show HEAD:${p}.html`, { encoding: 'utf8' });
-  const strip = x => x.replace(/\s+/g, ' ');
-  ok(strip(hf(head)) === strip(hf(fs.readFileSync(`${p}.html`, 'utf8'))), `${p}: header/footer/head changed`);
+// Lane P: shared public header and footer. Same on every public page; checks the new shell.
+const ALL = fs.readdirSync('.').filter(f => f.endsWith('.html') && !/^admin/.test(f) && !['account.html', 'trainings.html'].includes(f));
+const grab = (h, a, z) => h.slice(h.indexOf(a), h.indexOf(z) + z.length).replace(/\s+/g, ' ').replace(/(href|src)="\//g, '$1="');
+const ref = fs.readFileSync('index.html', 'utf8');
+const refHeader = grab(ref, '<a class="skip-link"', '</header>'), refFooter = grab(ref, '<footer class="site-footer">', '</footer>');
+ok(ALL.length >= 17 && ALL.includes('404.html'), 'public page list includes 404');
+for (const f of ALL) {
+  const h = fs.readFileSync(f, 'utf8');
+  const hd = grab(h, '<a class="skip-link"', '</header>');
+  ok(hd === refHeader, `${f}: header differs from the shared header`);
+  ok(grab(h, '<footer class="site-footer">', '</footer>') === refFooter, `${f}: footer differs from the shared footer`);
+  ok(/rel="stylesheet" href="\/?css\/site-shell\.css/.test(h.slice(0, h.indexOf('</head>'))), `${f}: site-shell.css not linked in head`);
+  ok(h.indexOf('site-shell.css') > h.indexOf('css/style.css'), `${f}: site-shell.css must come after style.css`);
+  ok(/class="brand-logo"/.test(hd) && /images\/icon-shield\.png/.test(hd.slice(hd.indexOf('class="brand"'), hd.indexOf('</a>', hd.indexOf('class="brand"')))), `${f}: header logo is not icon-shield.png`);
+  ok(!/Prepared\. Vigilant\. United\./.test(hd), `${f}: tagline still next to the logo`);
+  ok(/href="(\/)?account\.html"[^>]*>Sign in</.test(hd), `${f}: Sign in link missing`);
+  ok(/class="main-nav"[\s\S]*merch\.html/.test(hd), `${f}: Merch not in the header menu`);
+  ok(/class="top-cta">Donate</.test(hd) && (hd.match(/class="top-cta"/g) || []).length === 2, `${f}: exactly one Donate button style expected (bar + drawer)`);
+  ok(/class="mobile-nav"[^>]*>\s*<a href="tel:911" class="mobile-911">/.test(hd), `${f}: drawer must open with the 911 item`);
+  ok(/class="skip-link"/.test(hd) && /aria-expanded="false"/.test(hd), `${f}: skip link or aria-expanded missing`);
+  ok(!/x-ticker/.test(h) && !/marquee/i.test(h), `${f}: ticker present`);
+  ok(!/Initiatives/.test(hd), `${f}: unclear 'Initiatives' label back`);
+  ok(!/—|&mdash;/.test(hd + refFooter), `${f}: em dash in shell`);
 }
+const shell = fs.readFileSync('css/site-shell.css', 'utf8');
+const m911 = shell.match(/\.nav-911[^{]*\{[^}]*\}/g) || [];
+ok(m911.length > 0 && !m911.some(r => /infinite|animation:\s*(?!none)/.test(r)), 'no infinite animation on the 911 element');
+ok(/\.x-ticker[^{]*\{[^}]*display:\s*none/.test(shell), 'ticker hidden in css as a backstop');
+ok(!/ticker|marquee/i.test(fs.readFileSync('js/motion.js', 'utf8')), 'motion.js has no ticker code');
+ok(fs.existsSync('images/icon-shield.png'), 'icon-shield.png exists');
 // assets exist
 for (const f of ['favicon.ico','favicon-32.png','site.webmanifest','apple-touch-icon.png','images/og-share.jpg','images/logo/jdf-icon.svg','images/logo/jdf-icon-onecolor.svg','images/logo/jdf-icon-white-on-navy.svg','images/logo/jdf-lockup.svg','images/logo/jdf-shield-full-466.png','images/logo/jdf-email-header.png','css/brand.css','docs/BRAND.md','docs/lanes/D-header.md']) ok(fs.existsSync(f), `missing ${f}`);
 // image dimensions

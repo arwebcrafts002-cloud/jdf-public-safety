@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/motion.css">
   <link rel="stylesheet" href="css/widget.css">
+  <link rel="stylesheet" href="css/site-shell.css?v=1">
   <!-- seo -->
   <link rel="canonical" href="https://www.lajdf.com/advisory-board">
   <meta property="og:type" content="website">
@@ -34,138 +35,93 @@
   <header class="site-header">
     <div class="container">
       <div class="navbar">
-        <a href="index.html" class="brand" aria-label="JDF Public Safety Home">
-        <img src="images/jdf-official-badge.png?v=140" alt="JDF Public Safety" class="brand-logo" width="74" height="74">
-        <div class="brand-text">
-          <strong>JDF Public Safety</strong>
-          <span>Prepared. Vigilant. United.</span>
-        </div>
-      </a>
+        <a href="index.html" class="brand" aria-label="JDF Public Safety, home">
+          <img src="images/icon-shield.png" alt="JDF Public Safety" class="brand-logo" width="72" height="72">
+        </a>
 
         <nav class="main-nav" aria-label="Main navigation">
           <a href="index.html" class="nav-item">Home</a>
-          <a href="about.html" class="nav-item">About</a>
-
-          <!-- Operations Dropdown -->
           <div class="nav-dropdown">
-            <button class="dropdown-toggle" type="button" aria-expanded="false">
-              <span>Operations</span>
-              <svg class="dropdown-chevron" width="10" height="6" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
+            <button class="dropdown-toggle" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="menu-1">
+              <span>About</span>
+              <svg class="dropdown-chevron" width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
-            <div class="dropdown-menu">
-              <a href="operational-models.html" class="dropdown-link">
-                <span class="dropdown-title">Operational Models</span>
-                <span class="dropdown-desc">Framework for community defense &amp; response</span>
-              </a>
-              <a href="operational-procedures.html" class="dropdown-link">
-                <span class="dropdown-title">911 Comes First</span>
-                <span class="dropdown-desc">How JDF escalates to 911 and LAPD</span>
-              </a>
-              <a href="training.html" class="dropdown-link">
-                <span class="dropdown-title">Training &amp; Preparedness</span>
-                <span class="dropdown-desc">Situational awareness &amp; emergency skills</span>
-              </a>
+            <div class="dropdown-menu" id="menu-1">
+              <a href="about.html" class="dropdown-link"><span class="dropdown-title">About</span><span class="dropdown-desc">Who we are and who we serve</span></a>
+              <a href="operational-procedures.html" class="dropdown-link"><span class="dropdown-title">911 Comes First</span><span class="dropdown-desc">How JDF escalates to 911 and LAPD</span></a>
+              <a href="operational-models.html" class="dropdown-link"><span class="dropdown-title">Operational Models</span><span class="dropdown-desc">How community response is organized</span></a>
+              <a href="advisory-board.html" class="dropdown-link"><span class="dropdown-title">Advisory Board</span><span class="dropdown-desc">Professional guidance and oversight</span></a>
+              <a href="technology.html" class="dropdown-link"><span class="dropdown-title">Technology</span><span class="dropdown-desc">Dispatch, intel and early warning</span></a>
             </div>
           </div>
-
-          <!-- Initiatives Dropdown -->
           <div class="nav-dropdown">
-            <button class="dropdown-toggle" type="button" aria-expanded="false">
-              <span>Initiatives</span>
-              <svg class="dropdown-chevron" width="10" height="6" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
+            <button class="dropdown-toggle" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="menu-2">
+              <span>Programs</span>
+              <svg class="dropdown-chevron" width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
-            <div class="dropdown-menu">
-              <a href="programs.html" class="dropdown-link">
-                <span class="dropdown-title">Programs</span>
-                <span class="dropdown-desc">Comprehensive community security initiatives</span>
-              </a>
-              <a href="technology.html" class="dropdown-link">
-                <span class="dropdown-title">Technology &amp; Intelligence</span>
-                <span class="dropdown-desc">24/7 dispatch, intel and early warning</span>
-              </a>
+            <div class="dropdown-menu" id="menu-2">
+              <a href="programs.html" class="dropdown-link"><span class="dropdown-title">Programs</span><span class="dropdown-desc">Everything JDF runs for the community</span></a>
+              <a href="training.html" class="dropdown-link"><span class="dropdown-title">Classes &amp; Training</span><span class="dropdown-desc">Preparedness and self-defense classes</span></a>
+              <a href="community-network.html" class="dropdown-link"><span class="dropdown-title">Community &amp; Partners</span><span class="dropdown-desc">Synagogues, schools and partners</span></a>
             </div>
           </div>
-
-          <!-- Community Dropdown (Streamlined) -->
           <div class="nav-dropdown">
-            <button class="dropdown-toggle" type="button" aria-expanded="false">
-              <span>Community</span>
-              <svg class="dropdown-chevron" width="10" height="6" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
+            <button class="dropdown-toggle" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="menu-3">
+              <span>Get Involved</span>
+              <svg class="dropdown-chevron" width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
-            <div class="dropdown-menu">
-              <a href="community-network.html" class="dropdown-link">
-                <span class="dropdown-title">Community &amp; Partners</span>
-                <span class="dropdown-desc">Synagogues, schools, institutions &amp; coalition partners</span>
-              </a>
-              <a href="advisory-board.html" class="dropdown-link">
-                <span class="dropdown-title">Advisory Board</span>
-                <span class="dropdown-desc">Strategic guidance &amp; professional oversight</span>
-              </a>
-              <a href="founders.html" class="dropdown-link">
-                <span class="dropdown-title">Founders Club</span>
-                <span class="dropdown-desc">Twenty founding seats for the first founding donors</span>
-              </a>
+            <div class="dropdown-menu" id="menu-3">
+              <a href="donate.html" class="dropdown-link"><span class="dropdown-title">Donate</span><span class="dropdown-desc">Fund patrols, training and equipment</span></a>
+              <a href="founders.html" class="dropdown-link"><span class="dropdown-title">Founders Club</span><span class="dropdown-desc">Twenty founding seats</span></a>
+              <a href="merch.html" class="dropdown-link"><span class="dropdown-title">Merch</span><span class="dropdown-desc">Supporter shirts, hats and more</span></a>
+              <a href="report-concern.html" class="dropdown-link"><span class="dropdown-title">Report a Concern</span><span class="dropdown-desc">Tell us what you saw</span></a>
             </div>
           </div>
-
-          <!-- Direct Single Link for Contact -->
           <a href="contact.html" class="nav-item">Contact</a>
         </nav>
 
         <div class="nav-right">
-          <a href="tel:911" class="emergency-call-btn" aria-label="Emergency Call 911">
-            <span class="emergency-text">
-              <span class="emergency-label">Emergency Line</span>
-              <span class="emergency-title">CALL 911</span>
-            </span>
-          </a>
-          <a href="donate.html" class="top-cta">Donate Now</a>
+          <a href="tel:911" class="nav-911" aria-label="Emergency? Call 911"><b>911</b><span>Emergency? Call 911</span></a>
+          <a href="account.html" class="nav-signin">Sign in</a>
+          <a href="donate.html" class="top-cta">Donate</a>
         </div>
 
-        <button class="hamburger" aria-label="Toggle menu" aria-expanded="false">
+        <button class="hamburger" type="button" aria-label="Toggle menu" aria-expanded="false" aria-controls="mobile-nav">
           <span></span><span></span><span></span>
         </button>
       </div>
     </div>
 
-    <!-- Mobile Drawer with organized accordion/grouped categories -->
-    <nav class="mobile-nav" aria-label="Mobile navigation">
-      <a href="tel:911" class="mobile-911" aria-label="Emergency: call 911">Emergency: Call 911</a>
+    <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation">
+      <a href="tel:911" class="mobile-911">Emergency: Call 911</a>
       <div class="mobile-nav-group">
         <a href="index.html">Home</a>
-        <a href="about.html">About</a>
+        <a href="contact.html">Contact</a>
       </div>
-      <div class="mobile-nav-category">Operations</div>
+      <div class="mobile-nav-category">About</div>
       <div class="mobile-nav-group">
-        <a href="operational-models.html">Operational Models</a>
+        <a href="about.html">About</a>
         <a href="operational-procedures.html">911 Comes First</a>
-        <a href="training.html">Training &amp; Preparedness</a>
+        <a href="operational-models.html">Operational Models</a>
+        <a href="advisory-board.html">Advisory Board</a>
+        <a href="technology.html">Technology</a>
       </div>
-      <div class="mobile-nav-category">Initiatives</div>
+      <div class="mobile-nav-category">Programs</div>
       <div class="mobile-nav-group">
         <a href="programs.html">Programs</a>
-        <a href="technology.html">Technology &amp; Intelligence</a>
-      </div>
-      <div class="mobile-nav-category">Community</div>
-      <div class="mobile-nav-group">
+        <a href="training.html">Classes &amp; Training</a>
         <a href="community-network.html">Community &amp; Partners</a>
-        <a href="advisory-board.html">Advisory Board</a>
-        <a href="founders.html">Founders Club</a>
       </div>
-      <div class="mobile-nav-category">Contact</div>
+      <div class="mobile-nav-category">Get Involved</div>
       <div class="mobile-nav-group">
-        <a href="contact.html">Contact Us</a>
-        <a href="account.html">Member Sign In</a>
+        <a href="donate.html">Donate</a>
+        <a href="founders.html">Founders Club</a>
+        <a href="merch.html">Merch</a>
+        <a href="report-concern.html">Report a Concern</a>
       </div>
       <div class="mobile-nav-cta">
-        <a href="donate.html" class="btn gold" style="display:block;margin-bottom:10px;text-align:center;font-weight:900;letter-spacing:.06em;">Donate Now</a>
-        <a href="tel:2132600061" class="btn outline" style="display:block;text-align:center;color:#D68C04;border-color:#D68C04;">(213) 260-0061</a>
+        <a href="donate.html" class="top-cta">Donate</a>
+        <a href="account.html" class="mobile-signin">Sign in or create account</a>
       </div>
     </nav>
   </header>
@@ -334,58 +290,45 @@
   <!-- FOOTER -->
   <footer class="site-footer">
     <div class="container">
-      <div class="footer-grid">
+      <div class="footer-top">
         <div class="footer-brand">
-        <img src="images/jdf-official-badge.png?v=140" alt="JDF Public Safety" class="footer-logo" width="84" height="84">
-        <div class="footer-brand-text">
-          <strong>JDF Public Safety</strong>
-          <p>A public safety nonprofit serving Pico-Robertson and Beverlywood.</p>
-          <p style="margin-top:8px;"><strong style="color:#D68C04;">(213) 260-0061</strong></p>
-          <p><a href="mailto:info@lajdf.com">info@lajdf.com</a></p>
+          <a href="index.html" aria-label="JDF Public Safety, home"><img src="images/icon-shield.png" alt="JDF Public Safety" class="footer-logo" width="72" height="72" loading="lazy"></a>
+          <div class="footer-brand-text">
+            <strong>JDF Public Safety</strong>
+            <p>A public safety nonprofit serving Pico-Robertson and Beverlywood, Los Angeles.</p>
+            <p><a href="tel:2132600061">(213) 260-0061</a> &middot; <a href="mailto:info@lajdf.com">info@lajdf.com</a></p>
+          </div>
         </div>
-      </div>
-        <div class="footer-col">
-          <h4>Quick Links</h4>
-          <div class="footer-links">
-            <a href="index.html">Home</a>
+        <nav class="footer-cols" aria-label="Footer">
+          <div class="footer-col">
+            <h4>About</h4>
             <a href="about.html">About</a>
-            <a href="operational-models.html">Operational Models</a>
             <a href="operational-procedures.html">911 Comes First</a>
-            <a href="programs.html">Programs</a>
-            <a href="training.html">Training &amp; Preparedness</a>
-            <a href="technology.html">Technology &amp; Intelligence</a>
-          </div>
-        </div>
-        <div class="footer-col">
-          <h4>Get Involved</h4>
-          <div class="footer-links">
-            <a href="community-network.html">Community &amp; Partners</a>
+            <a href="operational-models.html">Operational Models</a>
             <a href="advisory-board.html">Advisory Board</a>
-            <a href="founders.html">Founders Club</a>
-            <a href="merch.html">Supporter Merch</a>
-            <a href="support.html">Support JDF</a>
+            <a href="technology.html">Technology</a>
+          </div>
+          <div class="footer-col">
+            <h4>Programs</h4>
+            <a href="programs.html">Programs</a>
+            <a href="training.html">Classes &amp; Training</a>
+            <a href="community-network.html">Community &amp; Partners</a>
             <a href="report-concern.html">Report a Concern</a>
-            <a href="contact.html">Contact Us</a>
-            <a href="account.html">Member Sign In</a>
           </div>
-          <h4 style="margin-top:20px;">Location</h4>
-          <p>Los Angeles, CA<br>Serving Pico-Robertson and Beverlywood</p>
-        </div>
-        <div class="footer-col">
-          <h4>Partnership</h4>
-          <div class="footer-partnership">
-            <p class="partnership-lead">YOUR SUPPORT HELPS US EXPAND PATROL COVERAGE AND PROTECT MORE FAMILIES.</p>
-            <p class="partnership-sub">EVERY CONTRIBUTION MAKES A DIFFERENCE.</p>
-            <div class="partnership-license">
-              <p class="partnership-provider">ARMED RESPONSE BY KD SECURITY</p>
-              <p class="partnership-ppo">PPO# 120677</p>
-            </div>
+          <div class="footer-col">
+            <h4>Get involved</h4>
+            <a href="donate.html">Donate</a>
+            <a href="founders.html">Founders Club</a>
+            <a href="merch.html">Merch</a>
+            <a href="contact.html">Contact</a>
+            <a href="account.html">Sign in</a>
           </div>
-        </div>
+        </nav>
       </div>
       <div class="smallprint">
-        <span>&copy; 2026 JDF Public Safety. All rights reserved.</span>
-        <span>Community Security in Los Angeles</span>
+        <span>In an emergency, call <a href="tel:911">911</a> first.</span>
+        <span>Armed response by KD Security, PPO# 120677</span>
+        <span>&copy; 2026 JDF Public Safety</span>
       </div>
     </div>
   </footer>
