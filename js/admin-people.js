@@ -8,7 +8,7 @@
   'use strict';
   if (typeof window === 'undefined' || !window.JDFStaff) return;
   var S = window.JDFStaff, u = S.u, html = u.html, raw = u.raw, put = u.put, $ = u.$, $$ = u.$$, enc = u.enc;
-  var PAGE = 100;
+  var RECENT = 10;   // a profile shows the 10 most recent gifts and emails, then "Show all" pages through the rest
 
   var STATUS_OPTIONS = [['', 'Any member status'], ['approved', 'Approved'], ['pending', 'Waiting for approval'], ['blocked', 'Blocked'], ['none', 'No account']];
   var KEYS = ['q', 'tag', 'status', 'fund', 'amount_min', 'amount_max', 'from', 'to', 'first_from', 'sort', 'dir'];
@@ -28,8 +28,8 @@
   /* ------------------------------------------------------------ the list */
   S.register('people', function (ctx) {
     if (ctx.sub) return profile(ctx);
-    var el = ctx.el, q = ctx.q;
-    var st = { page: 0, sort: q.sort || '', dir: q.dir || 'desc' };
+    var el = ctx.el, q = ctx.q, pg = u.readPage(q);
+    var st = { page: pg.page, size: pg.size, sort: q.sort || '', dir: q.dir || 'desc' };
     KEYS.forEach(function (k) { if (k !== 'sort' && k !== 'dir') st[k] = q[k] || ''; });
     var totalRows = 0, tagsFilled = false, seq = 0;
 
@@ -61,14 +61,18 @@
       KEYS.forEach(function (k) { if (f[k] !== undefined) st[k] = f[k]; });
       load();
     }
-    function load() {
+    function hash(push) { u.syncHash('people', '', Object.assign({}, u.buildFilters(st), { tag: st.tag }, { tags: undefined }, u.pageHash(st)), push); }
+    // push: a new page (Previous, Next, rows per page) is a history entry; filters and sorting are not.
+    function load(push) {
       var mine = ++seq;
       var filters = u.buildFilters(st);
-      u.syncHash('people', '', Object.assign({}, filters, { tag: st.tag }, { tags: undefined }));
+      hash(push);
       head_(!!(st.from || st.to || st.fund));
       put(body, u.skeleton(8, 6));
-      S.people('list', Object.assign({}, filters, { limit: PAGE, offset: st.page * PAGE })).then(function (j) {
+      // Sorting, filters and search run on the server over every person; only this page comes back.
+      S.people('list', Object.assign({}, filters, { limit: st.size, offset: st.page * st.size })).then(function (j) {
         if (mine !== seq) return;
+        if (u.settlePage(st, j)) hash(false);
         totalRows = j.total;
         fillTags(j);
         head_(j.ranged);
@@ -80,8 +84,8 @@
         }) : html`<tr><td colspan="6" class="empty">No one matches these filters.</td></tr>`);
         $('#pp-total').textContent = j.total.toLocaleString('en-US') + (j.total === 1 ? ' person' : ' people') + ' · ' + u.money0(j.ranged ? j.totals.range_cents : j.totals.lifetime_cents) + (j.ranged ? ' given in range' : ' given in all') +
           (j.totals.monthly_cents ? ' · ' + u.money0(j.totals.monthly_cents) + ' a month recurring' : '') + (st.first_from ? ' · first gift since ' + u.day(st.first_from + 'T12:00:00Z') : '');
-        put($('#pp-pager'), u.pager(st, j.total, PAGE));
-      }, function (e) { if (mine === seq) put(body, html`<tr><td colspan="6" class="empty">${S.errText(e)}</td></tr>`); });
+        u.showPager($('#pp-pager'), st, j.total, 'People pages');
+      }, function (e) { if (mine === seq) { put(body, html`<tr><td colspan="6" class="empty">${S.errText(e)}</td></tr>`); put($('#pp-pager'), ''); } });
     }
     function fillTags(j) {
       if (tagsFilled) return;
@@ -99,6 +103,7 @@
     form.addEventListener('input', u.debounce(function (e) { if (e.target.type === 'search' || e.target.type === 'number') apply(); }, 350));
     form.addEventListener('change', function (e) { if (e.target.type !== 'search' && e.target.type !== 'number') apply(); });
     $('#pp-clear').addEventListener('click', function () { form.reset(); KEYS.forEach(function (k) { st[k] = ''; }); st.sort = ''; st.dir = 'desc'; $$('select', form).forEach(function (s) { s.value = ''; }); apply(); });
+    // The CSV holds everyone who matches the filters, not just this page.
     $('#pp-csv').addEventListener('click', function () { S.downloadCsv(function () { return S.people('list', Object.assign({}, u.buildFilters(st), { format: 'csv' }), true); }); });
     u.bindSort(head, st, { name: 'asc', email: 'asc', tags: 'asc', status: 'asc', lifetime: 'desc', range: 'desc', last_gift: 'desc' }, load);
     u.bindPager($('#pp-pager'), st, load);
@@ -109,14 +114,24 @@
 
   /* ------------------------------------------------------------ one person */
   function profile(ctx) {
-    var el = ctx.el, email = ctx.sub, cur = null;
+    // The listeners below go on a wrapper made for this visit, not on the shared #view: otherwise a profile
+    // opened earlier would still answer clicks (remove a tag, block, merge) on the person shown now.
+    put(ctx.el, html`<div class="pf"></div>`);
+    var el = $('.pf', ctx.el), email = ctx.sub, cur = null, q = ctx.q || {}, gifts = [], emSeq = 0;
+    // Gifts and emails: the 10 most recent, or (after "Show all") every one, a page at a time. Kept in the address bar.
+    var gs = Object.assign({ all: q.gifts === 'all' }, u.readPage(q, 'g')), es = Object.assign({ all: q.emails === 'all' }, u.readPage(q, 'e'));
+    function hash() {
+      u.syncHash('people', email, Object.assign({ gifts: gs.all ? 'all' : '', emails: es.all ? 'all' : '' }, gs.all ? u.pageHash(gs, 'g') : {}, es.all ? u.pageHash(es, 'e') : {}));
+    }
     put(el, html`<a class="crumb" href="#people">&larr; People</a><div class="head"><div><h1>${email}</h1></div></div><div class="panel"><div class="panel-b"><span class="skel" style="width:50%"></span><br><br><span class="skel" style="width:70%"></span></div></div>`);
 
     function load(keepScroll) {
       var y = window.scrollY;
       return S.people('get', { email: email }).then(function (j) {
-        cur = j; email = j.person.email;
+        cur = j; email = j.person.email; gifts = j.gifts || [];
         draw(j);
+        drawGifts();
+        hash();
         if (keepScroll) window.scrollTo({ top: y });
         loadEmails();
       }, function (e) {
@@ -128,12 +143,6 @@
       var p = j.person;
       var staffTags = (p.staff_tags || []).map(function (t) {
         return html`<span class="pill muted">${t}<button type="button" data-tag-del="${t}" aria-label="Remove tag ${t}">&times;</button></span>`;
-      });
-      var gifts = j.gifts.map(function (g) {
-        var st = g.status === 'completed' ? u.pill('Completed', 'ok') : /refund/.test(g.status) ? u.pill(g.status === 'refunded' ? 'Refunded' : 'Part refunded', 'wait') : u.pill(g.status, 'bad');
-        return html`<tr><td class="nowrap">${u.day(g.paid_at)}</td><td>${g.fund_label || 'Not recorded'}${g.founder_number ? html` ${u.pill('Founders seat ' + g.founder_number, 'info')}` : ''}${g.source === 'square-import' ? html` ${u.pill('imported', 'muted')}` : ''}</td>
-          <td>${g.frequency === 'monthly' ? 'Monthly' : 'One-time'}</td><td class="num"><b>${u.money(g.amount_cents)}</b>${g.refunded_cents ? html`<span class="sub">refunded ${u.money(g.refunded_cents)}</span>` : ''}</td><td>${st}</td>
-          <td>${g.receipt_url ? html`<a href="${g.receipt_url}" target="_blank" rel="noopener noreferrer">Receipt</a>` : html`<span class="muted">${g.receipt_sent_at ? 'Emailed' : 'None'}</span>`}</td></tr>`;
       });
       var subs = j.subscriptions.map(function (s) {
         var active = String(s.status).toLowerCase() === 'active' && !s.canceled_at;
@@ -169,10 +178,9 @@
         </div>
         <div class="profile">
           <div class="col">
-            <section class="panel"><h2>Giving history <span class="small muted" style="font-weight:400">${j.gifts.length} ${j.gifts.length === 1 ? 'gift' : 'gifts'}</span></h2>
-              ${gifts.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Fund</th><th>Type</th><th class="num">Amount</th><th>Status</th><th>Receipt</th></tr></thead><tbody>${gifts}</tbody></table></div>` : html`<p class="empty">No gifts.</p>`}</section>
+            <section class="panel" id="gf-panel"><h2>Giving history <span class="small muted" style="font-weight:400">${j.gifts.length} ${j.gifts.length === 1 ? 'gift' : 'gifts'}</span></h2><div id="gf-box"></div></section>
             ${subs.length ? html`<section class="panel"><h2>Monthly plan</h2><div class="tbl-wrap"><table class="tbl"><thead><tr><th class="num">Amount</th><th>Fund</th><th>Status</th><th>Started</th></tr></thead><tbody>${subs}</tbody></table></div></section>` : ''}
-            <section class="panel"><h2>Emails sent <span class="small muted" style="font-weight:400" id="em-count"></span></h2><div id="em-box"><p class="empty">Loading…</p></div></section>
+            <section class="panel" id="em-panel"><h2>Emails sent <span class="small muted" style="font-weight:400" id="em-count"></span></h2><div id="em-box"><p class="empty">Loading…</p></div></section>
             <section class="panel"><h2>Classes <span class="small muted" style="font-weight:400">${j.classes.length}</span></h2>
               ${classes.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Class</th><th>When</th><th>Seat</th></tr></thead><tbody>${classes}</tbody></table></div>` : html`<p class="empty">No class registrations.</p>`}</section>
             <section class="panel"><h2>Messages they sent <span class="small muted" style="font-weight:400">${j.messages.length}</span></h2>
@@ -195,24 +203,83 @@
         </div>`);
     }
 
-    function loadEmails() {
-      var box = $('#em-box');
-      S.people('emails', { email: email }).then(function (r) {
-        if (!$('#em-box')) return;
-        $('#em-count').textContent = r.emails.length;
-        put(box, r.emails.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Template</th><th>Subject</th><th>Status</th></tr></thead><tbody>${r.emails.map(function (m) {
-          return html`<tr data-email="${m.id}" data-subject="${m.subject}" tabindex="0" style="cursor:pointer"><td class="nowrap">${u.when(m.at)}</td><td>${m.template}${m.test ? html` ${u.pill('test', 'muted')}` : ''}</td>
-            <td><button type="button" class="link" data-open-email="${m.id}">${m.subject || '(no subject)'}</button></td><td>${m.status === 'sent' ? u.pill('Sent', 'ok') : html`<span title="${m.error}">${u.pill('Failed', 'bad')}</span>`}${m.saved ? '' : html`<span class="sub">no saved copy</span>`}</td></tr>`;
-        })}</tbody></table></div>` : html`<p class="empty">No emails have been sent to this person.</p>`);
-      }, function (e) { if ($('#em-box')) put(box, html`<p class="empty">${S.errText(e)}</p>`); });
+    /* ---- gifts and emails: the 10 most recent, then "Show all" a page at a time ---- */
+    // Under a list: "Show all N" while only the 10 most recent show; the pager and "Show only the 10 most recent" after.
+    function moreBar(kind, total, s) {
+      if (!s.all) return total > RECENT ? html`<div class="more"><span class="muted">The ${RECENT} most recent of ${total}</span><button type="button" class="link" data-more="${kind}">Show all ${total} ${kind}</button></div>` : '';
+      return html`${u.pager(s, total, kind === 'gifts' ? 'Gift pages' : 'Email pages')}${total > RECENT ? html`<div class="more"><button type="button" class="link" data-less="${kind}">Show only the ${RECENT} most recent</button></div>` : ''}`;
     }
+    // Keep the keyboard focus on the same kind of control when a box is drawn again.
+    function focusKey(box) {
+      var a = document.activeElement;
+      if (!a || !box || !box.contains(a)) return '';
+      return a.getAttribute('data-page') ? 'button[data-page="' + a.getAttribute('data-page') + '"]' : a.hasAttribute('data-size') ? 'select[data-size]' : a.hasAttribute('data-more') ? '[data-less]' : a.hasAttribute('data-less') ? '[data-more]' : '';
+    }
+    function refocus(box, key) {
+      if (!key) return;
+      var to = $(key + ':not([disabled])', box) || $('button[data-page]:not([disabled])', box);
+      if (to) to.focus({ preventScroll: true });
+    }
+    function giftRow(g) {
+      var st = g.status === 'completed' ? u.pill('Completed', 'ok') : /refund/.test(g.status) ? u.pill(g.status === 'refunded' ? 'Refunded' : 'Part refunded', 'wait') : u.pill(g.status, 'bad');
+      return html`<tr><td class="nowrap">${u.day(g.paid_at)}</td><td>${g.fund_label || 'Not recorded'}${g.founder_number ? html` ${u.pill('Founders seat ' + g.founder_number, 'info')}` : ''}${g.source === 'square-import' ? html` ${u.pill('imported', 'muted')}` : ''}</td>
+        <td>${g.frequency === 'monthly' ? 'Monthly' : 'One-time'}</td><td class="num"><b>${u.money(g.amount_cents)}</b>${g.refunded_cents ? html`<span class="sub">refunded ${u.money(g.refunded_cents)}</span>` : ''}</td><td>${st}</td>
+        <td>${g.receipt_url ? html`<a href="${g.receipt_url}" target="_blank" rel="noopener noreferrer">Receipt</a>` : html`<span class="muted">${g.receipt_sent_at ? 'Emailed' : 'None'}</span>`}</td></tr>`;
+    }
+    // The profile already holds every gift (newest first), so the gift pages are cut here.
+    function drawGifts() {
+      var box = $('#gf-box', el);
+      if (!box) return;
+      if (!gifts.length) { put(box, html`<p class="empty">No gifts.</p>`); return; }
+      var key = focusKey(box);
+      if (gs.all) gs.page = u.pageInfo(gs.page, gs.size, gifts.length).page;
+      var rows = gs.all ? gifts.slice(gs.page * gs.size, (gs.page + 1) * gs.size) : gifts.slice(0, RECENT);
+      put(box, html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Fund</th><th>Type</th><th class="num">Amount</th><th>Status</th><th>Receipt</th></tr></thead><tbody>${rows.map(giftRow)}</tbody></table></div>${moreBar('gifts', gifts.length, gs)}`);
+      refocus(box, key);
+    }
+    function emailRow(m) {
+      return html`<tr data-email="${m.id}" data-subject="${m.subject}" tabindex="0" style="cursor:pointer"><td class="nowrap">${u.when(m.at)}</td><td>${m.template}${m.test ? html` ${u.pill('test', 'muted')}` : ''}</td>
+        <td><button type="button" class="link" data-open-email="${m.id}">${m.subject || '(no subject)'}</button></td><td>${m.status === 'sent' ? u.pill('Sent', 'ok') : html`<span title="${m.error}">${u.pill('Failed', 'bad')}</span>`}${m.saved ? '' : html`<span class="sub">no saved copy</span>`}</td></tr>`;
+    }
+    // Emails come from the server a page at a time: the 10 most recent first, then pages of 25, 50 or 100.
+    function loadEmails() {
+      var box = $('#em-box', el), mine = ++emSeq;
+      if (!box) return;
+      var key = focusKey(box);
+      S.people('emails', es.all ? { email: email, limit: es.size, offset: es.page * es.size } : { email: email, limit: RECENT }).then(function (r) {
+        if (mine !== emSeq || !box.isConnected) return;
+        var total = typeof r.total === 'number' ? r.total : r.emails.length;
+        if (es.all && u.settlePage(es, r)) hash();
+        $('#em-count', el).textContent = total;
+        put(box, r.emails.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Template</th><th>Subject</th><th>Status</th></tr></thead><tbody>${r.emails.map(emailRow)}</tbody></table></div>${moreBar('emails', total, es)}`
+          : html`<p class="empty">No emails have been sent to this person.</p>`);
+        refocus(box, key);
+      }, function (e) { if (mine === emSeq && box.isConnected) put(box, html`<p class="empty">${S.errText(e)}</p>`); });
+    }
+    // Previous, Next and rows per page inside the gifts or the emails list.
+    function pageIn(e) {
+      var g = e.target.closest('#gf-box'), m = !g && e.target.closest('#em-box');
+      if (!g && !m) return;
+      if (!u.pageEvent(e, g ? gs : es)) return;
+      if (g) drawGifts(); else loadEmails();
+      hash();
+      var panel = $(g ? '#gf-panel' : '#em-panel', el);
+      if (panel && panel.getBoundingClientRect().top < 0) panel.scrollIntoView({ block: 'start' });
+    }
+    el.addEventListener('click', pageIn);
+    el.addEventListener('change', pageIn);
 
     function say(t, bad) { S.toast(t, bad); }
     function again() { return load(true); }
     el.addEventListener('click', function (e) {
-      var t = e.target.closest('[data-tag-del],[data-unmerge],[data-member],[data-open-email],tr[data-email]');
+      var t = e.target.closest('[data-tag-del],[data-unmerge],[data-member],[data-open-email],tr[data-email],[data-more],[data-less]');
       if (!t) return;
-      if (t.hasAttribute('data-tag-del')) S.people('tag.remove', { email: email, tag: t.getAttribute('data-tag-del') }).then(again, function (err) { say(S.errText(err), true); });
+      if (t.hasAttribute('data-more') || t.hasAttribute('data-less')) {
+        var kind = t.getAttribute('data-more') || t.getAttribute('data-less'), s = kind === 'gifts' ? gs : es;
+        s.all = t.hasAttribute('data-more'); s.page = 0;
+        if (kind === 'gifts') drawGifts(); else loadEmails();
+        hash();
+      } else if (t.hasAttribute('data-tag-del')) S.people('tag.remove', { email: email, tag: t.getAttribute('data-tag-del') }).then(again, function (err) { say(S.errText(err), true); });
       else if (t.hasAttribute('data-unmerge')) {
         var un = t.getAttribute('data-unmerge');
         if (window.confirm('Separate ' + un + ' from this profile? Tags and notes that were moved stay here.')) S.people('unmerge', { from: un }).then(function () { say('Separated.'); return again(); }, function (err) { say(S.errText(err), true); });

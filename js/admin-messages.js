@@ -7,14 +7,13 @@
   'use strict';
   if (typeof window === 'undefined' || !window.JDFStaff) return;
   var S = window.JDFStaff, u = S.u, html = u.html, raw = u.raw, put = u.put, $ = u.$, $$ = u.$$, enc = u.enc;
-  var PAGE = 100;
   var KINDS = { concern: ['Concern report', 'bad'], contact: ['Contact', 'info'], widget: ['Help widget', 'muted'] };
   var TYPE_TABS = [['all', 'All'], ['concern', 'Concern reports'], ['contact', 'Contact'], ['widget', 'Help widget']];
   var REPORT_STATUS = ['new', 'reviewing', 'escalated', 'closed'];
 
   S.register('messages', function (ctx) {
-    var el = ctx.el, q = ctx.q;
-    var st = { page: 0, type: q.type || 'all', read: q.read || 'all', q: q.q || '', from: q.from || '', to: q.to || '', sort: q.sort || 'created_at', dir: q.dir || 'desc', open: q.open || '' };
+    var el = ctx.el, q = ctx.q, pg = u.readPage(q);
+    var st = { page: pg.page, size: pg.size, type: q.type || 'all', read: q.read || 'all', q: q.q || '', from: q.from || '', to: q.to || '', sort: q.sort || 'created_at', dir: q.dir || 'desc', open: q.open || '' };
     var rows = [], counts = null, seq = 0;
 
     put(el, html`
@@ -48,13 +47,19 @@
       ['type', 'read', 'q', 'from', 'to'].forEach(function (k) { if (st[k] && st[k] !== 'all') o[k] = st[k]; });
       return o;
     }
-    function load() {
+    function hash(push) {
+      var plain = st.sort === 'created_at' && st.dir === 'desc';
+      u.syncHash('messages', '', Object.assign({}, params(), { open: st.open, sort: plain ? '' : st.sort, dir: plain ? '' : st.dir }, u.pageHash(st)), push);
+    }
+    // push: a new page is a history entry. Type, read state, search, dates and sort run on the server over every message.
+    function load(push) {
       var mine = ++seq;
-      u.syncHash('messages', '', Object.assign({}, params(), { open: st.open, sort: st.sort === 'created_at' && st.dir === 'desc' ? '' : st.sort, dir: st.sort === 'created_at' && st.dir === 'desc' ? '' : st.dir }));
+      hash(push);
       head_(); typeTabs();
       put(body, u.skeleton(8, 4));
-      S.call('inbox.list', Object.assign(params(), { limit: PAGE, offset: st.page * PAGE })).then(function (r) {
+      S.call('inbox.list', Object.assign(params(), { limit: st.size, offset: st.page * st.size })).then(function (r) {
         if (mine !== seq) return;
+        if (u.settlePage(st, r)) hash(false);
         rows = r.rows; counts = r.counts; typeTabs();
         put(body, rows.length ? rows.map(function (m) {
           var k = KINDS[m.kind] || ['Message', 'muted'];
@@ -65,9 +70,9 @@
         }) : html`<tr><td colspan="4" class="empty">No messages match these filters.</td></tr>`);
         $('#ms-total').textContent = r.total.toLocaleString('en-US') + (r.total === 1 ? ' message' : ' messages') + (counts.unread ? ' · ' + counts.unread + ' unread' : ' · none unread') +
           (r.read_tracking ? '' : ' · read tracking needs the database update, so only concern reports can be unread');
-        put($('#ms-pager'), u.pager(st, r.total, PAGE));
+        u.showPager($('#ms-pager'), st, r.total, 'Message pages');
         if (st.open) show(st.open, false);
-      }, function (e) { if (mine === seq) put(body, html`<tr><td colspan="4" class="empty">${S.errText(e)}</td></tr>`); });
+      }, function (e) { if (mine === seq) { put(body, html`<tr><td colspan="4" class="empty">${S.errText(e)}</td></tr>`); put($('#ms-pager'), ''); } });
     }
     function fmtTime(iso) { return new Date(iso).toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' }); }
 
@@ -118,7 +123,8 @@
     $('#ms-csv').addEventListener('click', function () { S.downloadCsv(function () { return S.call('inbox.list', Object.assign(params(), { format: 'csv' }), true); }); });
     u.bindSort(head, st, { created_at: 'desc', kind: 'asc', name: 'asc', topic: 'asc' }, load);
     u.bindPager($('#ms-pager'), st, load);
-    function pick(e) { var tr = e.target.closest('tr[data-key]'); if (tr) show(tr.getAttribute('data-key')); }
+    // The open message goes in the address bar too, so Back from a sender's profile reopens it on the same page.
+    function pick(e) { var tr = e.target.closest('tr[data-key]'); if (tr) { show(tr.getAttribute('data-key')); hash(false); } }
     body.addEventListener('click', pick);
     body.addEventListener('keydown', function (e) { if (e.key === 'Enter') pick(e); });
     load();
