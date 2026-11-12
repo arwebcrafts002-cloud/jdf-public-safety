@@ -1,62 +1,80 @@
 /* ============================================================
-   JDF PUBLIC SAFETY: HELP WIDGET
-   A floating "Ask us a question" button on every page. The
-   visitor picks a topic, types a question and leaves an email,
-   without leaving the site. It posts to /api/intake (type
-   "contact"), which stores the message and emails staff.
-   If that endpoint is not live, the widget says so and offers
-   an email link with the message already filled in, so a
-   question is never silently lost.
+   JDF PUBLIC SAFETY: CHAT WIDGET
+   The dispatcher's photo is the button. A small greeting bubble
+   appears once per visit. Opening it shows a short message from
+   "the team", topic chips, name, phone, email and the message.
+   It posts to /api/intake (type "contact", source "help-widget"),
+   which stores the message (staff see it in Messages) and emails
+   staff. If that fails, the widget offers an email link with the
+   message filled in, so nothing is silently lost.
    ============================================================ */
 (function () {
   'use strict';
   if (document.body.getAttribute('data-portal') === 'admin') return;
 
-  var TOPICS = ['General question', 'Donations and receipts', 'Founders Club', 'Training and classes', 'Request coverage for an institution', 'Volunteering', 'Press', 'Website problem'];
+  var TOPICS = ['General question', 'Donations and receipts', 'Classes and training', 'Founders Club', 'Coverage for my institution', 'Volunteering', 'Something else'];
   var EMAIL = 'info@lajdf.com';
+  var AVATAR = '/images/dispatch-avatar.jpg';
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var store = { get: function (k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: function (k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} } };
 
   var root = document.createElement('div');
   root.className = 'w-root';
   root.innerHTML =
-    '<button class="w-fab" type="button" aria-expanded="false" aria-controls="w-panel" aria-label="Chat with us">' +
-      '<span class="w-fab-label">Chat with us</span>' +
-      '<span class="w-avatar"><img src="/images/dispatch-avatar.jpg" alt="" width="60" height="60"><i aria-hidden="true"></i></span></button>' +
-    '<section class="w-panel" id="w-panel" role="dialog" aria-label="Ask JDF a question" hidden>' +
-      '<header><span class="w-avatar w-avatar-sm"><img src="/images/dispatch-avatar.jpg" alt="" width="40" height="40"></span><div><b>Chat with us</b><small>Ask a question. We reply by email.</small></div><button type="button" class="w-x" aria-label="Close">&times;</button></header>' +
-      '<p class="w-911">Not for emergencies. For an emergency call <a href="tel:911">911</a>, then the hotline <a href="tel:2132600061">(213) 260-0061</a>.</p>' +
-      '<form novalidate>' +
-        '<label for="w-topic">Topic</label><select id="w-topic" name="topic">' + TOPICS.map(function (t) { return '<option>' + t + '</option>'; }).join('') + '</select>' +
-        '<label for="w-msg">Your question</label><textarea id="w-msg" name="message" rows="4" maxlength="2000" required></textarea>' +
-        '<label for="w-name">Name (optional)</label><input id="w-name" name="name" autocomplete="name" maxlength="120">' +
-        '<label for="w-email">Email</label><input id="w-email" name="email" type="email" autocomplete="email" required>' +
-        '<input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="w-hp">' +
-        '<button class="btn gold w-send" type="submit">Send question</button>' +
-        '<p class="w-note" role="status" aria-live="polite"></p>' +
-      '</form>' +
-      '<div class="w-done" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg><b>Question sent</b><p>Thank you. We will reply to the email address you gave.</p><button type="button" class="w-again">Ask another</button></div>' +
+    '<div class="w-teaser" hidden><button type="button" class="w-teaser-open"><img src="' + AVATAR + '" alt="" width="36" height="36"><span>Hi there, have a question? Message us here.</span></button><button type="button" class="w-teaser-x" aria-label="Dismiss">&times;</button></div>' +
+    '<button class="w-fab" type="button" aria-expanded="false" aria-controls="w-panel" aria-label="Message JDF Public Safety">' +
+      '<img src="' + AVATAR + '" alt="" width="60" height="60"><i aria-hidden="true"></i></button>' +
+    '<section class="w-panel" id="w-panel" role="dialog" aria-label="Message JDF Public Safety" hidden>' +
+      '<header><img src="' + AVATAR + '" alt="" width="40" height="40"><b>Have a question?</b><button type="button" class="w-x" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></header>' +
+      '<div class="w-body">' +
+        '<div class="w-say"><img src="' + AVATAR + '" alt="" width="32" height="32"><p>Send us a message and someone from our team will get right back to you.</p></div>' +
+        '<p class="w-911">Not for emergencies. In an emergency call <a href="tel:911">911</a> first, then our hotline <a href="tel:2132600061">(213) 260-0061</a>.</p>' +
+        '<form novalidate>' +
+          '<fieldset class="w-topics"><legend>What is it about?</legend>' +
+            TOPICS.map(function (t, i) { return '<label><input type="radio" name="topic" value="' + esc(t) + '"' + (i === 0 ? ' checked' : '') + '><span>' + esc(t) + '</span></label>'; }).join('') +
+          '</fieldset>' +
+          '<input id="w-name" name="name" autocomplete="name" maxlength="120" placeholder="Name *" aria-label="Name" required>' +
+          '<input id="w-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="40" placeholder="Phone *" aria-label="Phone" required>' +
+          '<input id="w-email" name="email" type="email" inputmode="email" autocomplete="email" maxlength="160" placeholder="Email *" aria-label="Email" required>' +
+          '<textarea id="w-msg" name="message" rows="3" maxlength="2000" placeholder="How can we help?" aria-label="Your message" required></textarea>' +
+          '<input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="w-hp">' +
+          '<label class="w-consent"><input type="checkbox" name="consent" required><span>I agree that JDF Public Safety may contact me by email or phone about my message.</span></label>' +
+          '<button class="w-send" type="submit">Send <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-4 16-4-7-8-1Z"/></svg></button>' +
+          '<p class="w-note" role="status" aria-live="polite"></p>' +
+        '</form>' +
+        '<div class="w-done" hidden><img src="' + AVATAR + '" alt="" width="56" height="56"><b>Message sent</b><p>Thank you. Someone from our team will get back to you soon.</p><button type="button" class="w-again">Send another</button></div>' +
+      '</div>' +
     '</section>';
   document.body.appendChild(root);
 
   var fab = root.querySelector('.w-fab'), panel = root.querySelector('.w-panel'), form = root.querySelector('form'),
-      note = root.querySelector('.w-note'), done = root.querySelector('.w-done'), send = root.querySelector('.w-send');
+      note = root.querySelector('.w-note'), done = root.querySelector('.w-done'), send = root.querySelector('.w-send'),
+      teaser = root.querySelector('.w-teaser');
 
   function open(yes) {
     panel.hidden = !yes;
+    teaser.hidden = true;
     fab.setAttribute('aria-expanded', yes ? 'true' : 'false');
     root.classList.toggle('is-open', yes);
-    if (yes) setTimeout(function () { form.elements.message.focus(); }, 60); else fab.focus();
+    if (yes) setTimeout(function () { form.elements.name.focus(); }, 60); else fab.focus();
   }
   fab.addEventListener('click', function () { open(panel.hidden); });
-  // QA L17: on phones the button covered the amount tiles of the donate form. Hide it while the form is in view.
-  var giveForm = document.getElementById('give');
-  if (giveForm && 'IntersectionObserver' in window) {
-    new IntersectionObserver(function (entries) {
-      root.classList.toggle('is-away', entries[0].isIntersecting);
-    }).observe(giveForm);
-  }
+  root.querySelector('.w-teaser-open').addEventListener('click', function () { open(true); });
+  root.querySelector('.w-teaser-x').addEventListener('click', function () { teaser.hidden = true; store.set('jdf-w-teaser', '1'); });
   root.querySelector('.w-x').addEventListener('click', function () { open(false); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) open(false); });
   root.querySelector('.w-again').addEventListener('click', function () { done.hidden = true; form.hidden = false; form.reset(); note.textContent = ''; });
+
+  // Greeting bubble: once per visit, a few seconds after load, not on phones narrower than 380px.
+  if (!store.get('jdf-w-teaser') && window.innerWidth >= 380) {
+    setTimeout(function () { if (panel.hidden) { teaser.hidden = false; store.set('jdf-w-teaser', '1'); } }, 4000);
+  }
+
+  // On phones the button covered the amount tiles of the donate form. Hide it while the form is in view.
+  var giveForm = document.getElementById('give');
+  if (giveForm && 'IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) { root.classList.toggle('is-away', entries[0].isIntersecting); }).observe(giveForm);
+  }
 
   // Any link on the site can open the widget: <a href="#ask">
   document.addEventListener('click', function (e) {
@@ -66,22 +84,31 @@
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
-    var f = form.elements, msg = f.message.value.trim(), email = f.email.value.trim();
-    f.message.classList.toggle('bad', !msg);
-    var badEmail = !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
-    f.email.classList.toggle('bad', badEmail);
-    if (!msg || badEmail) { note.className = 'w-note bad'; note.textContent = !msg ? 'Type your question first.' : 'Enter an email address so we can reply.'; return; }
-
-    send.disabled = true; send.textContent = 'Sending…'; note.textContent = '';
-    var payload = { type: 'contact', page: location.pathname, source: 'help-widget', topic: f.topic.value, message: msg, name: f.name.value.trim(), email: email, website: f.website.value };
-
+    var f = form.elements, name = f.name.value.trim(), phone = f.phone.value.trim(), email = f.email.value.trim(), msg = f.message.value.trim();
+    var topic = (form.querySelector('input[name="topic"]:checked') || {}).value || TOPICS[0];
+    var bad = {
+      name: !name,
+      phone: phone.replace(/\D/g, '').length < 7,
+      email: !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email),
+      message: !msg,
+      consent: !f.consent.checked
+    };
+    Object.keys(bad).forEach(function (k) { if (f[k].classList) f[k].classList.toggle('bad', bad[k]); });
+    var first = ['name', 'phone', 'email', 'message', 'consent'].filter(function (k) { return bad[k]; })[0];
+    if (first) {
+      note.className = 'w-note bad';
+      note.textContent = { name: 'Please add your name.', phone: 'Please add a phone number.', email: 'Please add an email address.', message: 'Please type your message.', consent: 'Please tick the box so we can reply.' }[first];
+      return;
+    }
+    send.disabled = true; note.className = 'w-note'; note.textContent = 'Sending...';
+    var payload = { type: 'contact', page: location.pathname, source: 'help-widget', topic: topic, message: msg, name: name, phone: phone, email: email, website: f.website.value };
     fetch('/api/intake', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
-      .then(function (r) { if (!r.ok) throw new Error('not sent'); form.hidden = true; done.hidden = false; })
+      .then(function (r) { if (!r.ok) throw new Error('not sent'); form.hidden = true; done.hidden = false; note.textContent = ''; })
       .catch(function () {
-        var href = 'mailto:' + EMAIL + '?subject=' + encodeURIComponent('[' + f.topic.value + '] Question from the website') + '&body=' + encodeURIComponent(msg + '\n\n' + (f.name.value.trim() ? f.name.value.trim() + '\n' : '') + email);
+        var href = 'mailto:' + EMAIL + '?subject=' + encodeURIComponent('[' + topic + '] Message from the website') + '&body=' + encodeURIComponent(msg + '\n\n' + name + '\n' + phone + '\n' + email);
         note.className = 'w-note bad';
         note.innerHTML = 'We could not send this from the site. <a href="' + href.replace(/"/g, '%22') + '">Send it from your email app instead</a>, or call (213) 260-0061.';
       })
-      .then(function () { send.disabled = false; send.textContent = 'Send question'; });
+      .then(function () { send.disabled = false; });
   });
 })();
