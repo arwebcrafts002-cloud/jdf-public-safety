@@ -11,6 +11,13 @@
  * Founders seat count: a number only (taken / open / total) from founders_taken() in db/founders.sql.
  * No donor names are returned. If the count cannot be read, `founders` is null and the page keeps
  * whatever it shows by default.
+ *
+ * Funds: only active ones, in the staff's order (`sort`, which the staff screen writes as 10, 20, 30 ...).
+ * hosted_checkout_url: the hosted Square checkout link staff set on admin-donations.html
+ * (donation_settings.hosted_checkout_url, added by db/admin.sql). The donate page sends donors there
+ * only if its own card form cannot be used. It is returned only if it is an https link on a Square
+ * checkout host (the same hosts the staff screen accepts); otherwise it is null and the page keeps
+ * its built-in link.
  */
 const sbHeaders = (key, bearer) => Object.assign(
   { apikey: key },
@@ -52,6 +59,34 @@ async function get(path) {
 let cache = null;
 const CACHE_MS = 30 * 1000;
 
+// Same hosts the staff screen accepts (CHECKOUT_HOSTS in api/admin-tools.js). Change both together.
+const CHECKOUT_HOSTS = [/^checkout\.square\.site$/, /^square\.link$/, /^([a-z0-9-]+\.)*square\.site$/, /^([a-z0-9-]+\.)*squareup\.com$/, /^([a-z0-9-]+\.)*squareupsandbox\.com$/];
+
+/** The staff's hosted checkout link if it is a plain https link on a Square host, else null. */
+function safeCheckoutUrl(v) {
+  if (typeof v !== 'string') return null;
+  const s = v.trim();
+  if (!s || s.length > 500 || /[\s"'<>\\]/.test(s)) return null;
+  let u;
+  try { u = new URL(s); } catch (e) { return null; }
+  if (u.protocol !== 'https:' || u.username || u.password || u.port) return null;
+  if (!CHECKOUT_HOSTS.some((re) => re.test(u.hostname.toLowerCase()))) return null;
+  return u.href;
+}
+
+/** Active funds only, in the staff's order (by `sort`; rows without one keep their place at the end). */
+function activeFunds(rows) {
+  return (rows || [])
+    .map((f, i) => ({ f, i }))
+    .filter(({ f }) => f && typeof f.slug === 'string' && f.slug && f.active !== false)
+    .sort((a, b) => {
+      const x = Number.isFinite(Number(a.f.sort)) && a.f.sort !== null ? Number(a.f.sort) : Infinity;
+      const y = Number.isFinite(Number(b.f.sort)) && b.f.sort !== null ? Number(b.f.sort) : Infinity;
+      return x === y ? a.i - b.i : (x < y ? -1 : 1);
+    })
+    .map(({ f }) => f);
+}
+
 async function loadCatalog(opts) {
   if (!(opts && opts.fresh) && cache && Date.now() - cache.at < CACHE_MS) return cache.value;
   const out = {
@@ -59,13 +94,14 @@ async function loadCatalog(opts) {
   };
   if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
     const [funds, levels, settings, taken] = await Promise.all([
-      get('funds?select=slug,label&active=eq.true&order=sort').catch(() => null),
+      get('funds?select=slug,label,sort,active&active=eq.true&order=sort').catch(() => null),
       get('giving_levels?select=slug,name,min_cents,items,shirt&active=eq.true&order=min_cents.desc').catch(() => null),
       get('donation_settings?select=*&limit=1').catch(() => null),
       get('rpc/founders_taken').catch(() => null),
     ]);
     let fromDb = 0;
-    if (Array.isArray(funds) && funds.length) { out.funds = funds; fromDb++; }
+    const live = Array.isArray(funds) ? activeFunds(funds) : [];
+    if (live.length) { out.funds = live; fromDb++; }
     if (Array.isArray(levels) && levels.length) { out.levels = levels; fromDb++; }
     if (Array.isArray(settings) && settings[0]) { out.settings = Object.assign({}, DEFAULTS.settings, settings[0]); fromDb++; }
     if (typeof taken === 'number') out.foundersTaken = taken;
@@ -81,10 +117,11 @@ function publicView(c) {
   return {
     ok: true,
     source: c.source,
-    funds: c.funds.map((f) => ({ slug: f.slug, label: f.label })),
+    funds: activeFunds(c.funds).map((f) => ({ slug: f.slug, label: f.label || f.slug })),
     levels: c.levels.map((l) => ({ slug: l.slug, name: l.name, min: l.min_cents / 100, items: l.items, shirt: !!l.shirt })),
     limits: { min: c.settings.min_cents / 100, max: c.settings.max_cents / 100 },
     monthlyEnabled: c.settings.monthly_enabled !== false,
+    hosted_checkout_url: safeCheckoutUrl(c.settings.hosted_checkout_url),
     founders: typeof taken === 'number'
       ? { total: total, taken: Math.min(taken, total), open: Math.max(0, total - taken), minimum: c.settings.founder_min_cents / 100 }
       : null,
@@ -107,4 +144,6 @@ module.exports = handler;
 module.exports.loadCatalog = loadCatalog;
 module.exports.publicView = publicView;
 module.exports.DEFAULTS = DEFAULTS;
+module.exports.safeCheckoutUrl = safeCheckoutUrl;
+module.exports.activeFunds = activeFunds;
 module.exports._resetCache = () => { cache = null; };
