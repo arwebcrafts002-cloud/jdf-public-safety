@@ -1,16 +1,24 @@
 /* ============================================================
    JDF PUBLIC SAFETY: MEMBER PORTAL
-   Drives account.html (sign in / create account) and trainings.html
-   (schedule + registration). The staff pages use js/admin.js.
+   Drives account.html: sign in / create account, and once signed in
+   the member app sections Classes (this used to be trainings.html,
+   which now forwards to account.html#classes), My giving and Profile.
+   js/member-app.js draws the shell (sections, bars, Home) and is
+   loaded before this file. The staff pages use js/admin.js.
    Needs js/config.js and the Supabase JS client loaded first.
-   All access rules live in the database (db/training.sql); this
-   file only shows what the database agrees to return.
+   All access rules live in the database (db/training.sql) and the
+   server (api/donor-*.js); this file only shows what they agree to
+   return.
    ============================================================ */
 (function () {
   'use strict';
 
   var cfg = window.JDF_CONFIG || {};
+  var app = window.JDF_APP || { enter: function () {}, update: function () {} };
   var page = document.body.getAttribute('data-portal');
+  // trainings.html used to run this file. The schedule is now the Classes section of account.html.
+  if (page === 'trainings') { location.replace('account.html#classes'); return; }
+
   var $ = function (s, c) { return (c || document).querySelector(s); };
   var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -27,13 +35,30 @@
   var fmtDate = function (iso) { return new Date(iso).toLocaleDateString('en-US', { timeZone: TZ, weekday: 'long', month: 'long', day: 'numeric' }); };
   var fmtTime = function (iso) { return new Date(iso).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' }); };
   var fmtWhen = function (iso) { return new Date(iso).toLocaleString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+  var part = function (iso, o) { o.timeZone = TZ; return new Date(iso).toLocaleDateString('en-US', o); };
   var money = function (c) { return c > 0 ? '$' + (c / 100).toFixed(c % 100 ? 2 : 0) : 'Free'; };
+  var usd = function (c) { return '$' + (Number(c || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 }); };
 
   function profile(uid) {
     return db.from('profiles').select('id,email,full_name,phone,status,role').eq('id', uid).maybeSingle().then(function (r) { return r.data; });
   }
 
-  /* ---------------- account.html ---------------------------- */
+  // A call to one of our own /api functions with the CURRENT token (supabase-js refreshes it; a page left open for
+  // hours must not send an expired one). Never rejects: a network failure comes back as { ok: false }.
+  function api(path, body) {
+    return db.auth.getSession().then(function (s) {
+      var token = s.data.session ? s.data.session.access_token : '';
+      return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; }); });
+    }).catch(function () { return { ok: false, error: 'network', status: 0 }; });
+  }
+
+  function signOut() {
+    var home = function () { location.href = 'index.html'; };
+    db.auth.signOut().then(home, home);
+  }
+
+  /* ---------------- account.html: sign in ------------------- */
   function account() {
     var msg = $('#p-auth-msg');
     $$('[data-tab]').forEach(function (b) {
@@ -46,10 +71,14 @@
 
     $('#p-signin').addEventListener('submit', function (e) {
       e.preventDefault();
-      var f = e.target; say(msg, 'Signing in…');
+      var f = e.target, btn = f.querySelector('[type="submit"]');
+      say(msg, 'Signing in…'); btn.disabled = true;
       db.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value }).then(function (r) {
+        btn.disabled = false;
         if (r.error) return say(msg, /confirm/i.test(r.error.message) ? 'Confirm your email first. Check your inbox for the link we sent.' : 'That email and password do not match an account.', true);
-        location.href = 'account.html';
+        // Stay on this page: the member app opens in place, on the section the address asked for (#classes, ...).
+        say(msg, ''); f.reset();
+        start(r.data.session);
       });
     });
 
@@ -60,12 +89,12 @@
       say(msg, 'Creating your account…');
       db.auth.signUp({
         email: f.email.value.trim(), password: f.password.value,
-        options: { data: { full_name: f.full_name.value.trim(), phone: f.phone.value.trim() }, emailRedirectTo: location.origin + '/trainings.html' }
+        options: { data: { full_name: f.full_name.value.trim(), phone: f.phone.value.trim() }, emailRedirectTo: location.origin + '/account.html' }
       }).then(function (r) {
         if (r.error) return say(msg, r.error.message, true);
         f.reset();
-        say(msg, r.data.session ? 'Account created.' : 'Check your email and click the link to confirm your address. Then sign in.');
-        if (r.data.session) location.href = 'account.html';
+        if (r.data.session) { say(msg, ''); return start(r.data.session); }
+        say(msg, 'Check your email and click the link to confirm your address. Then sign in.');
       });
     });
 
@@ -83,30 +112,40 @@
       if (pw.length < 10) return say($('#p-newpw-msg'), 'Use a password of at least 10 characters.', true);
       db.auth.updateUser({ password: pw }).then(function (r) {
         if (r.error) return say($('#p-newpw-msg'), r.error.message, true);
-        location.href = 'account.html';
+        db.auth.getSession().then(function (s) { if (s.data.session) start(s.data.session); else show('auth'); });
       });
     });
 
     db.auth.getSession().then(function (r) {
       if (isRecovery) return show(r.data.session ? 'newpw' : 'auth');
-      if (r.data.session) { show('me'); giving(r.data.session); } else show('auth');
+      if (r.data.session) start(r.data.session); else show('auth');
     });
   }
 
-  /* ---------------- account.html: My giving (donor section) --------------
+  /* ---------------- the member app -------------------------- */
+  var started = false;
+  function start(session) {
+    if (started) return;
+    started = true;
+    show('me');
+    app.enter({ email: session.user.email });
+    giving(session);
+    profile(session.user.id).then(function (p) { return p; }, function () { return null; }).then(function (p) {
+      var me = p || { status: 'pending', email: session.user.email };
+      app.update('profile', me);
+      classes(session, me);
+      settings(session, me);
+    });
+  }
+
+  /* ---------------- My giving (donor section) ----------------
      One account per person: a donor signs in with the same login as a member. The server (/api/donor-giving and
      /api/donor-subscription) checks the token and that the email is confirmed, and returns only this person's
      gifts. Nothing here decides who may see what; this only draws what the server returns. */
   function giving(session) {
-    var token = session.access_token;
-    var usd = function (c) { return '$' + (Number(c || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 }); };
     var day = function (iso) { return new Date(iso).toLocaleDateString('en-US', { timeZone: TZ, year: 'numeric', month: 'short', day: 'numeric' }); };
-    var msg = $('#g-msg'), data = null;
-
-    function call(path, body) {
-      return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) })
-        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; }); });
-    }
+    var msg = $('#g-msg');
+    var call = api;
     var errText = function (j) {
       if (j.error === 'email_not_confirmed') return 'Confirm your email address first (check your inbox for the link we sent), then your giving appears here.';
       if (j.error === 'bad_amount') return 'That amount is outside what can be given online. Write to info@lajdf.com.';
@@ -116,49 +155,62 @@
       if (j.error === 'not_configured' || j.error === 'square_not_configured') return 'This is not available yet. Write to info@lajdf.com.';
       return 'That did not work. Please try again, or write to info@lajdf.com.';
     };
+    var stateOf = function (s) {
+      return s.canceled_at || s.canceled_date ? '<span class="p-pill bad">Ending' + (s.canceled_date ? ' ' + esc(s.canceled_date) : '') + '</span>'
+        : s.paused ? '<span class="p-pill wait">Paused</span>'
+        : s.next_change && s.next_change.type === 'pause' ? '<span class="p-pill wait">Pausing' + (s.next_change.date ? ' ' + esc(s.next_change.date) : '') + '</span>'
+        : s.active ? '<span class="p-pill ok">Active</span>' : '<span class="p-pill muted">' + esc(s.status) + '</span>';
+    };
 
     function draw(d) {
-      data = d;
-      $('#g-hello').textContent = d.name ? 'Welcome, ' + d.name.split(' ')[0] : 'Your account';
-      $('#g-totals').textContent = d.gifts.length ? 'This year ' + usd(d.year_total_cents) + ' · All time ' + usd(d.lifetime_cents) : '';
-      var seat = d.founder_number ? '<p class="p-banner">Founders Club, seat No. ' + esc(d.founder_number) + ' of 20. Thank you.</p>' : '';
-      $('#g-body').innerHTML = seat + (d.gifts.length ? '' : '<p class="p-empty">No gifts are linked to ' + esc(d.email) + ' yet. If you gave with a different email address, write to <a href="mailto:info@lajdf.com" style="color:#b45309;font-weight:700;">info@lajdf.com</a>.</p>');
+      var subs = d.subscriptions || [];
+      var live = subs.filter(function (s) { return !(s.canceled_at || s.canceled_date) && (s.active || s.paused); });
+      $('#g-year-total').textContent = usd(d.year_total_cents);
+      $('#g-year-label').textContent = 'Given in ' + (d.this_year || new Date().getFullYear());
+      $('#g-life-total').textContent = usd(d.lifetime_cents);
+      $('#g-count').textContent = d.gifts.length === 1 ? '1 gift' : d.gifts.length + ' gifts';
+      $('#g-month-total').textContent = live.length ? usd(live.reduce(function (n, s) { return n + Number(s.amount_cents || 0); }, 0)) : 'None';
+      $('#g-month-label').innerHTML = live.length ? (live.some(function (s) { return s.paused; }) ? 'a month, paused' : 'a month') : '<a href="donate.html" style="color:var(--m-gold-text);font-weight:700;">Start a monthly gift</a>';
+
+      var seat = d.founder_number ? '<p class="m-founder"><b>Founders Club</b><span>Seat No. ' + esc(d.founder_number) + ' of 20. Thank you.</span></p>' : '';
+      $('#g-body').innerHTML = seat + (d.gifts.length ? '' : '<p class="p-empty">No gifts are linked to ' + esc(d.email) + ' yet. If you gave with a different email address, write to <a href="mailto:info@lajdf.com" style="color:var(--m-gold-text);font-weight:700;">info@lajdf.com</a>.</p>');
+      $('#g-body').hidden = !$('#g-body').innerHTML;
 
       $('#g-gifts').hidden = !d.gifts.length;
       $('#g-rows').innerHTML = d.gifts.map(function (g) {
-        var amt = usd(g.net_cents) + (g.refunded_cents ? ' <span class="p-seats">(after a ' + usd(g.refunded_cents) + ' refund)</span>' : '');
-        return '<tr><td>' + esc(day(g.paid_at)) + '</td><td>' + esc(g.fund_label) + '</td><td>' + (g.frequency === 'monthly' ? 'Monthly' : 'One-time') + '</td><td>' + amt + '</td>' +
-          '<td>' + (g.status === 'refunded' ? '<span class="p-seats">Refunded</span>' : '<button type="button" class="p-link" data-receipt="' + esc(g.id) + '">View receipt ' + esc(g.receipt_id) + '</button>') + '</td></tr>';
+        var amt = usd(g.net_cents) + (g.refunded_cents ? '<small>after a ' + usd(g.refunded_cents) + ' refund</small>' : '');
+        return '<tr><td class="g-date">' + esc(day(g.paid_at)) + '</td><td class="g-fund">' + esc(g.fund_label) + '</td><td class="g-type">' + (g.frequency === 'monthly' ? 'Monthly' : 'One-time') + '</td><td class="num">' + amt + '</td>' +
+          '<td class="g-rec">' + (g.status === 'refunded' ? '<span class="p-pill muted">Refunded</span>' : '<button type="button" class="m-text-link" data-receipt="' + esc(g.id) + '">View receipt ' + esc(g.receipt_id) + '</button>') + '</td></tr>';
       }).join('');
 
       $('#g-statement').hidden = !d.years.length;
       $('#g-year').innerHTML = d.years.map(function (y) { return '<option value="' + esc(y) + '">' + esc(y) + '</option>'; }).join('');
 
-      var subs = d.subscriptions || [];
       $('#g-monthly').hidden = !subs.length;
       $('#g-subs').innerHTML = subs.map(function (s) {
-        var live = s.active || s.paused;
-        var state = s.canceled_at || s.canceled_date ? '<span class="p-pill bad">Ending' + (s.canceled_date ? ' ' + esc(s.canceled_date) : '') + '</span>'
-          : s.paused ? '<span class="p-pill wait">Paused</span>'
-          : s.next_change && s.next_change.type === 'pause' ? '<span class="p-pill wait">Pausing' + (s.next_change.date ? ' ' + esc(s.next_change.date) : '') + '</span>'
-          : s.active ? '<span class="p-pill ok">Active</span>' : '<span class="p-pill muted">' + esc(s.status) + '</span>';
-        var pending = s.pending_amount_cents ? '<br><span class="p-seats">Changing to ' + usd(s.pending_amount_cents) + ' from your next payment</span>' : '';
-        var ended = s.canceled_at || s.canceled_date || !live;
+        var pending = s.pending_amount_cents ? ' Changing to ' + usd(s.pending_amount_cents) + ' from your next payment.' : '';
+        var ended = s.canceled_at || s.canceled_date || !(s.active || s.paused);
         var actions = ended ? '' :
-          (s.paused ? '<button type="button" class="p-link" data-sub-act="resume" data-sub="' + esc(s.id) + '">Resume</button>' :
-            '<form data-sub-change="' + esc(s.id) + '" style="display:inline-flex;gap:8px;align-items:center;"><label class="p-seats" for="g-amt-' + esc(s.id) + '">New amount $</label><input id="g-amt-' + esc(s.id) + '" type="number" min="1" step="1" inputmode="numeric" style="width:90px;padding:8px 10px;border-radius:10px;border:1px solid var(--border-light);" required><button type="submit" class="btn gold" style="padding:8px 14px;">Change</button></form>' +
-            ' <button type="button" class="p-link" data-sub-act="pause" data-sub="' + esc(s.id) + '">Pause</button>') +
-          ' <button type="button" class="p-link bad" data-sub-act="cancel" data-sub="' + esc(s.id) + '">Cancel</button>';
-        return '<div class="p-card" style="padding:18px;margin-bottom:12px;"><div style="display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:center;"><div><b>' + usd(s.amount_cents) + ' a month</b> · ' + esc(s.fund_label) + ' ' + state + pending +
-          '<br><span class="p-seats">Since ' + esc(day(s.created_at)) + '</span></div><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;">' + actions + '</div></div></div>';
+          (s.paused ? '<button type="button" class="m-btn small" data-sub-act="resume" data-sub="' + esc(s.id) + '">Resume</button>' :
+            '<form data-sub-change="' + esc(s.id) + '"><label for="g-amt-' + esc(s.id) + '">New amount $</label><input id="g-amt-' + esc(s.id) + '" type="number" min="1" step="1" inputmode="numeric" required><button type="submit" class="m-btn small">Change</button></form>' +
+            '<button type="button" class="m-text-link" data-sub-act="pause" data-sub="' + esc(s.id) + '">Pause</button>') +
+          '<button type="button" class="m-text-link bad" data-sub-act="cancel" data-sub="' + esc(s.id) + '">Cancel</button>';
+        return '<div class="m-sub"><div class="m-sub-main"><div class="m-row"><b>' + usd(s.amount_cents) + ' a month</b>' + stateOf(s) + '</div>' +
+          '<small>' + esc(s.fund_label) + '. Since ' + esc(day(s.created_at)) + '.' + pending + '</small></div><div class="m-sub-act">' + actions + '</div></div>';
       }).join('');
+      app.update('giving', d);
     }
 
     function load() {
       return call('/api/donor-giving', { action: 'summary' }).then(function (j) {
-        if (!j.ok) { $('#g-body').innerHTML = ''; say(msg, errText(j), true); return; }
+        if (!j.ok) {
+          $('#g-body').innerHTML = ''; say(msg, errText(j), true);
+          ['#g-year-total', '#g-life-total', '#g-month-total'].forEach(function (id) { $(id).textContent = '$0'; });
+          app.update('giving', { error: j.error === 'email_not_confirmed' ? 'Confirm your email address first, then your giving appears here.' : 'Your giving could not be loaded right now. Open My giving to try again.' });
+          return;
+        }
         draw(j);
-      }, function () { $('#g-body').innerHTML = ''; say(msg, 'Your giving could not be loaded. Please try again in a minute.', true); });
+      });
     }
 
     function view(title, html) {
@@ -168,8 +220,10 @@
       $('#g-viewer').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
-    $('#giving').addEventListener('click', function (e) {
-      var rid = e.target.getAttribute('data-receipt'), act = e.target.getAttribute('data-sub-act');
+    $('#g-panel').addEventListener('click', function (e) {
+      var t = e.target.closest ? e.target.closest('[data-receipt],[data-sub-act]') : e.target;
+      if (!t) return;
+      var rid = t.getAttribute('data-receipt'), act = t.getAttribute('data-sub-act');
       if (rid) {
         say(msg, 'Opening your receipt…');
         call('/api/donor-giving', { action: 'receipt', id: rid }).then(function (j) {
@@ -178,19 +232,19 @@
         });
       }
       if (act) {
-        var sid = e.target.getAttribute('data-sub');
+        var sid = t.getAttribute('data-sub');
         var ask = { cancel: 'Cancel your monthly gift? Payments already made are not refunded, and nothing more is charged after the period you have paid for.', pause: 'Pause your monthly gift from your next billing date?', resume: 'Resume your monthly gift?' }[act];
         if (ask && !window.confirm(ask)) return;
-        e.target.disabled = true;
+        t.disabled = true;
         call('/api/donor-subscription', { action: act, subscription_id: sid }).then(function (j) {
-          e.target.disabled = false;
+          t.disabled = false;
           if (!j.ok) return say(msg, errText(j), true);
           say(msg, { cancel: 'Your monthly gift will end after the period you have paid for. Thank you for what you have given.', pause: 'Your monthly gift will pause from your next billing date.', resume: 'Your monthly gift is resumed.' }[act]);
           load();
         });
       }
     });
-    $('#giving').addEventListener('submit', function (e) {
+    $('#g-panel').addEventListener('submit', function (e) {
       var sid = e.target.getAttribute('data-sub-change');
       if (!sid) return;
       e.preventDefault();
@@ -216,10 +270,11 @@
     load();
   }
 
-  /* ---------------- trainings.html -------------------------- */
-  function trainings(session) {
-    var uid = session.user.id, me, list = $('#p-sessions'), mine = $('#p-mine'), msg = $('#p-msg'), byId = {};
+  /* ---------------- trainings.html (now the Classes section of account.html) ------------------ */
+  function classes(session, me) {
+    var uid = session.user.id, root = $('#p-classes'), list = $('#p-sessions'), my = $('#p-my'), mine = $('#p-mine'), msg = $('#p-msg'), byId = {};
     var COLS = 'id,title,starts_at,ends_at,capacity,price_cents,area,training_tracks(name,audience)';
+    var approved = me.status === 'approved';
 
     // reveal_at (when the address becomes visible) comes from the database: db/training.sql,
     // address_reveal_hours(). If that update is not in place yet, load the schedule without it.
@@ -242,13 +297,27 @@
 
     // The database returns a location only to a confirmed seat inside the reveal window. This only explains.
     function locationHtml(s, reg, loc) {
-      if (loc) return '<p class="p-loc"><b>' + esc(loc.venue) + '</b> ' + esc(loc.address) + (loc.arrival_notes ? '<br>' + esc(loc.arrival_notes) : '') + '<br>Please do not share or post this location.</p>';
+      if (loc) return '<div class="p-loc"><b>' + esc(loc.venue) + '</b> ' + esc(loc.address) + (loc.arrival_notes ? '<br>' + esc(loc.arrival_notes) : '') + '<small>Please do not share or post this location.</small></div>';
       if (reg && reg.status === 'confirmed') {
         return '<p class="p-loc muted">' + (s.reveal_at ? 'The location appears here on ' + esc(fmtWhen(s.reveal_at)) + ' (Los Angeles time), and in your reminder email.' : 'The location appears here shortly before class, and in your reminder email.') + '</p>';
       }
       if (reg) return '<p class="p-loc muted">The location is shared only with confirmed seats, shortly before class.</p>';
       return '<p class="p-loc muted">The location is shared with confirmed members shortly before class.</p>';
     }
+
+    var title = function (s) { return s.title || (s.training_tracks || {}).name || 'Training session'; };
+    var hours = function (s) { return fmtTime(s.starts_at) + (s.ends_at ? ' to ' + fmtTime(s.ends_at) : ''); };
+    var tile = function (s) { return '<div class="p-when" aria-hidden="true"><small>' + esc(part(s.starts_at, { weekday: 'short' })) + '</small><b>' + esc(part(s.starts_at, { day: 'numeric' })) + '</b><span>' + esc(part(s.starts_at, { month: 'short' })) + '</span></div>'; };
+    function facts(s) {
+      var t = s.training_tracks || {};
+      var rows = [['When', fmtDate(s.starts_at) + ', ' + hours(s)]];
+      if (s.title && t.name && t.name !== s.title) rows.push(['Track', t.name]);
+      if (t.audience) rows.push(['For', t.audience]);
+      if (s.area) rows.push(['Area', s.area]);
+      return '<dl class="m-facts">' + rows.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl>';
+    }
+    var regPill = function (r) { return '<span class="p-pill ' + (r.status === 'confirmed' ? 'ok' : 'wait') + '">' + (r.status === 'confirmed' ? 'You are registered' : 'On the waitlist') + '</span>'; };
+    var cancelBtn = function (s, r) { return '<button type="button" class="m-text-link" data-cancel="' + esc(s.id) + '">' + (r.status === 'confirmed' ? 'Cancel my seat' : 'Leave the waitlist') + '</button>'; };
 
     function load() {
       Promise.all([
@@ -263,40 +332,63 @@
         (r[1].data || []).forEach(function (a) { taken[a.session_id] = a.taken; });
         (r[2].data || []).forEach(function (a) { reg[a.session_id] = a; });
         (r[3].data || []).forEach(function (a) { loc[a.session_id] = a; });
+        // Only registrations for sessions still on the schedule count as upcoming (old seats stay in the table).
+        var upcoming = sessions.filter(function (s) { return reg[s.id]; });
 
-        if (me.status !== 'approved') { list.innerHTML = '<p class="p-empty">The schedule appears here once your account is approved.</p>'; }
+        if (!approved) my.innerHTML = '<p class="p-empty">Your registrations appear here once your account is approved.</p>';
+        else my.innerHTML = upcoming.length ? '<div class="m-mine-list">' + upcoming.map(function (s) {
+          var mr = reg[s.id];
+          return '<div class="m-mine-row"><div class="m-mine-when"><b>' + esc(part(s.starts_at, { weekday: 'short', month: 'short', day: 'numeric' })) + '</b><span>' + esc(hours(s)) + '</span></div>' +
+            '<div><h3>' + esc(title(s)) + '</h3><div class="m-row">' + regPill(mr) + '</div>' + locationHtml(s, mr, loc[s.id]) + '</div>' +
+            '<div class="m-mine-act">' + cancelBtn(s, mr) + '</div></div>';
+        }).join('') + '</div>' : '<p class="p-empty">You have no upcoming registrations. Pick a session below.</p>';
+        mine.textContent = upcoming.length ? (upcoming.length === 1 ? '1 upcoming' : upcoming.length + ' upcoming') : '';
+
+        if (!approved) { list.innerHTML = '<p class="p-empty">The schedule appears here once your account is approved.</p>'; }
         else if (!sessions.length) { list.innerHTML = '<p class="p-empty">No sessions are scheduled yet. Check back here for new dates.</p>'; }
         else list.innerHTML = sessions.map(function (s) {
-          var left = Math.max(0, s.capacity - (taken[s.id] || 0)), mineReg = reg[s.id], t = s.training_tracks || {};
+          var left = Math.max(0, s.capacity - (taken[s.id] || 0)), mineReg = reg[s.id];
           var action = mineReg
-            ? '<span class="p-pill ' + (mineReg.status === 'confirmed' ? 'ok' : 'wait') + '">' + (mineReg.status === 'confirmed' ? 'You are registered' : 'On the waitlist') + '</span><button class="p-link" data-cancel="' + esc(s.id) + '">' + (mineReg.status === 'confirmed' ? 'Cancel my seat' : 'Leave the waitlist') + '</button>'
-            : (me.status === 'approved'
-              ? '<button class="btn gold" data-register="' + esc(s.id) + '">' + (left ? 'Register' : 'Join waitlist') + '</button>'
-              : '<span class="p-pill wait">Available once your account is approved</span>');
-          return '<article class="p-session">' +
-            '<div class="p-when"><b>' + esc(fmtDate(s.starts_at)) + '</b><span>' + esc(fmtTime(s.starts_at)) + (s.ends_at ? ' to ' + esc(fmtTime(s.ends_at)) : '') + '</span></div>' +
-            '<div class="p-what"><h3>' + esc(s.title || t.name) + '</h3><p>' + esc(t.name || '') + (t.audience ? ' · ' + esc(t.audience) : '') + (s.area ? ' · ' + esc(s.area) : '') + '</p>' +
-            locationHtml(s, mineReg, loc[s.id]) + '</div>' +
+            ? regPill(mineReg) + cancelBtn(s, mineReg)
+            : '<button type="button" class="m-btn" data-register="' + esc(s.id) + '">' + (left ? 'Register' : 'Join waitlist') + '</button>';
+          // A session the member holds a seat in shows its location (or when it will appear) under My registrations.
+          var where = mineReg ? '<p class="p-loc muted">' + (mineReg.status === 'confirmed' ? 'Your seat is confirmed. Location details are under My registrations.' : 'You are on the waitlist. We will email you if a seat opens.') + '</p>' : locationHtml(s, null, null);
+          return '<article class="p-session' + (mineReg ? ' is-mine' : '') + '">' + tile(s) +
+            '<div class="p-what"><h3>' + esc(title(s)) + '</h3>' + facts(s) + where + '</div>' +
             '<div class="p-act"><span class="p-seats">' + (left ? left + ' of ' + s.capacity + ' seats open' : 'Full') + ' · ' + money(s.price_cents) + '</span>' + action + '</div></article>';
         }).join('');
 
-        var n = Object.keys(reg).length;
-        mine.textContent = n ? 'You hold ' + n + ' upcoming ' + (n === 1 ? 'registration' : 'registrations') + '.' : 'You have no upcoming registrations.';
+        var nx = upcoming[0], sg = sessions[0];
+        app.update('classes', {
+          approved: approved, count: upcoming.length,
+          next: nx ? { title: title(nx), date: fmtDate(nx.starts_at), time: hours(nx), status: reg[nx.id].status,
+            dow: part(nx.starts_at, { weekday: 'short' }), day: part(nx.starts_at, { day: 'numeric' }), mon: part(nx.starts_at, { month: 'short' }),
+            place: loc[nx.id] ? 'The location is shown in Classes, under My registrations.'
+              : reg[nx.id].status !== 'confirmed' ? 'We will email you if a seat opens.'
+              : nx.reveal_at ? 'The location appears on ' + fmtWhen(nx.reveal_at) + ' (Los Angeles time).' : 'The location appears shortly before class.' } : null,
+          suggest: sg ? { title: title(sg), date: fmtDate(sg.starts_at) } : null,
+        });
+      }, function () {
+        list.innerHTML = '<p class="p-empty">The schedule could not be loaded. Please try again in a minute.</p>';
+        app.update('classes', { error: true });
       });
     }
 
-    list.addEventListener('click', function (e) {
-      var r = e.target.getAttribute('data-register'), c = e.target.getAttribute('data-cancel');
+    root.addEventListener('click', function (e) {
+      var t = e.target.closest ? e.target.closest('[data-register],[data-cancel]') : e.target;
+      if (!t) return;
+      var r = t.getAttribute('data-register'), c = t.getAttribute('data-cancel');
       if (r) {
-        e.target.disabled = true;
+        t.disabled = true;
         db.rpc('register_for_session', { p_session: r }).then(function (res) {
-          if (res.error) { e.target.disabled = false; return say(msg, /not_approved/.test(res.error.message) ? 'Your account is still waiting for approval.' : /too_many_attempts/.test(res.error.message) ? 'Please contact JDF to join this class.' : 'That session is no longer available.', true); }
+          if (res.error) { t.disabled = false; return say(msg, /not_approved/.test(res.error.message) ? 'Your account is still waiting for approval.' : /too_many_attempts/.test(res.error.message) ? 'Please contact JDF to join this class.' : 'That session is no longer available.', true); }
           var s = byId[r] || {}, open = s.reveal_at && new Date(s.reveal_at) <= new Date();
           say(msg, res.data === 'confirmed'
-            ? 'Your seat is confirmed and a confirmation email is on its way. ' + (open ? 'The location is shown with the session below.' : 'The location appears with the session below' + (s.reveal_at ? ' from ' + fmtWhen(s.reveal_at) : ' shortly before class') + ', and in a reminder email.')
+            ? 'Your seat is confirmed and a confirmation email is on its way. ' + (open ? 'The location is shown under My registrations.' : 'The location appears under My registrations' + (s.reveal_at ? ' from ' + fmtWhen(s.reveal_at) : ' shortly before class') + ', and in a reminder email.')
             : 'The session is full. You are on the waitlist, and we will email you if a seat opens.');
           notify(r);
           load();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
         });
       }
       if (c && window.confirm('Cancel your seat in this session?')) {
@@ -309,22 +401,73 @@
       }
     });
 
-    profile(uid).then(function (p) {
-      me = p || { status: 'pending' };
-      $('#p-hello').textContent = me.full_name ? 'Welcome, ' + me.full_name.split(' ')[0] : 'Welcome';
-      $('#p-status').hidden = me.status === 'approved';
-      $('#p-status').textContent = me.status === 'blocked' ? 'This account cannot register for training. Call (213) 260-0061 with questions.' : 'Your account is waiting for approval. JDF confirms every new member before sharing class locations. Check back here, or call (213) 260-0061 with questions.';
-      if (me.role === 'staff') $('#p-admin-link').hidden = false;
-      show('portal'); load();
+    $('#p-status').hidden = approved;
+    $('#p-status').textContent = me.status === 'blocked' ? 'This account cannot register for training. Call (213) 260-0061 with questions.' : 'Your account is waiting for approval. JDF confirms every new member before sharing class locations. Check back here, or call (213) 260-0061 with questions.';
+    if (me.role === 'staff') $('#p-admin-link').hidden = false;
+    load();
+  }
+
+  /* ---------------- Profile --------------------------------- */
+  function settings(session, me) {
+    var form = $('#pf-form'), pmsg = $('#pf-msg');
+    form.elements.full_name.value = me.full_name || '';
+    form.elements.phone.value = me.phone || '';
+    $('#pf-email').value = session.user.email || me.email || '';
+
+    // Name and phone: update_my_profile() (db/training.sql) is the only write a member can make to their profile.
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var name = form.elements.full_name.value.trim(), phone = form.elements.phone.value.trim(), btn = form.querySelector('[type="submit"]');
+      if (!name || !phone) return say(pmsg, 'Enter your name and a phone number.', true);
+      btn.disabled = true; say(pmsg, 'Saving…');
+      db.rpc('update_my_profile', { p_full_name: name, p_phone: phone }).then(function (r) {
+        btn.disabled = false;
+        if (r.error) return say(pmsg, 'That did not save. Please try again.', true);
+        me.full_name = name; me.phone = phone;
+        app.update('profile', me);
+        say(pmsg, 'Saved.');
+      });
+    });
+
+    // Newsletter and text alerts: /api/donor-preferences, for this account's own confirmed email only.
+    var prefs = $('#pf-prefs'), set = $('#pf-prefs-set'), qmsg = $('#pf-prefs-msg');
+    var fill = function (j) { $('#pf-news').checked = !!j.newsletter; $('#pf-alerts').checked = !!j.alerts; };
+    api('/api/donor-preferences', { action: 'get' }).then(function (j) {
+      if (!j.ok) return say(qmsg, j.error === 'email_not_confirmed' ? 'Confirm your email address first, then your preferences appear here.' : 'Email preferences cannot be changed here right now. Write to info@lajdf.com and we will do it for you.', true);
+      fill(j); set.disabled = false;
+    });
+    prefs.addEventListener('submit', function (e) {
+      e.preventDefault();
+      set.disabled = true; say(qmsg, 'Saving…');
+      api('/api/donor-preferences', { action: 'set', newsletter: $('#pf-news').checked, alerts: $('#pf-alerts').checked }).then(function (j) {
+        set.disabled = false;
+        if (!j.ok) return say(qmsg, j.error === 'phone_needed' ? 'Add a mobile phone number under Your details first, then turn on text alerts.' : 'That did not save. Please try again, or write to info@lajdf.com.', true);
+        fill(j); say(qmsg, 'Saved.');
+      });
+    });
+
+    // Password: the current one is checked first, so nobody at an unlocked screen can change it.
+    var pw = $('#pf-pw'), wmsg = $('#pf-pw-msg');
+    pw.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var now = pw.elements.current.value, next = pw.elements.password.value, btn = pw.querySelector('[type="submit"]');
+      if (next.length < 10) return say(wmsg, 'Use a new password of at least 10 characters.', true);
+      if (next === now) return say(wmsg, 'Choose a new password that is different from the current one.', true);
+      btn.disabled = true; say(wmsg, 'Checking…');
+      db.auth.signInWithPassword({ email: session.user.email, password: now }).then(function (r) {
+        if (r.error) { btn.disabled = false; return say(wmsg, 'Your current password is not right.', true); }
+        return db.auth.updateUser({ password: next }).then(function (u) {
+          btn.disabled = false;
+          if (u.error) return say(wmsg, u.error.message, true);
+          pw.reset(); say(wmsg, 'Your password is changed.');
+        });
+      });
     });
   }
 
   /* ---------------- boot ------------------------------------ */
-  $$('[data-signout]').forEach(function (b) { b.addEventListener('click', function () { db.auth.signOut().then(function () { location.href = 'account.html'; }); }); });
+  // Sign out ends the session and returns to the public home page.
+  $$('[data-signout]').forEach(function (b) { b.addEventListener('click', signOut); });
 
-  if (page === 'account') return account();
-  db.auth.getSession().then(function (r) {
-    if (!r.data.session) { location.href = 'account.html'; return; }
-    if (page === 'trainings') trainings(r.data.session);
-  });
+  if (page === 'account') account();
 })();

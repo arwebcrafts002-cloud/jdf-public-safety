@@ -2,13 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Member Sign In | JDF Public Safety</title>
   <meta name="robots" content="noindex, nofollow">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/motion.css">
-  <link rel="stylesheet" href="css/widget.css">
   <link rel="stylesheet" href="css/portal.css">
+  <link rel="stylesheet" href="css/member-app.css">
   <!-- seo -->
   <meta name="theme-color" content="#0b1329">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
@@ -17,299 +16,270 @@
   <link rel="manifest" href="/site.webmanifest">
   <!-- /seo -->
 </head>
-<body data-portal="account">
+<!-- The member app. Signed out: a sign-in screen. Signed in: the member app shell (css/member-app.css, js/member-app.js),
+     with its own bar, sections and phone tab bar instead of the public header, footer, sticky bar and help widget.
+     js/portal.js does the work (sign-in, classes, giving, profile); js/member-app.js switches sections. -->
+<body data-portal="account" class="m-body">
+  <a class="skip-link" href="#main">Skip to content</a>
 
-        <a class="skip-link" href="#main">Skip to content</a>
-  <header class="site-header">
-    <div class="container">
-      <div class="navbar">
-        <a href="index.html" class="brand" aria-label="JDF Public Safety Home">
-        <img src="images/jdf-official-badge.png?v=140" alt="JDF Public Safety" class="brand-logo" width="74" height="74">
-        <div class="brand-text">
-          <strong>JDF Public Safety</strong>
-          <span>Prepared. Vigilant. United.</span>
-        </div>
-      </a>
-
-        <nav class="main-nav" aria-label="Main navigation">
-          <a href="index.html" class="nav-item">Home</a>
-          <a href="about.html" class="nav-item">About</a>
-
-          <!-- Operations Dropdown -->
-          <div class="nav-dropdown">
-            <button class="dropdown-toggle" type="button" aria-expanded="false">
-              <span>Operations</span>
-              <svg class="dropdown-chevron" width="10" height="6" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </button>
-            <div class="dropdown-menu">
-              <a href="operational-models.html" class="dropdown-link">
-                <span class="dropdown-title">Operational Models</span>
-                <span class="dropdown-desc">Framework for community defense &amp; response</span>
-              </a>
-              <a href="operational-procedures.html" class="dropdown-link">
-                <span class="dropdown-title">911 Comes First</span>
-                <span class="dropdown-desc">How JDF escalates to 911 and LAPD</span>
-              </a>
-              <a href="training.html" class="dropdown-link">
-                <span class="dropdown-title">Training &amp; Preparedness</span>
-                <span class="dropdown-desc">Situational awareness &amp; emergency skills</span>
-              </a>
-            </div>
-          </div>
-
-          <!-- Initiatives Dropdown -->
-          <div class="nav-dropdown">
-            <button class="dropdown-toggle" type="button" aria-expanded="false">
-              <span>Initiatives</span>
-              <svg class="dropdown-chevron" width="10" height="6" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </button>
-            <div class="dropdown-menu">
-              <a href="programs.html" class="dropdown-link">
-                <span class="dropdown-title">Programs</span>
-                <span class="dropdown-desc">Comprehensive community security initiatives</span>
-              </a>
-              <a href="technology.html" class="dropdown-link">
-                <span class="dropdown-title">Technology &amp; Intelligence</span>
-                <span class="dropdown-desc">24/7 dispatch, intel and early warning</span>
-              </a>
-            </div>
-          </div>
-
-          <!-- Community Dropdown (Streamlined) -->
-          <div class="nav-dropdown">
-            <button class="dropdown-toggle" type="button" aria-expanded="false">
-              <span>Community</span>
-              <svg class="dropdown-chevron" width="10" height="6" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </button>
-            <div class="dropdown-menu">
-              <a href="community-network.html" class="dropdown-link">
-                <span class="dropdown-title">Community &amp; Partners</span>
-                <span class="dropdown-desc">Synagogues, schools, institutions &amp; coalition partners</span>
-              </a>
-              <a href="advisory-board.html" class="dropdown-link">
-                <span class="dropdown-title">Advisory Board</span>
-                <span class="dropdown-desc">Strategic guidance &amp; professional oversight</span>
-              </a>
-              <a href="founders.html" class="dropdown-link">
-                <span class="dropdown-title">Founders Club</span>
-                <span class="dropdown-desc">Twenty founding seats for the first founding donors</span>
-              </a>
-            </div>
-          </div>
-
-          <!-- Direct Single Link for Contact -->
-          <a href="contact.html" class="nav-item">Contact</a>
-        </nav>
-
-        <div class="nav-right">
-          <a href="tel:911" class="emergency-call-btn" aria-label="Emergency Call 911">
-            <span class="emergency-text">
-              <span class="emergency-label">Emergency Line</span>
-              <span class="emergency-title">CALL 911</span>
-            </span>
-          </a>
-          <a href="donate.html" class="top-cta">Donate Now</a>
-        </div>
-
-        <button class="hamburger" aria-label="Toggle menu" aria-expanded="false">
-          <span></span><span></span><span></span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Mobile Drawer with organized accordion/grouped categories -->
-    <nav class="mobile-nav" aria-label="Mobile navigation">
-      <a href="tel:911" class="mobile-911" aria-label="Emergency: call 911">Emergency: Call 911</a>
-      <div class="mobile-nav-group">
-        <a href="index.html">Home</a>
-        <a href="about.html">About</a>
-      </div>
-      <div class="mobile-nav-category">Operations</div>
-      <div class="mobile-nav-group">
-        <a href="operational-models.html">Operational Models</a>
-        <a href="operational-procedures.html">911 Comes First</a>
-        <a href="training.html">Training &amp; Preparedness</a>
-      </div>
-      <div class="mobile-nav-category">Initiatives</div>
-      <div class="mobile-nav-group">
-        <a href="programs.html">Programs</a>
-        <a href="technology.html">Technology &amp; Intelligence</a>
-      </div>
-      <div class="mobile-nav-category">Community</div>
-      <div class="mobile-nav-group">
-        <a href="community-network.html">Community &amp; Partners</a>
-        <a href="advisory-board.html">Advisory Board</a>
-        <a href="founders.html">Founders Club</a>
-      </div>
-      <div class="mobile-nav-category">Contact</div>
-      <div class="mobile-nav-group">
-        <a href="contact.html">Contact Us</a>
-        <a href="account.html">Member Sign In</a>
-      </div>
-      <div class="mobile-nav-cta">
-        <a href="donate.html" class="btn gold" style="display:block;margin-bottom:10px;text-align:center;font-weight:900;letter-spacing:.06em;">Donate Now</a>
-        <a href="tel:2132600061" class="btn outline" style="display:block;text-align:center;color:#D68C04;border-color:#D68C04;">(213) 260-0061</a>
-      </div>
+  <!-- Signed out -->
+  <header class="m-gate-bar" data-shell="out">
+    <a href="index.html" class="m-brand" aria-label="JDF Public Safety home">
+      <img src="images/jdf-official-badge.png?v=140" alt="" width="36" height="36">
+      <span>JDF Public Safety</span>
+    </a>
+    <nav class="m-gate-links" aria-label="Site">
+      <a href="index.html">Back to site</a>
+      <a href="tel:911" class="m-911-link" aria-label="Emergency: call 911">Call 911</a>
     </nav>
+  </header>
+
+  <!-- Signed in -->
+  <header class="m-bar" data-shell="in">
+    <a href="#home" class="m-brand" aria-label="JDF Members home">
+      <img src="images/jdf-official-badge.png?v=140" alt="" width="36" height="36">
+      <span>JDF Members</span>
+    </a>
+    <nav class="m-nav" aria-label="Member sections">
+      <a href="#home" data-route="home">Home</a>
+      <a href="#classes" data-route="classes">Classes</a>
+      <a href="#giving" data-route="giving">My giving</a>
+      <a href="#profile" data-route="profile">Profile</a>
+    </nav>
+    <div class="m-me">
+      <span class="m-name" id="m-name"></span>
+      <a href="index.html">Back to site</a>
+      <button type="button" class="m-out" data-signout>Sign out</button>
+    </div>
   </header>
 
   <main id="main">
 
-    <section class="p-hero x-grid-bg">
-      <div class="container">
-        <p class="eyebrow">Members and donors</p>
-        <h1>Sign in to <span>your JDF account.</span></h1>
-        <p>One account for everything: training registration and your giving history. Class dates are shown to members only, and a class location is shared only with people who hold a confirmed seat. JDF confirms every new account before it can register.</p>
-        <div style="height:70px"></div>
+    <div class="m-gate-solo" data-view="offline" hidden>
+      <div class="m-card">
+        <h1 style="font-size:26px;">Registration opens soon</h1>
+        <p class="m-note" style="font-size:16px;">Member accounts and online class registration are being set up. Until then, ask about training through the <a href="contact.html">contact page</a> or call the Public Safety Hotline at <a href="tel:2132600061">(213) 260-0061</a>.</p>
       </div>
-    </section>
-    <section class="p-wrap">
-      <div class="container">
-        <div class="p-narrow">
-        <div class="p-card" data-view="offline" hidden>
-          <h2 class="x-h">Registration opens soon</h2>
-          <p class="x-sub" style="font-size:16px;">Member accounts and online class registration are being set up. Until then, ask about training through the <a href="contact.html" style="color:#b45309;font-weight:700;">contact page</a> or call the Public Safety Hotline at <a href="tel:2132600061" style="color:#b45309;font-weight:700;">(213) 260-0061</a>.</p>
+    </div>
+
+    <div class="m-gate" data-view="auth" hidden>
+      <div class="m-gate-art">
+        <div>
+          <span class="m-eyebrow">Members and donors</span>
+          <h1>Sign in to your JDF account.</h1>
+          <p>Register for classes, see your gifts and receipts, and manage a monthly gift.</p>
         </div>
-        <div class="p-card" data-view="auth" hidden>
-          <div class="p-tabs" role="group" aria-label="Sign in or create an account">
+      </div>
+      <div class="m-gate-main">
+        <div class="m-gate-card">
+          <div class="m-seg" role="group" aria-label="Sign in or create an account">
             <button type="button" data-tab="signin" aria-pressed="true">Sign in</button>
             <button type="button" data-tab="signup" aria-pressed="false">Create account</button>
           </div>
           <form id="p-signin" data-form="signin">
-            <div class="p-field"><label for="si-email">Email</label><input id="si-email" name="email" type="email" autocomplete="email" required></div>
-            <div class="p-field"><label for="si-pw">Password</label><input id="si-pw" name="password" type="password" autocomplete="current-password" required></div>
-            <button class="btn gold p-submit" type="submit">Sign in</button>
-            <p class="p-note"><button type="button" class="p-link" id="p-forgot">Forgot your password?</button></p>
+            <div class="m-field"><label for="si-email">Email</label><input id="si-email" name="email" type="email" autocomplete="email" required></div>
+            <div class="m-field"><label for="si-pw">Password</label><input id="si-pw" name="password" type="password" autocomplete="current-password" required></div>
+            <button class="m-btn wide" type="submit">Sign in</button>
+            <p class="m-forgot"><button type="button" class="m-text-link" id="p-forgot">Forgot your password?</button></p>
           </form>
           <form id="p-signup" data-form="signup" hidden>
-            <div class="p-field"><label for="su-name">Full name</label><input id="su-name" name="full_name" autocomplete="name" required></div>
-            <div class="p-field"><label for="su-email">Email</label><input id="su-email" name="email" type="email" autocomplete="email" required></div>
-            <div class="p-field"><label for="su-phone">Mobile phone</label><input id="su-phone" name="phone" type="tel" autocomplete="tel" required></div>
-            <div class="p-field"><label for="su-pw">Password (at least 10 characters)</label><input id="su-pw" name="password" type="password" autocomplete="new-password" minlength="10" required></div>
-            <button class="btn gold p-submit" type="submit">Create account</button>
-            <p class="p-note">After you confirm your email, JDF reviews your account. We may call the number you give us. Sign in again later to see whether you have been approved.</p>
+            <div class="m-field"><label for="su-name">Full name</label><input id="su-name" name="full_name" autocomplete="name" required></div>
+            <div class="m-field"><label for="su-email">Email</label><input id="su-email" name="email" type="email" autocomplete="email" required></div>
+            <div class="m-field"><label for="su-phone">Mobile phone</label><input id="su-phone" name="phone" type="tel" autocomplete="tel" required></div>
+            <div class="m-field"><label for="su-pw">Password</label><input id="su-pw" name="password" type="password" autocomplete="new-password" minlength="10" required><small>At least 10 characters.</small></div>
+            <button class="m-btn wide" type="submit">Create account</button>
+            <p class="m-note">After you confirm your email, JDF reviews your account. We may call the number you give us. Sign in again later to see whether you have been approved.</p>
           </form>
           <p id="p-auth-msg" class="p-msg" role="status" aria-live="polite"></p>
-        </div>
-        <form class="p-card" id="p-newpw" data-view="newpw" hidden>
-          <h2 class="x-h">Choose a new password</h2>
-          <div class="p-field" style="margin-top:14px;"><label for="np-pw">New password (at least 10 characters)</label><input id="np-pw" name="password" type="password" autocomplete="new-password" minlength="10" required></div>
-          <button class="btn gold p-submit" type="submit">Save password</button>
-          <p id="p-newpw-msg" class="p-msg" role="status" aria-live="polite"></p>
-        </form>
-        </div>
-
-        <div data-view="me" hidden>
-          <div class="p-bar">
-            <h2 id="g-hello">Your account</h2>
-            <div><a href="trainings.html" class="p-link">Training schedule</a><button class="p-link" data-signout>Sign out</button></div>
-          </div>
-          <div class="p-card" id="giving" aria-labelledby="g-title" style="margin-top:20px;">
-            <div class="p-bar"><h2 id="g-title" style="font-size:clamp(22px,2.6vw,28px);">My giving</h2><span class="p-seats" id="g-totals"></span></div>
-            <p id="g-msg" class="p-msg" role="status" aria-live="polite" style="margin:0 0 12px;"></p>
-            <div id="g-body"><p class="p-empty">Loading your giving…</p></div>
-
-            <div id="g-monthly" hidden style="margin-top:26px;">
-              <h3 style="font-size:17px;text-transform:uppercase;margin:0 0 8px;">Monthly gift</h3>
-              <div id="g-subs"></div>
-              <p class="p-note">A change to the amount starts with your next payment. Cancelling stops future payments and does not refund payments already made. Questions? Write to <a href="mailto:info@lajdf.com" style="color:#b45309;font-weight:700;">info@lajdf.com</a>.</p>
-            </div>
-
-            <div id="g-gifts" hidden style="margin-top:26px;">
-              <h3 style="font-size:17px;text-transform:uppercase;margin:0 0 8px;">Gifts</h3>
-              <div class="p-scroll"><table class="p-table"><thead><tr><th>Date</th><th>Fund</th><th>Type</th><th>Amount</th><th>Receipt</th></tr></thead><tbody id="g-rows"></tbody></table></div>
-            </div>
-
-            <div id="g-statement" hidden style="margin-top:26px;">
-              <h3 style="font-size:17px;text-transform:uppercase;margin:0 0 8px;">Annual giving statement</h3>
-              <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
-                <label for="g-year" class="p-seats">Year</label>
-                <select id="g-year" style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);"></select>
-                <button type="button" class="btn gold" id="g-stmt-btn">View statement</button>
-              </div>
-            </div>
-
-            <div id="g-viewer" hidden style="margin-top:26px;">
-              <div class="p-bar" style="margin-bottom:10px;"><h3 id="g-viewer-title" style="font-size:17px;text-transform:uppercase;margin:0;">Receipt</h3><div><button type="button" class="p-link" id="g-print">Print</button><button type="button" class="p-link" id="g-close">Close</button></div></div>
-              <iframe id="g-frame" title="Receipt or statement" sandbox="allow-same-origin" style="width:100%;height:760px;border:1px solid var(--border-light);border-radius:12px;background:#fff;"></iframe>
-            </div>
-
-            <p class="p-note">Gifts are matched to the email address on this account, once that address is confirmed. If you gave under a different email address, write to <a href="mailto:info@lajdf.com" style="color:#b45309;font-weight:700;">info@lajdf.com</a> and we will join the two.</p>
-          </div>
+          <p class="m-fine">One account for classes and giving. JDF confirms every new account before it can register for a class, and a class location is shared only with confirmed seats, shortly before class. Questions? <a href="mailto:info@lajdf.com">info@lajdf.com</a></p>
         </div>
       </div>
-    </section>
+    </div>
+
+    <div class="m-gate-solo" data-view="newpw" hidden>
+      <form class="m-card" id="p-newpw">
+        <h1 style="font-size:26px;margin-bottom:18px;">Choose a new password</h1>
+        <div class="m-field"><label for="np-pw">New password</label><input id="np-pw" name="password" type="password" autocomplete="new-password" minlength="10" required><small>At least 10 characters.</small></div>
+        <button class="m-btn wide" type="submit">Save password</button>
+        <p id="p-newpw-msg" class="p-msg" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+
+    <!-- ============================ THE MEMBER APP ============================ -->
+    <div class="m-app" data-view="me" hidden>
+      <!-- Targets for the section links (#home, #classes, #giving, #profile), at the very top so following one never scrolls. -->
+      <span class="m-anchor" id="home"></span><span class="m-anchor" id="classes"></span><span class="m-anchor" id="giving"></span><span class="m-anchor" id="profile"></span>
+      <p class="m-demo" id="m-demo" hidden>Demo mode: sample data on this computer only. Nothing here is real and nothing is saved.</p>
+
+      <!-- Home -->
+      <section class="m-view" data-panel="home" aria-labelledby="home-h">
+        <header class="m-head">
+          <h1 id="home-h" tabindex="-1"><span id="m-hello">Welcome</span></h1>
+          <p class="m-status" id="m-status"><span class="m-skel w60"></span></p>
+        </header>
+        <div class="m-home-grid">
+          <article class="m-card m-next" aria-labelledby="m-next-h">
+            <h2 id="m-next-h">Next class</h2>
+            <div id="m-next"><span class="m-skel tall"></span><span class="m-skel w80"></span><span class="m-skel w60"></span></div>
+            <div class="m-next-foot"><a class="m-btn ghost small" href="#classes">See the schedule</a></div>
+          </article>
+          <article class="m-card m-give" aria-labelledby="m-give-h">
+            <h2 id="m-give-h">Giving</h2>
+            <div id="m-give"><span class="m-skel tall"></span><span class="m-skel w60"></span><span class="m-skel w80"></span></div>
+            <div class="m-give-foot"><a class="m-btn ghost small" href="#giving">Open My giving</a><a class="m-text-link" href="donate.html">Make a gift</a></div>
+          </article>
+        </div>
+        <nav class="m-card m-quick" aria-label="Shortcuts">
+          <a href="#classes"><b>Register for a class</b><span>Dates, seats and your registrations</span></a>
+          <a href="#giving"><b>Receipts</b><span>A receipt for every gift</span></a>
+          <a href="#giving" data-jump="g-statement"><b>Year-end statement</b><span>All of a year's gifts on one page</span></a>
+          <a href="#profile"><b>Update your details</b><span>Name, phone, email preferences</span></a>
+        </nav>
+      </section>
+
+      <!-- Classes (was trainings.html) -->
+      <section class="m-view" data-panel="classes" id="p-classes" aria-labelledby="classes-h" hidden>
+        <header class="m-head">
+          <h1 id="classes-h" tabindex="-1">Classes</h1>
+          <p>Register for a seat. A class location is shared only with confirmed seats, shortly before class, here and in a reminder email.</p>
+        </header>
+        <p class="p-banner" id="p-status" hidden></p>
+        <p id="p-msg" class="p-msg" role="status" aria-live="polite"></p>
+
+        <div class="m-section" style="margin-top:0;">
+          <div class="m-section-head"><h2>My registrations</h2><p id="p-mine"></p></div>
+          <div class="m-card" id="p-my"><span class="m-skel w60"></span><span class="m-skel w40"></span></div>
+        </div>
+
+        <div class="m-section">
+          <div class="m-section-head"><h2>Upcoming sessions</h2><a href="admin.html" class="m-text-link" id="p-admin-link" hidden>Staff tools</a></div>
+          <div id="p-sessions"><p class="p-empty">Loading the schedule&hellip;</p></div>
+        </div>
+        <p class="m-note">Need to change something? Call the Public Safety Hotline at <a href="tel:2132600061">(213) 260-0061</a>. For an emergency, call <a href="tel:911">911</a>.</p>
+      </section>
+
+      <!-- My giving (lane G's section) -->
+      <section class="m-view" data-panel="giving" id="g-panel" aria-labelledby="g-title" hidden>
+        <header class="m-head">
+          <h1 id="g-title" tabindex="-1">My giving</h1>
+          <p>Your gifts, receipts and year-end statements, and your monthly gift if you have one.</p>
+        </header>
+        <p id="g-msg" class="p-msg" role="status" aria-live="polite" style="margin:0 0 18px;"></p>
+
+        <div class="m-card m-figs" id="g-totals" aria-label="Totals">
+          <div><span class="m-figure-label">This year</span><span class="m-figure" id="g-year-total">&nbsp;</span><small id="g-year-label">&nbsp;</small></div>
+          <div><span class="m-figure-label">All time</span><span class="m-figure" id="g-life-total">&nbsp;</span><small id="g-count">&nbsp;</small></div>
+          <div><span class="m-figure-label">Monthly gift</span><span class="m-figure" id="g-month-total">&nbsp;</span><small id="g-month-label">&nbsp;</small></div>
+        </div>
+
+        <div id="g-body" style="margin-top:20px;"><p class="p-empty">Loading your giving&hellip;</p></div>
+
+        <div class="m-section" id="g-monthly" hidden>
+          <div class="m-section-head"><h2>Monthly gift</h2></div>
+          <div class="m-card" id="g-subs"></div>
+          <p class="m-note">A change to the amount starts with your next payment. Pausing starts at your next billing date. Cancelling stops future payments and does not refund payments already made. Questions? Write to <a href="mailto:info@lajdf.com">info@lajdf.com</a>.</p>
+        </div>
+
+        <div class="m-section" id="g-gifts" hidden>
+          <div class="m-section-head"><h2>Gifts and receipts</h2></div>
+          <div class="m-card">
+            <table class="p-table"><thead><tr><th>Date</th><th>Fund</th><th>Type</th><th class="num">Amount</th><th>Receipt</th></tr></thead><tbody id="g-rows"></tbody></table>
+          </div>
+        </div>
+
+        <div class="m-section" id="g-statement" hidden>
+          <div class="m-section-head"><h2>Year-end statement</h2></div>
+          <div class="m-card">
+            <p class="m-kicker" style="margin-bottom:16px;">One page with every gift you made in a year, for your records and your tax preparer.</p>
+            <div class="m-stmt">
+              <div class="m-field"><label for="g-year">Year</label><select id="g-year" class="m-input"></select></div>
+              <button type="button" class="m-btn" id="g-stmt-btn">View statement</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="m-section" id="g-viewer" hidden>
+          <div class="m-viewer-bar"><h2 id="g-viewer-title">Receipt</h2><div><button type="button" class="m-btn ghost small" id="g-print">Print</button><button type="button" class="m-btn ghost small" id="g-close">Close</button></div></div>
+          <iframe id="g-frame" class="m-frame" title="Receipt or statement" sandbox="allow-same-origin"></iframe>
+        </div>
+
+        <p class="m-note">Gifts are matched to the email address on this account, once that address is confirmed. If you gave under a different email address, write to <a href="mailto:info@lajdf.com">info@lajdf.com</a> and we will join the two.</p>
+      </section>
+
+      <!-- Profile -->
+      <section class="m-view" data-panel="profile" aria-labelledby="profile-h" hidden>
+        <header class="m-head">
+          <h1 id="profile-h" tabindex="-1">Profile</h1>
+          <p>Your details, what we may send you, and your password.</p>
+        </header>
+        <div class="m-profile-grid">
+          <div>
+            <form class="m-card" id="pf-form" aria-labelledby="pf-h">
+              <h2 id="pf-h" style="margin-bottom:18px;">Your details</h2>
+              <div class="m-two">
+                <div class="m-field"><label for="pf-name">Full name</label><input id="pf-name" name="full_name" autocomplete="name" maxlength="120" required></div>
+                <div class="m-field"><label for="pf-phone">Mobile phone</label><input id="pf-phone" name="phone" type="tel" autocomplete="tel" maxlength="40" required></div>
+              </div>
+              <div class="m-field"><label for="pf-email">Email</label><input id="pf-email" type="email" readonly><small>This is the address you sign in with, and the one your gifts are matched to. To change it, write to <a href="mailto:info@lajdf.com" style="color:var(--m-gold-text);font-weight:700;">info@lajdf.com</a>.</small></div>
+              <button type="submit" class="m-btn">Save details</button>
+              <p id="pf-msg" class="p-msg" role="status" aria-live="polite"></p>
+            </form>
+
+            <form class="m-card" id="pf-prefs" aria-labelledby="pf-prefs-h">
+              <h2 id="pf-prefs-h">Email and alerts</h2>
+              <p class="m-kicker" style="margin:4px 0 6px;">Receipts and class emails always reach you. These are optional.</p>
+              <fieldset id="pf-prefs-set" style="border:0;margin:0;padding:0;" disabled>
+                <label class="m-check"><input type="checkbox" id="pf-news" name="newsletter"><b>Newsletter</b><span>Occasional email from JDF Public Safety about our work in the neighborhood.</span></label>
+                <label class="m-check"><input type="checkbox" id="pf-alerts" name="alerts"><b>Safety alerts by text</b><span>Urgent community safety alerts, sent to the mobile phone above.</span></label>
+                <button type="submit" class="m-btn" style="margin-top:8px;">Save preferences</button>
+              </fieldset>
+              <p id="pf-prefs-msg" class="p-msg" role="status" aria-live="polite"></p>
+            </form>
+          </div>
+          <div>
+            <form class="m-card" id="pf-pw" aria-labelledby="pf-pw-h">
+              <h2 id="pf-pw-h" style="margin-bottom:18px;">Change password</h2>
+              <div class="m-field"><label for="pf-pw-now">Current password</label><input id="pf-pw-now" name="current" type="password" autocomplete="current-password" required></div>
+              <div class="m-field"><label for="pf-pw-new">New password</label><input id="pf-pw-new" name="password" type="password" autocomplete="new-password" minlength="10" required><small>At least 10 characters.</small></div>
+              <button type="submit" class="m-btn">Change password</button>
+              <p id="pf-pw-msg" class="p-msg" role="status" aria-live="polite"></p>
+            </form>
+            <div class="m-card m-leave">
+              <h2 style="margin-bottom:12px;">Leave the member area</h2>
+              <div style="display:flex;gap:12px;flex-wrap:wrap;"><a class="m-btn ghost" href="index.html">Back to site</a><button type="button" class="m-btn" data-signout>Sign out</button></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
 
   </main>
 
-  <footer class="site-footer">
-    <div class="container">
-      <div class="footer-grid">
-        <div class="footer-brand">
-        <img src="images/jdf-official-badge.png?v=140" alt="JDF Public Safety" class="footer-logo" width="84" height="84">
-        <div class="footer-brand-text">
-          <strong>JDF Public Safety</strong>
-          <p>A public safety nonprofit serving Pico-Robertson and Beverlywood.</p>
-          <p style="margin-top:8px;"><strong style="color:#D68C04;">(213) 260-0061</strong></p>
-          <p><a href="mailto:info@lajdf.com">info@lajdf.com</a></p>
-        </div>
-      </div>
-        <div class="footer-col">
-          <h4>Quick Links</h4>
-          <div class="footer-links">
-            <a href="index.html">Home</a>
-            <a href="about.html">About</a>
-            <a href="operational-models.html">Operational Models</a>
-            <a href="operational-procedures.html">911 Comes First</a>
-            <a href="programs.html">Programs</a>
-            <a href="training.html">Training &amp; Preparedness</a>
-            <a href="technology.html">Technology &amp; Intelligence</a>
-          </div>
-        </div>
-        <div class="footer-col">
-          <h4>Get Involved</h4>
-          <div class="footer-links">
-            <a href="community-network.html">Community &amp; Partners</a>
-            <a href="advisory-board.html">Advisory Board</a>
-            <a href="founders.html">Founders Club</a>
-            <a href="merch.html">Supporter Merch</a>
-            <a href="support.html">Support JDF</a>
-            <a href="report-concern.html">Report a Concern</a>
-            <a href="contact.html">Contact Us</a>
-            <a href="account.html">Member Sign In</a>
-          </div>
-          <h4 style="margin-top:20px;">Location</h4>
-          <p>Los Angeles, CA<br>Serving Pico-Robertson and Beverlywood</p>
-        </div>
-        <div class="footer-col">
-          <h4>Partnership</h4>
-          <div class="footer-partnership">
-            <p class="partnership-lead">YOUR SUPPORT HELPS US EXPAND PATROL COVERAGE AND PROTECT MORE FAMILIES.</p>
-            <p class="partnership-sub">EVERY CONTRIBUTION MAKES A DIFFERENCE.</p>
-            <div class="partnership-license">
-              <p class="partnership-provider">ARMED RESPONSE BY KD SECURITY</p>
-              <p class="partnership-ppo">PPO# 120677</p>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="smallprint">
-        <span>&copy; 2026 JDF Public Safety. All rights reserved.</span>
-        <span>Community Security in Los Angeles</span>
-      </div>
+  <!-- The 911 line, in both states -->
+  <footer class="m-foot" data-shell="in">
+    <div class="m-foot-in">
+      <span><b>In an emergency, call <a href="tel:911">911</a> first.</b> Then the JDF Public Safety Hotline, <a href="tel:2132600061">(213) 260-0061</a>.</span>
+      <span><a href="mailto:info@lajdf.com">info@lajdf.com</a> &nbsp; &copy; 2026 JDF Public Safety</span>
     </div>
   </footer>
-  <script src="js/main.js"></script>
-  <script src="js/motion.js"></script>
-  <script src="js/widget.js"></script>
+  <footer class="m-foot m-gate-foot" data-shell="out">
+    <div class="m-foot-in">
+      <span><b>In an emergency, call <a href="tel:911">911</a> first.</b> Then the JDF Public Safety Hotline, <a href="tel:2132600061">(213) 260-0061</a>.</span>
+      <span>&copy; 2026 JDF Public Safety</span>
+    </div>
+  </footer>
+
+  <!-- Phone: bottom tab bar -->
+  <nav class="m-tabs" data-shell="in" aria-label="Member sections">
+    <a href="#home" data-route="home">Home</a>
+    <a href="#classes" data-route="classes">Classes</a>
+    <a href="#giving" data-route="giving">My giving</a>
+    <a href="#profile" data-route="profile">Profile</a>
+  </nav>
+
   <script src="js/vendor/supabase.js"></script>
   <script src="js/config.js"></script>
+  <script src="js/member-app.js"></script>
   <script src="js/portal.js"></script>
 </body>
 </html>
