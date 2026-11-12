@@ -253,6 +253,9 @@ async function onPayment(payment) {
   const rows = await sb('POST', 'donations?on_conflict=square_payment_id', row, 'resolution=merge-duplicates,return=representation');
   let donation = rows[0];
   if (!donation) return;
+  // A declined or canceled attempt must not create or rename a donor (found on staging: a declined
+  // attempt with the same email renamed the donor before a real gift's receipt went out).
+  if (donation.status === 'failed' || donation.status === 'canceled') return;
   donation = await linkDonation(donation, payment);
 
   if (donation.status !== 'completed') return;
