@@ -28,6 +28,12 @@
   if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY || !window.supabase) { show('offline'); return; }
   // Read this before the client starts: supabase-js clears the address hash during startup.
   var isRecovery = /type=recovery/.test(location.hash);
+  // Lane AE: a receipt email or the thank-you page links here with the address to prefill: account.html?email=x
+  // or account.html#signup?email=x. Read it before the client starts, then take it out of the address bar.
+  var prefill = prefillEmail(location.search, location.hash);
+  if (prefill.email) {
+    try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])email=[^&#]*&?/, '$1').replace(/[?&]$/, '') + (prefill.signup ? '#signup' : location.hash.replace(/\?.*$/, ''))); } catch (e) { /* old browser */ }
+  }
   var db = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
 
   // Classes meet in Los Angeles: show their times in Los Angeles time wherever the member is.
@@ -38,6 +44,18 @@
   var part = function (iso, o) { o.timeZone = TZ; return new Date(iso).toLocaleDateString('en-US', o); };
   var money = function (c) { return c > 0 ? '$' + (c / 100).toFixed(c % 100 ? 2 : 0) : 'Free'; };
   var usd = function (c) { return '$' + (Number(c || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 }); };
+
+  /** Lane AE: { email, signup } from ?email=... or #signup?email=... ('' when missing or not an email address). */
+  function prefillEmail(search, hash) {
+    var h = String(hash || ''), q = String(search || ''), signup = /^#signup(\?|$)/.test(h), raw = null;
+    try {
+      raw = new URLSearchParams(q).get('email');
+      if (raw == null && h.indexOf('?') >= 0) raw = new URLSearchParams(h.slice(h.indexOf('?') + 1)).get('email');
+    } catch (e) { raw = null; }
+    var e = String(raw || '').trim().toLowerCase();
+    return { email: e.length <= 254 && /^[^@\s<>"]+@[^@\s<>"]+\.[^@\s<>"]+$/.test(e) ? e : '', signup: signup };
+  }
+  if (window.__JDF_TEST__) window.__JDF_TEST__.portal = { prefillEmail: prefillEmail };
 
   function profile(uid) {
     return db.from('profiles').select('id,email,full_name,phone,status,role').eq('id', uid).maybeSingle().then(function (r) { return r.data; });
@@ -91,7 +109,9 @@
     /* "New here? Create an account" and account.html#signup open the Create account tab. */
     function showSignup() { var t = $('[data-tab="signup"]'); if (t) t.click(); }
     $$('[data-go-signup]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); showSignup(); }); });
-    if (location.hash === '#signup') showSignup();
+    if (location.hash === '#signup' || prefill.signup || /^#signup\?/.test(location.hash)) showSignup();
+    // Lane AE: the address from a receipt email or the thank-you page, in both forms (it can still be changed).
+    if (prefill.email) { $('#su-email').value = prefill.email; $('#si-email').value = prefill.email; }
 
     $('#p-signin').addEventListener('submit', function (e) {
       e.preventDefault();

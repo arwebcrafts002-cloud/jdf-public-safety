@@ -205,9 +205,24 @@
               <h2 class="x-h">Your details</h2>
               <p class="x-sub">So we can send your receipt and thank you properly.</p>
               <div class="x-fields">
+                <!-- Lane AE: email first. No lookup ever tells a visitor whether an address has an account.
+                     Signed in: the account email is used and locked (js/donate.js). Signed out: an optional sign-in. -->
+                <div class="x-field full d-email">
+                  <label for="g-email">Email</label>
+                  <input id="g-email" name="email" type="email" autocomplete="email" required aria-describedby="d-acct">
+                  <p class="d-acct" id="d-acct"><span id="d-acct-out">Have an account? <button type="button" class="d-link" id="d-signin-open" aria-expanded="false" aria-controls="d-signin">Sign in</button></span><span id="d-acct-in" hidden></span></p>
+                  <div class="d-signin" id="d-signin" hidden>
+                    <label for="g-pw">Password</label>
+                    <div class="d-signin-row">
+                      <input id="g-pw" type="password" autocomplete="current-password">
+                      <button type="button" class="d-btn-sec" id="d-signin-go">Sign in</button>
+                    </div>
+                    <p class="d-signin-foot"><a href="account.html#signin" target="_blank" rel="noopener">Forgot your password?</a><button type="button" class="d-link" id="d-signin-x">Give without signing in</button></p>
+                    <p class="d-signin-msg" id="d-signin-msg" role="status" aria-live="polite"></p>
+                  </div>
+                </div>
                 <div class="x-field"><label for="g-first">First name</label><input id="g-first" name="first_name" autocomplete="given-name" required></div>
                 <div class="x-field"><label for="g-last">Last name</label><input id="g-last" name="last_name" autocomplete="family-name" required></div>
-                <div class="x-field full"><label for="g-email">Email</label><input id="g-email" name="email" type="email" autocomplete="email" required></div>
                 <div class="x-field full"><label for="g-phone">Mobile phone (optional)</label><input id="g-phone" name="phone" type="tel" autocomplete="tel"></div>
                 <div class="x-field"><label for="g-ded-type">Dedication (optional)</label><select id="g-ded-type" name="dedication_type"><option value="">None</option><option value="honor">In honor of</option><option value="memory">In memory of</option></select></div>
                 <div class="x-field"><label for="g-ded">Name</label><input id="g-ded" name="dedication_name" placeholder="Who is this gift for?"></div>
@@ -259,7 +274,17 @@
                 <div id="s-tier-row"><span>Giving level</span><b id="s-tier"></b></div>
                 <div id="s-items-row"><span>Thank-you items</span><b id="s-items"></b></div>
                 <div id="s-fee-row" hidden><span>Covers processing fee</span><b id="s-fee"></b></div>
-                <div class="tot"><span id="s-total-l">Your gift</span><span id="s-total"></span></div>
+                <div class="tot"><span id="s-total-l">Your gift</span><span class="d-tot"><span id="s-total"></span><button type="button" class="d-change" id="d-change" aria-expanded="false" aria-controls="d-edit">Change</button></span></div>
+              </div>
+              <!-- Lane AE: change the amount and once/monthly right here. js/donate.js moves the step 1 controls into
+                   this panel while it is open (same buttons, same state) and puts them back when it closes. -->
+              <div class="d-edit" id="d-edit" role="group" aria-label="Change your gift" hidden>
+                <p class="d-label">How often</p>
+                <div class="d-edit-freq"></div>
+                <p class="d-label">Amount</p>
+                <div class="d-edit-amt"></div>
+                <p class="d-edit-err" id="d-edit-err" role="alert" hidden>Enter an amount of at least $1.</p>
+                <button type="button" class="d-btn-sec" id="d-edit-done">Done</button>
               </div>
 
               <fieldset class="d-pay" id="d-pay">

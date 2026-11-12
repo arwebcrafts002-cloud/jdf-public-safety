@@ -58,6 +58,86 @@
   // Offline tests (tests/h) reach the helpers above; nothing is exposed on a normal page.
   if (window.__JDF_TEST__) window.__JDF_TEST__.donate = { safeCheckoutUrl: safeCheckoutUrl, useSettingsLink: useSettingsLink, checkoutUrl: checkoutUrl, activeFunds: activeFunds };
 
+  /* ---------- one person, one profile (lane AE) ----------
+     The member app (account.html) keeps its Supabase session in this browser's localStorage under
+     sb-<project>-auth-token. This page reads that copy ONLY to prefill and lock the email of a signed-in member,
+     so their gift lands on their own profile. Nothing here asks the server whether an address has an account.
+     The donor's details go to thank-you.html in sessionStorage (this tab only, never in the address), so the
+     "create your account" card there can prefill the email. */
+  var EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+  var HANDOFF_KEY = 'jdf-gift-donor', HANDOFF_MS = 6 * 3600 * 1000, LATER_KEY = 'jdf-acct-later';
+  function sessionKey(url) {
+    try { return 'sb-' + new URL(url).hostname.split('.')[0] + '-auth-token'; } catch (e) { return ''; }
+  }
+  /** The stored session as { email, token, name, phone }, or null. token is '' once the access token has expired. */
+  function sessionFrom(raw, nowSec) {
+    var s;
+    try { s = JSON.parse(raw); } catch (e) { return null; }
+    if (s && s.currentSession) s = s.currentSession;                       // older supabase-js layout
+    if (!s || typeof s !== 'object' || !s.user || typeof s.user.email !== 'string') return null;
+    var email = s.user.email.trim().toLowerCase(), exp = Number(s.expires_at) || 0;
+    if (!EMAIL_RE.test(email) || email.length > 254) return null;
+    if (!s.refresh_token && !(exp > nowSec)) return null;                  // expired and cannot be refreshed: signed out
+    var meta = s.user.user_metadata || {};
+    return {
+      email: email, token: exp > nowSec + 30 && typeof s.access_token === 'string' ? s.access_token : '',
+      name: typeof meta.full_name === 'string' ? meta.full_name.trim().slice(0, 120) : '', phone: typeof meta.phone === 'string' ? meta.phone.trim().slice(0, 40) : '',
+    };
+  }
+  function readSession() {
+    var cfg = window.JDF_CONFIG || {}, k = cfg.SUPABASE_URL ? sessionKey(cfg.SUPABASE_URL) : '';
+    if (!k) return null;
+    try { return sessionFrom(window.localStorage.getItem(k), Date.now() / 1000); } catch (e) { return null; }
+  }
+  function splitName(full) {
+    var t = String(full || '').trim().split(/\s+/).filter(Boolean);
+    return { first: t[0] || '', last: t.slice(1).join(' ') };
+  }
+  /** What the thank-you page may use: only for this gift's token, only for a few hours. */
+  function handoffFrom(raw, token, now) {
+    var h;
+    try { h = JSON.parse(raw); } catch (e) { return null; }
+    if (!h || typeof h !== 'object' || !token || h.t !== token || !(now - h.at >= 0 && now - h.at < HANDOFF_MS)) return null;
+    return { email: EMAIL_RE.test(String(h.email || '')) ? String(h.email).toLowerCase() : '', first_name: String(h.first_name || ''), last_name: String(h.last_name || ''),
+      phone: String(h.phone || ''), frequency: h.frequency === 'monthly' ? 'monthly' : 'once', signed_in: !!h.signed_in };
+  }
+  /** account.html#signup with the address to prefill (the email links use the same form). */
+  function signupUrl(email) { return 'account.html#signup' + (EMAIL_RE.test(String(email || '')) ? '?email=' + encodeURIComponent(email) : ''); }
+  /** Supabase answers a sign-up for an address that already has an account with no error and no identities. */
+  function signupOutcome(r) {
+    var err = r && r.error, user = r && r.data && r.data.user;
+    if (err) {
+      var m = String(err.message || '') + ' ' + String(err.code || '');
+      if (/already|exists|registered/i.test(m)) return 'exists';
+      if (err.status === 429 || /rate|too many/i.test(m)) return 'slow';
+      if (/password/i.test(m)) return 'password';
+      return 'error';
+    }
+    if (r && r.data && r.data.session) return 'signed_in';
+    if (user && Array.isArray(user.identities) && user.identities.length === 0) return 'exists';
+    return user ? 'confirm' : 'error';
+  }
+  /** Loads the Supabase client (js/vendor/supabase.js) only when a visitor signs in or creates an account here. */
+  var sbClient = null;
+  function supabaseClient() {
+    if (sbClient) return Promise.resolve(sbClient);
+    var cfg = window.JDF_CONFIG || {};
+    if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) return Promise.reject(new Error('not_configured'));
+    var make = function () { sbClient = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY); return sbClient; };
+    if (window.supabase && window.supabase.createClient) return Promise.resolve(make());
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = 'js/vendor/supabase.js'; s.async = true;
+      s.onload = function () { if (window.supabase && window.supabase.createClient) resolve(make()); else reject(new Error('load')); };
+      s.onerror = function () { reject(new Error('load')); };
+      document.head.appendChild(s);
+    });
+  }
+  if (window.__JDF_TEST__) {
+    var T_ = window.__JDF_TEST__.donate;
+    T_.sessionKey = sessionKey; T_.sessionFrom = sessionFrom; T_.splitName = splitName; T_.handoffFrom = handoffFrom; T_.signupUrl = signupUrl; T_.signupOutcome = signupOutcome;
+  }
+
   var thanks = document.getElementById('thanks');
   if (thanks) { thankYou(); return; }
 
@@ -76,6 +156,67 @@
       $t('thanks-receipt').hidden = false;
     }
     function note(text) { var n = $t('thanks-note'); n.textContent = text; n.hidden = false; }
+
+    /* Lane AE: "Create your account" after a gift, for a visitor who is not signed in. Monthly gifts get the
+       stronger version, placed right under the gift. A signed-in member gets a link to My giving instead. */
+    var offered = false;
+    function offerAccount(j) {
+      if (offered) return;
+      offered = true;
+      var card = $t('ty-acct');
+      if (!card) return;
+      var me = readSession(), h = null, monthly = j.frequency === 'monthly';
+      try { h = handoffFrom(window.sessionStorage.getItem(HANDOFF_KEY), t, Date.now()); } catch (e) { h = null; }
+      if (me) { if (!h || !h.email || h.email === me.email) $t('ty-mine').hidden = false; return; }
+      try { if (window.sessionStorage.getItem(LATER_KEY) === t) return; } catch (e) { /* storage off: just offer */ }
+      card.classList.toggle('is-monthly', monthly);
+      $t('ty-acct-h').textContent = monthly ? 'Manage or change your monthly gift any time' : 'Create your account to view receipts and manage your gift';
+      $t('ty-acct-sub').textContent = monthly
+        ? 'Create your account to change the amount, pause or stop your monthly gift, and to see every receipt. It takes a moment.'
+        : 'See your receipts and year-end statement in one place, and give again faster.';
+      var email = $t('ty-ac-email');
+      if (h && h.email) email.value = h.email;
+      if (monthly) $t('thanks-sum').insertAdjacentElement('afterend', card);   // right under the gift
+      card.hidden = false;
+      // The account library is only needed if they go ahead: fetch it once the page is idle.
+      (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { supabaseClient().catch(function () {}); });
+
+      var form = $t('ty-acct-form'), msg = $t('ty-ac-msg'), go = $t('ty-ac-go'), pw = $t('ty-ac-pw');
+      var say = function (text, bad) { msg.textContent = text; msg.className = 'd-ac-msg' + (bad ? ' bad' : ''); };
+      var done = function (html) { form.hidden = true; var d = $t('ty-ac-done'); d.innerHTML = html; d.hidden = false; d.setAttribute('tabindex', '-1'); d.focus(); };
+      $t('ty-ac-later').addEventListener('click', function () {
+        try { window.sessionStorage.setItem(LATER_KEY, t); } catch (e) { /* fine */ }
+        card.hidden = true;
+        var l = $t('thanks-lead'); l.setAttribute('tabindex', '-1'); l.focus();
+      });
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var addr = email.value.trim().toLowerCase();
+        email.classList.toggle('bad', !EMAIL_RE.test(addr));
+        pw.classList.toggle('bad', pw.value.length < 10);
+        if (!EMAIL_RE.test(addr)) { say('Enter the email address you gave with.', true); email.focus(); return; }
+        if (pw.value.length < 10) { say('Use a password of at least 10 characters.', true); pw.focus(); return; }
+        go.setAttribute('aria-disabled', 'true'); go.disabled = true; say('Creating your account…');
+        var name = h ? (h.first_name + ' ' + h.last_name).trim() : '';
+        supabaseClient().then(function (db) {
+          return db.auth.signUp({ email: addr, password: pw.value, options: { data: { full_name: name, phone: (h && h.phone) || '' }, emailRedirectTo: location.origin + '/account.html' } });
+        }).then(function (r) {
+          go.disabled = false; go.removeAttribute('aria-disabled');
+          var out = signupOutcome(r), safe = escapeText(addr);
+          if (out === 'exists') return done('<p><b>You already have an account.</b> Sign in to see this gift with the others.</p><p><a class="btn gold" href="account.html?email=' + encodeURIComponent(addr) + '#giving">Sign in</a></p>');
+          if (out === 'signed_in') return done('<p><b>Your account is ready.</b></p><p><a class="btn gold" href="account.html#giving">View your gifts</a></p>');
+          if (out === 'confirm') { try { window.sessionStorage.removeItem(HANDOFF_KEY); } catch (e2) { /* fine */ } return done('<p><b>Check your email.</b> We sent a link to ' + safe + '. Click it to confirm the address, then sign in. Your gifts appear in your account once it is confirmed.</p>'); }
+          if (out === 'slow') return say('Too many tries just now. Please wait a minute and try again.', true);
+          if (out === 'password') return say((r.error && r.error.message) || 'Choose a stronger password.', true);
+          say('That did not work. Please try again, or create your account later from the Sign in page.', true);
+        }, function () {
+          go.disabled = false; go.removeAttribute('aria-disabled');
+          say('Accounts cannot be created from this page right now. You can create one later from the Sign in page.', true);
+        });
+      });
+    }
+    function escapeText(x) { return String(x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
     function look() {
       fetch('/api/square-pay?t=' + encodeURIComponent(t), { cache: 'no-store' })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; }); })
@@ -84,17 +225,17 @@
           if (r.status === 404 || !j.ok) { lead.textContent = 'We could not find that gift. If you just gave, your receipt will arrive by email. Questions: (213) 260-0061 or info@lajdf.com.'; return; }
           if (j.status === 'paid') {
             lead.textContent = j.frequency === 'monthly' ? 'Your monthly gift is set up and your first payment is confirmed.' : 'Your payment is confirmed. Thank you.';
-            show(j);
+            show(j); offerAccount(j);
             $t('thanks-pdf').href = '/api/receipt?t=' + encodeURIComponent(t); $t('thanks-pdf-wrap').hidden = false;
             if (j.founderNumber) note('Your founding seat number is assigned. We will be in touch about your Founders Club items.');
           } else if (j.status === 'pending' && j.method === 'ach') {
             // A bank transfer clears in days, not seconds: do not keep polling. The webhook sends the receipt when it is COMPLETED.
             lead.textContent = 'Thank you. Your bank transfer is on its way.';
-            show(j);
+            show(j); offerAccount(j);
             note('Bank transfers take a few business days; your receipt follows when it clears.');
           } else if (j.status === 'pending') {
             lead.textContent = 'We have your gift and are confirming it with Square.';
-            show(j);
+            show(j); offerAccount(j);
             if (++tries < 12) setTimeout(look, 3000);
             else note('Confirmation is taking a little longer than usual. You do not need to do anything. Your receipt is emailed as soon as the payment is confirmed. Questions: (213) 260-0061.');
           } else if (j.status === 'refunded') {
@@ -122,6 +263,67 @@
   var money = function (n) { return '$' + n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
   var custom = document.getElementById('give-custom');
   var byId = function (id) { return document.getElementById(id); };
+
+  /* ---------- step 2: signed in, or an optional sign-in (lane AE) ----------
+     Signed in: the account email is filled in and locked, so the gift joins the member's own profile even if they
+     would have typed another address. "Not you?" unlocks it for someone else using this browser.
+     Signed out: "Have an account? Sign in" opens a password field under the email. It never says whether an
+     address has an account: a wrong address or password gets the same answer. Giving never waits on it. */
+  var me = null;
+  var emailIn = byId('g-email');
+  function fillIfEmpty(id, v) { var f = byId(id); if (f && v && !f.value.trim()) f.value = v; }
+  function setSignedIn(s) {
+    me = s;
+    var out = byId('d-acct-out'), inn = byId('d-acct-in');
+    if (!out || !inn || !emailIn) return;
+    if (s) {
+      emailIn.value = s.email; emailIn.readOnly = true; emailIn.classList.remove('bad');
+      emailIn.closest('.d-email').classList.add('is-in');
+      var n = splitName(s.name);
+      fillIfEmpty('g-first', n.first); fillIfEmpty('g-last', n.last); fillIfEmpty('g-phone', s.phone);
+      inn.innerHTML = '';
+      var b = document.createElement('b'); b.textContent = s.email;
+      var nb = document.createElement('button'); nb.type = 'button'; nb.className = 'd-link'; nb.id = 'd-not-me'; nb.textContent = 'Not you?';
+      inn.appendChild(document.createTextNode('Signed in as ')); inn.appendChild(b);
+      inn.appendChild(document.createTextNode('. This gift goes on your account. ')); inn.appendChild(nb);
+      nb.addEventListener('click', function () { setSignedIn(null); emailIn.value = ''; emailIn.focus(); });
+      out.hidden = true; inn.hidden = false;
+      byId('d-signin').hidden = true;
+    } else {
+      emailIn.readOnly = false;
+      emailIn.closest('.d-email').classList.remove('is-in');
+      out.hidden = false; inn.hidden = true;
+    }
+  }
+  (function signInUi() {
+    var open = byId('d-signin-open'), box = byId('d-signin'), pw = byId('g-pw'), go = byId('d-signin-go'), msg = byId('d-signin-msg');
+    if (!open || !box) return;
+    var say = function (t, bad) { msg.textContent = t; msg.classList.toggle('bad', !!bad); };
+    function toggle(on) { box.hidden = !on; open.setAttribute('aria-expanded', on ? 'true' : 'false'); say(''); if (on) (emailIn.value.trim() ? pw : emailIn).focus(); }
+    open.addEventListener('click', function () { toggle(box.hidden); });
+    byId('d-signin-x').addEventListener('click', function () { pw.value = ''; toggle(false); byId('g-first').focus(); });
+    function signIn() {
+      var addr = emailIn.value.trim().toLowerCase();
+      if (!EMAIL_RE.test(addr)) { emailIn.classList.add('bad'); say('Enter your email above first.', true); emailIn.focus(); return; }
+      if (!pw.value) { say('Enter your password.', true); pw.focus(); return; }
+      go.disabled = true; say('Signing in…');
+      supabaseClient().then(function (db) { return db.auth.signInWithPassword({ email: addr, password: pw.value }); }).then(function (r) {
+        go.disabled = false;
+        var sess = r && r.data && r.data.session;
+        if (r && r.error || !sess) {
+          var m = String((r && r.error && r.error.message) || '');
+          return say(/confirm/i.test(m) ? 'Confirm your email first. Check your inbox for the link we sent.' : /rate|too many/i.test(m) ? 'Too many tries. Please wait a minute.' : 'That email and password do not match an account. You can also give without signing in.', true);
+        }
+        pw.value = '';
+        setSignedIn(sessionFrom(JSON.stringify(sess), Date.now() / 1000));
+        byId('g-first').focus();
+      }, function () { go.disabled = false; say('Signing in is not available right now. You can give without signing in.', true); });
+    }
+    go.addEventListener('click', signIn);
+    // Enter in the password field signs in; it must not move the form on to the review.
+    pw.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); signIn(); } });
+  })();
+  setSignedIn(readSession());
 
   /* Giving levels. Placeholders pending David's approval. The level is always
      worked out from the amount; a tier name in the page address is ignored.
@@ -214,6 +416,7 @@
     $$('.x-amt').forEach(function (b) { b.setAttribute('aria-pressed', !fromCustom && Number(b.dataset.amt) === a ? 'true' : 'false'); });
     if (!fromCustom) custom.value = '';
     impact();
+    reviewChanged();
   }
 
   function presetOf(b) { return { amount: Number(b.dataset.amt), fund: b.dataset.fund || 'general', impact: b.dataset.impact || '' }; }
@@ -265,6 +468,7 @@
       $('.x-freq').setAttribute('data-f', state.freq);
       $$('[data-freq]').forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
       impact();
+      reviewChanged();
     });
   });
 
@@ -274,7 +478,7 @@
       return true;
     }
     var ok = true, first = null;
-    ['#g-first', '#g-last', '#g-email'].forEach(function (s) {
+    ['#g-email', '#g-first', '#g-last'].forEach(function (s) {
       var f = $(s), bad = !f.value.trim() || (f.type === 'email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.value.trim()));
       f.classList.toggle('bad', bad);
       if (bad) { ok = false; first = first || f; }
@@ -415,12 +619,57 @@
   }
 
   function go(n) {
+    if (n !== 3) setEdit(false, true);                 // lane AE: the amount controls go back to step 1
     $$('.x-pane').forEach(function (p) { p.classList.toggle('is-on', Number(p.dataset.pane) === n); });
     $$('.x-steps span').forEach(function (s, i) { s.classList.toggle('on', i < n); });
     if (n === 2) merchUI();
     if (n === 3) { summary(); mountCard(); applyMethod(); probeWallets(); }
     var top = form.getBoundingClientRect().top + window.scrollY - 110;
     if (window.scrollY > top) window.scrollTo({ top: top, behavior: 'smooth' });
+  }
+
+  /* ---------- review: change the gift right here (lane AE) ----------
+     "Change" opens a panel with the SAME once/monthly switch, gift buttons and Other amount as step 1: they are
+     moved into the panel while it is open and moved back when it closes, so there is one set of controls and one
+     state. Every change updates the total, the fee line, the cover-the-fee sentence and the Give button at once. */
+  var editBox = byId('d-edit'), changeBtn = byId('d-change'), editTimer = null;
+  var onReview = function () { var p = form.querySelector('.x-pane.is-on'); return !!p && p.dataset.pane === '3'; };
+  function moveControls(toPanel) {
+    var freq = $('.x-freq'), amts = $('.x-amts'), cust = custom.closest('.x-custom');
+    if (!editBox || !freq || !amts || !cust) return;
+    if (toPanel) { $('.d-edit-freq').appendChild(freq); var a = $('.d-edit-amt'); a.appendChild(amts); a.appendChild(cust); }
+    else { byId('d-freq-l').insertAdjacentElement('afterend', freq); byId('d-amt-l').insertAdjacentElement('afterend', amts); amts.insertAdjacentElement('afterend', cust); }
+  }
+  /* on: open or close. quiet: closing because the donor left the review (no focus moves, no check). */
+  function setEdit(on, quiet) {
+    if (!editBox || !changeBtn) return;
+    if (on === !editBox.hidden) return;
+    if (!on && !quiet && !(state.amount >= 1)) { byId('d-edit-err').hidden = false; custom.focus(); return; }
+    moveControls(on);
+    editBox.hidden = !on;
+    changeBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
+    changeBtn.hidden = on;
+    byId('d-edit-err').hidden = true;
+    if (on) { var pick = form.querySelector('.d-edit .x-amt[aria-pressed="true"]'); (pick || (custom.value ? custom : form.querySelector('.d-edit .x-amt')) || custom).focus(); }
+    else if (!quiet) changeBtn.focus();
+  }
+  /* Called after any change of amount or frequency. Off the review it does nothing. */
+  function reviewChanged() {
+    if (!editBox || !onReview()) return;
+    if (state.amount >= 1) byId('d-edit-err').hidden = true;
+    summary();
+    // Monthly turns off bank transfer and wallets; a wallet's payment sheet carries the total. Typing is debounced.
+    clearTimeout(editTimer);
+    editTimer = setTimeout(applyMethod, 250);
+  }
+  if (changeBtn && editBox) {
+    changeBtn.addEventListener('click', function () { setEdit(true); });
+    byId('d-edit-done').addEventListener('click', function () { setEdit(false); });
+    editBox.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); setEdit(false); }
+      // Enter in Other amount closes the panel; it must not submit the gift.
+      if (e.key === 'Enter' && e.target === custom) { e.preventDefault(); setEdit(false); }
+    });
   }
 
   $$('[data-next]').forEach(function (b) {
@@ -435,6 +684,7 @@
     var fd = new FormData(form), o = {};
     fd.forEach(function (v, k) { o[k] = typeof v === 'string' ? v.trim() : v; });
     ['anonymous', 'newsletter', 'sms_consent'].forEach(function (k) { o[k] = !!form.elements[k].checked; });
+    if (me) o.email = me.email;                         // lane AE: a signed-in member's gift always uses the account email
     o.type = 'donation_intent';
     o.amount = state.amount;
     o.cover_fee = !!state.cover;                       // the server works out the fee itself
@@ -498,12 +748,28 @@
 
   var leave = function () { window.location.href = checkoutUrl(); };
 
+  /* Lane AE: a signed-in member's current token goes with the details, so the server can tie the gift to the
+     account (api/intake.js may check it; today it reads only the body). Never sent once it has expired. */
+  function intakeHeaders() {
+    var h = { 'Content-Type': 'application/json' };
+    if (me && me.token) h.Authorization = 'Bearer ' + me.token;
+    return h;
+  }
+  /* What thank-you.html needs for its "create your account" card, for this gift only, in this tab only. */
+  function saveHandoff(tok, d) {
+    if (!tok) return;
+    try {
+      window.sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({ t: tok, email: d.email, first_name: d.first_name || '', last_name: d.last_name || '',
+        phone: d.phone || '', frequency: d.frequency, signed_in: !!me, at: Date.now() }));
+    } catch (e) { /* storage off: the card asks for the email instead */ }
+  }
+
   /* Stores the gift details. Resolves {id, token}; rejects with .fallback (our backend is down: use the hosted
      checkout) or a message (the donor must fix something). The same intent is reused if nothing changed. */
   function storeIntent(payload) {
     var sig = JSON.stringify(payload);
     if (intent && intent.sig === sig) return Promise.resolve(intent);
-    return fetch(INTAKE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: sig })
+    return fetch(INTAKE_URL, { method: 'POST', headers: intakeHeaders(), body: sig })
       .then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (j) {
           if (res.ok && j.ok && j.intentId) { intent = { sig: sig, id: j.intentId, token: j.token }; return intent; }
@@ -520,7 +786,8 @@
     var cur = Number(form.querySelector('.x-pane.is-on').dataset.pane);
     if (cur < 3) { if (validate(cur)) go(cur + 1); return; }
     if (busy) return;                                   // a double click must not start a second attempt
-    if (!validate(1) || !validate(2)) return;
+    if (!validate(1)) { setEdit(true); byId('d-edit-err').hidden = false; custom.focus(); return; }
+    if (!validate(2)) { go(2); validate(2); return; }   // e.g. a new amount reached a level that needs a shipping address
     if (state.method === 'card' && !card && !byId('d-card-wrap').hidden) return;   // the card form is still loading
     byId('give-error').hidden = true;
     setBusy(true);
@@ -536,7 +803,7 @@
     // No card form on this page: store the details, then use the hosted checkout (the original flow).
     if (!card) {
       var timer = setTimeout(leave, 2500);
-      fetch(INTAKE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), keepalive: true })
+      fetch(INTAKE_URL, { method: 'POST', headers: intakeHeaders(), body: JSON.stringify(payload), keepalive: true })
         .catch(function () {}).then(function () { clearTimeout(timer); leave(); });
       return;
     }
@@ -549,7 +816,9 @@
     if (!busy) setBusy(true);
     return storeIntent(payload || data()).then(function (it) {
       return JDFSquare.pay({ token: token, method: method, wallet: wallet, intentId: it.id, amount: totalCents() / 100 }).then(function (r) {
-        window.location.href = 'thank-you.html?t=' + encodeURIComponent(r.token || it.token || '');
+        var tok = r.token || it.token || '';
+        saveHandoff(tok, payload || data());
+        window.location.href = 'thank-you.html?t=' + encodeURIComponent(tok);
       });
     }).catch(payFail);
   }

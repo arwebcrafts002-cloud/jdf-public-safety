@@ -31,6 +31,8 @@
  *   merge        { from, into }      the two emails are one person from now on; both histories show
  *   unmerge      { from }
  *   reveal.get / reveal.set { hours }  the class address reveal window (training_settings, default 48)
+ *   duplicates.list { email?, limit? }  possible duplicates for staff to check: the same normalized name, the same
+ *                phone or one Square customer id under two emails (lane AE, findDuplicates). Never merges anything.
  *
  * Never logged: names, emails, notes, message text. Staff actions are written to staff_audit (db/admin.sql)
  * without addresses or note text.
@@ -546,10 +548,159 @@ async function revealSet(ctx, b) {
   return { hours };
 }
 
+/* ------------------------------------------------------------------ Lane AE: possible duplicates
+ * One person under two email addresses. Found three ways, and only between two DIFFERENT people (an address that was
+ * merged is already part of its person):
+ *   name     the same normalized name. Letter case, accents, punctuation, initials, titles and suffixes are ignored,
+ *            a common nickname is read as the full name (Bob = Robert), and only the first and last word count.
+ *            A single word ("Dana") is too weak and gives no match.
+ *   phone    the same phone number, digits only (a leading US 1 and an extension ignored, at least 10 digits).
+ *   square   one Square customer id seen with both addresses.
+ * Nothing is merged here. Staff press Merge, which is the existing merge (both histories kept, can be separated).
+ * A match on the name alone is marked strength 'name' so the screen says to check first. A group with more than
+ * DUP_GROUP_MAX people (a shared office line, a very common name) is skipped: it says little about any one pair.
+ */
+const DUP_GROUP_MAX = 8;
+const DUP_LIMIT_MAX = 200;
+const NICKNAMES = {
+  bob: 'robert', bobby: 'robert', rob: 'robert', robby: 'robert', robbie: 'robert', bill: 'william', billy: 'william', will: 'william', willy: 'william',
+  mike: 'michael', mikey: 'michael', mick: 'michael', dave: 'david', davey: 'david', davy: 'david', jim: 'james', jimmy: 'james', joe: 'joseph', joey: 'joseph',
+  sam: 'samuel', sammy: 'samuel', ben: 'benjamin', benny: 'benjamin', benji: 'benjamin', dan: 'daniel', danny: 'daniel', steve: 'steven', stephen: 'steven',
+  tom: 'thomas', tommy: 'thomas', tony: 'anthony', chris: 'christopher', matt: 'matthew', nick: 'nicholas', nicky: 'nicholas', alex: 'alexander',
+  andy: 'andrew', drew: 'andrew', ed: 'edward', eddie: 'edward', ted: 'edward', rick: 'richard', ricky: 'richard', rich: 'richard', richie: 'richard',
+  dick: 'richard', johnny: 'john', jack: 'john', jon: 'jonathan', jonny: 'jonathan', josh: 'joshua', jake: 'jacob', zach: 'zachary', zack: 'zachary',
+  nate: 'nathan', larry: 'lawrence', jerry: 'gerald', ron: 'ronald', ronnie: 'ronald', don: 'donald', donnie: 'donald', ken: 'kenneth', kenny: 'kenneth',
+  greg: 'gregory', jeff: 'jeffrey', pat: 'patrick', pete: 'peter', phil: 'philip', phillip: 'philip', tim: 'timothy', timmy: 'timothy', sue: 'susan',
+  susie: 'susan', liz: 'elizabeth', lizzie: 'elizabeth', beth: 'elizabeth', betsy: 'elizabeth', betty: 'elizabeth', kate: 'katherine', katie: 'katherine',
+  kathy: 'katherine', cathy: 'katherine', catherine: 'katherine', kathryn: 'katherine', jen: 'jennifer', jenny: 'jennifer', becky: 'rebecca',
+  becca: 'rebecca', debbie: 'deborah', deb: 'deborah', debra: 'deborah', abby: 'abigail', maggie: 'margaret', meg: 'margaret', peggy: 'margaret',
+  patty: 'patricia', trish: 'patricia', sandy: 'sandra', vicky: 'victoria', judy: 'judith', yossi: 'yosef', yoni: 'yonatan', shmuli: 'shmuel',
+};
+const NAME_SKIP = new Set(['mr', 'mrs', 'ms', 'miss', 'mx', 'dr', 'rabbi', 'rav', 'jr', 'sr', 'ii', 'iii', 'iv', 'md', 'phd', 'esq', 'the', 'and', 'family']);
+
+/** "Dr. Robert J. O'Brien Jr." and "bob obrien" both give "robert obrien". '' when there is no first AND last name. */
+function nameKey(v) {
+  const s = String(v == null ? '' : v).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/['’`.]/g, '').replace(/[^a-z]+/g, ' ').trim();
+  const t = s ? s.split(' ').filter((w) => w.length > 1 && !NAME_SKIP.has(w)) : [];
+  if (t.length < 2) return '';
+  return (NICKNAMES[t[0]] || t[0]) + ' ' + t[t.length - 1];
+}
+
+/** "+1 (310) 555-0142 ext. 9" gives "3105550142". '' for anything shorter than 10 digits or a run of one digit. */
+function phoneKey(v) {
+  let d = String(v == null ? '' : v).split(/x|ext|#/i)[0].replace(/\D/g, '');
+  if (d.length === 11 && d[0] === '1') d = d.slice(1);
+  if (d.length < 10 || d.length > 15 || /^(\d)\1+$/.test(d)) return '';
+  return d;
+}
+
+/** The address to keep when two people are joined: a member account first, then the most recent gift, then the most given. */
+function survivorOf(a, b) {
+  const rank = (p) => [p.profile_id || p.member_status ? 1 : 0, p.last_gift_at || '', Number(p.lifetime_cents) || 0, Number(p.gifts) || 0];
+  const x = rank(a), y = rank(b);
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] > y[i] ? [a, b] : [b, a];
+  return a.email < b.email ? [a, b] : [b, a];
+}
+
+/**
+ * Possible duplicate pairs, strongest first (pure).
+ *   people  rows of the people view (email is the canonical address)
+ *   donors  [{ id, email, first_name, last_name, phone, square_customer_id? }]
+ *   merges  [{ from_email, into_email }]
+ *   links   [{ donor_email?, donor_id?, square_customer_id }] from gifts and monthly gifts
+ * Returns [{ a, b, reasons ['square'|'phone'|'name'], strength 'strong'|'name', differs ['phone']?, into, from }].
+ */
+function findDuplicates(o) {
+  o = o || {};
+  const alias = {};
+  (o.merges || []).forEach((m) => { alias[lower(m.from_email)] = lower(m.into_email); });
+  const key = (e) => { const x = lower(e); return alias[x] || x; };
+  const byKey = new Map((o.people || []).filter((p) => p && p.email).map((p) => [lower(p.email), p]));
+  const facts = new Map();
+  const add = (k, name, phone, sq) => {
+    if (!k || !byKey.has(k)) return;
+    if (!facts.has(k)) facts.set(k, { name: new Set(), phone: new Set(), square: new Set() });
+    const f = facts.get(k), n = nameKey(name), p = phoneKey(phone), s = String(sq == null ? '' : sq).trim();
+    if (n) f.name.add(n);
+    if (p) f.phone.add(p);
+    if (s) f.square.add(s);
+  };
+  byKey.forEach((p, k) => add(k, p.name, p.phone, ''));
+  const donorEmail = {};
+  (o.donors || []).forEach((d) => { donorEmail[d.id] = d.email; add(key(d.email), [d.first_name, d.last_name].filter(Boolean).join(' '), d.phone, d.square_customer_id); });
+  (o.links || []).forEach((l) => add(key(l.donor_email || donorEmail[l.donor_id] || ''), '', '', l.square_customer_id));
+
+  const pairs = new Map();
+  for (const reason of ['square', 'phone', 'name']) {
+    const groups = new Map();
+    facts.forEach((f, k) => f[reason].forEach((v) => { if (!groups.has(v)) groups.set(v, new Set()); groups.get(v).add(k); }));
+    groups.forEach((set) => {
+      const ks = Array.from(set).sort();
+      if (ks.length < 2 || ks.length > DUP_GROUP_MAX) return;
+      for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) {
+        const id = ks[i] + '\n' + ks[j];
+        if (!pairs.has(id)) pairs.set(id, { a: ks[i], b: ks[j], reasons: new Set() });
+        pairs.get(id).reasons.add(reason);
+      }
+    });
+  }
+  const view = (p) => ({ email: p.email, name: p.name || '', phone: p.phone || '', gifts: Number(p.gifts) || 0, lifetime_cents: Number(p.lifetime_cents) || 0,
+    last_gift_at: p.last_gift_at || null, member_status: p.member_status || null, has_account: !!(p.profile_id || p.member_status) });
+  const out = Array.from(pairs.values()).map((pr) => {
+    const A = byKey.get(pr.a), B = byKey.get(pr.b);
+    const reasons = ['square', 'phone', 'name'].filter((r) => pr.reasons.has(r));
+    const fa = facts.get(pr.a).phone, fb = facts.get(pr.b).phone;
+    const differs = !pr.reasons.has('phone') && fa.size && fb.size ? ['phone'] : [];
+    const [into, from] = survivorOf(A, B);
+    return { a: view(A), b: view(B), reasons, strength: reasons.some((r) => r !== 'name') ? 'strong' : 'name', differs, into: into.email, from: from.email };
+  });
+  const top = (p) => Math.max(p.a.lifetime_cents, p.b.lifetime_cents);
+  out.sort((x, y) => (x.strength === y.strength ? 0 : x.strength === 'strong' ? -1 : 1) || y.reasons.length - x.reasons.length ||
+    x.differs.length - y.differs.length || top(y) - top(x) || (x.a.email + x.b.email < y.a.email + y.b.email ? -1 : 1));
+  return out;
+}
+
+/** Donor rows, with the Square customer id when db/square.sql has added it. */
+async function dupDonors(ctx) {
+  try { return await ctx.db.restAll('donors?select=id,email,first_name,last_name,phone,square_customer_id&order=id', 100000); } catch (e) {
+    if (e.code !== '42703' && e.code !== 'PGRST204') throw e;
+    return ctx.db.restAll('donors?select=id,email,first_name,last_name,phone&order=id', 100000);
+  }
+}
+/** Square customer ids seen on gifts and monthly gifts. Missing columns or tables just mean no links. */
+async function dupLinks(ctx) {
+  const soft = (p) => p.catch(() => []);
+  const [g, s] = await Promise.all([
+    soft(ctx.db.restAll('donations?select=donor_email,donor_id,square_customer_id&square_customer_id=not.is.null&order=paid_at.desc', 100000)),
+    soft(ctx.db.restAll('subscriptions?select=donor_email,donor_id,square_customer_id&square_customer_id=not.is.null&order=created_at.desc', 100000)),
+  ]);
+  return (g || []).concat(s || []);
+}
+
+/** duplicates.list  { email?, limit? }  pairs to check (all, or only those that include this person), strongest first. */
+async function duplicatesList(ctx, b) {
+  const [people, merges, donors, links] = await Promise.all([
+    ctx.db.restAll('people?select=email,name,phone,gifts,lifetime_cents,last_gift_at,member_status,profile_id&order=email', 100000),
+    ctx.db.restAll('people_merges?select=from_email,into_email&order=from_email', 100000),
+    dupDonors(ctx),
+    dupLinks(ctx),
+  ]);
+  let pairs = findDuplicates({ people, merges, donors, links });
+  if (b.email !== undefined && b.email !== null && b.email !== '') {
+    const k = await keyOf(ctx, b.email);
+    pairs = pairs.filter((p) => p.a.email === k || p.b.email === k);
+  }
+  const n = Number(b.limit);
+  const limit = Number.isInteger(n) && n >= 1 ? Math.min(n, DUP_LIMIT_MAX) : 50;
+  return { pairs: pairs.slice(0, limit), total: pairs.length, strong: pairs.filter((p) => p.strength === 'strong').length };
+}
+
 const ACTIONS = {
   list, get, emails: emailsList, 'email.get': emailGet, 'tag.add': tagAdd, 'tag.remove': tagRemove, 'tags.bulk': tagsBulk, 'tags.list': tagsList, 'note.save': noteSave, merge, unmerge,
   'reveal.get': revealGet, 'reveal.set': revealSet,
 };
+ACTIONS['duplicates.list'] = duplicatesList;   // lane AE
 
 async function handler(req, res, opts) {
   res.setHeader('Cache-Control', 'no-store');
@@ -588,3 +739,5 @@ async function handler(req, res, opts) {
 module.exports = handler;
 module.exports.lib = { sentTo, NO_PREVIEW, normEmail, cleanTag, inList, hasTag, netCents, rangeTotals, filterPeople, CSV_COLUMNS, ACTIONS, laDay, DERIVED,
   matchTags, isAutomatic, cleanTagList, tagOptions, planBulk, listFilters, BULK_MAX, BULK_TAGS_MAX, MEMBER_TAGS };
+// Lane AE: possible duplicates (pure parts, for tests).
+Object.assign(module.exports.lib, { nameKey, phoneKey, survivorOf, findDuplicates, DUP_GROUP_MAX });

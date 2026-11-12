@@ -246,3 +246,76 @@
 .d-wallet-btn button[disabled] { opacity: .6; cursor: progress; }
 @media (max-width: 640px) { .d-pay-opts { grid-template-columns: 1fr 1fr; } }
 .d-cover[hidden], .d-pay[hidden], .x-summary [hidden], .d-wallet[hidden], .x-btn-give[hidden] { display: none; }
+
+/* ============================================================
+   Lane AE: one person, one profile. Step 2 email first with "Signed in as" or an optional sign-in; the review's
+   inline Change; the "Create your account" card on the thank-you page. White surfaces, 12px controls.
+   ============================================================ */
+.d-link { all: unset; cursor: pointer; color: #92400e; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.d-link:hover { color: var(--brand-navy); }
+.d-link:focus-visible { outline: 2px solid var(--brand-navy); outline-offset: 2px; border-radius: 3px; }
+.d-acct { margin: 8px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--slate-600); }
+.d-acct b { color: var(--brand-navy); font-weight: 700; overflow-wrap: anywhere; }
+.d-email.is-in input[readonly] { background: var(--slate-50); color: var(--slate-700); border-color: var(--slate-200); cursor: default; }
+.d-email.is-in input[readonly]:focus { box-shadow: none; border-color: var(--slate-300); }
+.d-signin { margin-top: 12px; padding: 16px; border: 1px solid var(--slate-200); border-radius: 12px; background: #fff; animation: x-panel .35s var(--x-ease); }
+.d-signin label { display: block; font: 700 12px var(--font-head); letter-spacing: .1em; text-transform: uppercase; color: var(--slate-600); margin-bottom: 7px; }
+.d-signin-row { display: flex; gap: 10px; }
+.d-signin-row input { flex: 1; min-width: 0; padding: 13px 14px; border-radius: 12px; border: 1.5px solid var(--slate-300); font: 500 16px var(--font-main); color: var(--slate-900); background: #fff; }
+.d-signin-row input:focus { outline: none; border-color: var(--x-gold-2); box-shadow: 0 0 0 4px rgba(217, 119, 6, .14); }
+.d-btn-sec { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 20px; border-radius: 12px; background: #fff; color: var(--brand-navy); border: 1.5px solid #94a3b8; font: 800 13px var(--font-head); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; transition: background .2s, border-color .2s, transform .2s; }
+.d-btn-sec:hover { background: #fffbeb; border-color: var(--x-gold-2); }
+.d-btn-sec:active { transform: translateY(1px); }
+.d-btn-sec:focus-visible { outline: 3px solid var(--x-gold); outline-offset: 2px; }
+.d-btn-sec[disabled] { opacity: .6; cursor: progress; }
+.d-signin-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin: 12px 0 0; font-size: 13.5px; }
+.d-signin-foot a { color: var(--slate-600); text-underline-offset: 3px; }
+.d-signin-msg { margin: 8px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--slate-600); }
+.d-signin-msg:empty { display: none; }
+.d-signin-msg.bad, .d-ac-msg.bad { color: #991b1b; font-weight: 600; }
+
+/* review: Change sits beside the total; the panel opens under the summary */
+.d-tot { display: inline-flex; align-items: baseline; gap: 14px; }
+.d-change { all: unset; cursor: pointer; font: 700 13.5px var(--font-main); letter-spacing: 0; color: #92400e; text-decoration: underline; text-underline-offset: 3px; text-transform: none; }
+.d-change:hover { color: var(--brand-navy); }
+.d-change:focus-visible { outline: 2px solid var(--brand-navy); outline-offset: 3px; border-radius: 3px; }
+.d-change[hidden], .d-edit[hidden], .d-edit-err[hidden], .d-signin[hidden], .d-ac[hidden], .d-ac-done[hidden], .d-ty-mine[hidden], .d-acct [hidden] { display: none !important; }
+.d-edit { margin: -6px 0 18px; padding: 20px 20px 18px; border: 1.5px solid var(--x-gold-2); border-radius: 12px; background: #fff; box-shadow: 0 0 0 4px rgba(217, 119, 6, .08); animation: x-panel .35s var(--x-ease); }
+.d-edit .x-freq { margin-bottom: 18px; }
+.d-edit .x-amts { gap: 10px; }
+.d-edit .x-amt { padding: 14px 6px 11px; }
+.d-edit .x-amt b { font-size: 20px; }
+.d-edit .x-amt span { font-size: 11.5px; }
+.d-edit-err { margin: 10px 0 0; font-size: 13.5px; font-weight: 600; color: #991b1b; }
+.d-edit .d-btn-sec { margin-top: 16px; width: 100%; }
+
+/* thank-you: create your account */
+.d-ac { margin: 24px 0 8px; padding: 24px 24px 20px; border: 1px solid var(--slate-200); border-radius: 12px; background: #fff; }
+.d-ac .d-ac-h { margin: 0; font: 800 19px/1.3 var(--font-head); color: var(--brand-navy); text-transform: none; letter-spacing: -.005em; }
+.d-thanks .d-ac-sub { margin: 6px 0 18px; font-size: 14.5px; line-height: 1.6; color: var(--slate-600); }
+.d-ac-form { display: grid; gap: 14px; }
+.d-ac-form .x-field input { padding: 13px 14px; border-radius: 12px; border-color: var(--slate-300); font-size: 16px; }
+.d-ac-form .x-field input.bad { border-color: #dc2626; box-shadow: 0 0 0 3px rgba(220, 38, 38, .12); }
+.d-thanks .d-ac-form .d-hint { margin: 6px 0 0; font-size: 13px; }
+.d-ac-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 2px; }
+.d-ac-actions .d-link { color: var(--slate-600); font-weight: 600; }
+.d-ac-actions .d-link:hover { color: var(--brand-navy); }
+.d-ac-actions .btn[disabled] { opacity: .65; cursor: progress; }
+.d-thanks .d-ac-msg { margin: 0; font-size: 14px; }
+.d-thanks .d-ac-msg:empty { display: none; }
+.d-thanks .d-ac-done p { margin: 0 0 12px; color: var(--slate-700); }
+.d-ac-done:focus { outline: none; }
+.d-ac.is-monthly { border: 1.5px solid var(--x-gold-2); box-shadow: 0 0 0 4px rgba(217, 119, 6, .08), 0 14px 32px -18px rgba(146, 64, 14, .45); padding: 26px 26px 22px; }
+.d-ac.is-monthly .d-ac-h { font-size: clamp(20px, 2.2vw, 23px); }
+.d-thanks .d-ty-mine { padding: 12px 16px; border-radius: 12px; border: 1px solid var(--border-light); background: #fff; font-size: 14.5px; }
+.d-ty-mine a { color: #92400e; font-weight: 700; text-underline-offset: 3px; }
+@media (max-width: 560px) {
+  .d-signin-row { flex-direction: column; }
+  .d-btn-sec { width: 100%; }
+  .d-edit { padding: 16px 14px 14px; }
+  .d-edit .x-amts { grid-template-columns: repeat(2, 1fr); }
+  .d-tot { gap: 10px; }
+  .d-ac, .d-ac.is-monthly { padding: 20px 16px 18px; }
+  .d-ac-actions .btn { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .d-signin, .d-edit { animation: none; } }
