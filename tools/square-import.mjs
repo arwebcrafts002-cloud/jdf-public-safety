@@ -55,6 +55,11 @@ const write = flag('write');
 if (write && sandbox && !flag('allow-sandbox-write')) {
   die('Refusing to write sandbox payments into the database: it is shared with production. Add --allow-sandbox-write only for a throwaway project.');
 }
+// QA H3: only payments taken at SQUARE_LOCATION_ID are listed (Square filters by location_id). Without a location the
+// whole seller account would be read, including sales that are not donations, so writing needs an explicit opt-in.
+if (write && !location && !flag('all-locations')) {
+  die('SQUARE_LOCATION_ID is not set, so every location on the Square account would be imported. Set it, or add --all-locations if you really mean that.');
+}
 const db = TN.makeDb(dbEnv);
 
 if (flag('founders-preview') || flag('assign-founders')) {

@@ -141,3 +141,39 @@ create or replace function founders_taken() returns integer
 language sql stable security definer set search_path = public as $$
   select count(*)::int from donations where founder_number is not null;
 $$;
+
+-- QA L6: the public seat counter calls this with the publishable key (anon), so it needs an explicit grant.
+-- It returns only a count.
+revoke all on function founders_taken() from public;
+grant execute on function founders_taken() to anon, authenticated, service_role;
+
+-- QA L7: a refund does NOT free a Founders seat on its own. Staff decide (David's policy question is open).
+-- founder_seats_to_review() lists seats whose gift is fully refunded; release_founder_seat() frees one, on a
+-- staff member's explicit action, and only while the gift really is refunded. Both check is_staff()
+-- (db/training.sql, which must be applied first) and are callable only by signed-in users, who must be staff.
+create or replace function founder_seats_to_review() returns table (
+  donation_id uuid, founder_number integer, amount_cents integer, refunded_cents integer, donor_email text, refunded_at timestamptz
+) language plpgsql stable security definer set search_path = public as $$
+begin
+  if not is_staff() then raise exception 'not_staff'; end if;
+  return query
+    select d.id, d.founder_number, d.amount_cents, d.refunded_cents, d.donor_email, d.refunded_at
+      from donations d
+     where d.founder_number is not null and d.status = 'refunded'
+     order by d.founder_number;
+end $$;
+
+create or replace function release_founder_seat(p_donation uuid) returns integer
+language plpgsql security definer set search_path = public as $$
+declare v_seat integer;
+begin
+  if not is_staff() then raise exception 'not_staff'; end if;
+  perform pg_advisory_xact_lock(hashtext('jdf_founder_number'));
+  select founder_number into v_seat from donations where id = p_donation and status = 'refunded' and founder_number is not null for update;
+  if not found then return null; end if;                      -- not refunded, or no seat: nothing to free
+  update donations set founder_number = null, fulfilment_status = 'none' where id = p_donation;
+  return v_seat;                                              -- the seat number that is open again
+end $$;
+
+revoke all on function founder_seats_to_review(), release_founder_seat(uuid) from public, anon;
+grant execute on function founder_seats_to_review(), release_founder_seat(uuid) to authenticated, service_role;

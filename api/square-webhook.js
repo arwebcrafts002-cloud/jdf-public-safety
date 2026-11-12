@@ -291,10 +291,59 @@ async function linkDonation(donation, payment) {
   return patched[0] || donation;
 }
 
+/**
+ * QA H3. Square sends events for the whole seller account. A payment is a JDF donation only if it is ours:
+ *   1. it was taken at SQUARE_LOCATION_ID (a payment with a different location is never ours; with no
+ *      SQUARE_LOCATION_ID set at all nothing is accepted), AND
+ *   2. we already hold its donation row (the embedded form recorded it), or its reference_id is one of our
+ *      donation intents, or its Square customer has one of our subscriptions, or it is the hosted donation link:
+ *      the payer's email and amount match a recent, unmatched intent that the donate page made.
+ * Anything else (an in-person sale, an invoice, merch, another location) is logged and skipped: it is never stored
+ * as a donation and nobody is sent a receipt for it.
+ */
+async function isOurPayment(payment, existing) {
+  const here = process.env.SQUARE_LOCATION_ID;
+  if (!here) return { ours: false, why: 'SQUARE_LOCATION_ID not set' };
+  if (payment.location_id && payment.location_id !== here) return { ours: false, why: 'other location' };
+  if (existing) return { ours: true };
+  if (payment.reference_id && UUID.test(payment.reference_id)) {
+    const it = (await sb('GET', 'donation_intents?select=id&id=eq.' + payment.reference_id))[0];
+    if (it) return { ours: true };
+  }
+  if (payment.customer_id) {
+    const sub = (await sb('GET', 'subscriptions?select=id&square_customer_id=eq.' + encodeURIComponent(payment.customer_id) + '&limit=1'))[0];
+    if (sub) return { ours: true };
+  }
+  if (payment.buyer_email_address && payment.amount_money) {
+    const since = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
+    const it = (await sb('GET', 'donation_intents?select=id&email=eq.' + encodeURIComponent(String(payment.buyer_email_address).toLowerCase()) +
+      '&amount_cents=eq.' + Number(payment.amount_money.amount) + '&matched_donation=is.null&created_at=gte.' + encodeURIComponent(since) + '&limit=1'))[0];
+    if (it) return { ours: true };
+  }
+  return { ours: false, why: 'no matching intent, subscription or donation' };
+}
+
+/** QA M1. Refund state comes from payment.refunded_money, the sum of every refund on the payment. Square keeps a
+    refunded payment at COMPLETED and only adds refunded_money, so this is the only reliable source. Returns null when
+    the payment carries no refund. */
+function refundFromPayment(payment, amountCents) {
+  const m = payment && payment.refunded_money;
+  const n = m && Number(m.amount);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  const refunded = Math.min(Number.isFinite(amountCents) ? amountCents : n, n);
+  return { refunded, status: refunded >= amountCents ? 'refunded' : 'partially_refunded' };
+}
+
 async function onPayment(payment) {
   if (!payment || !payment.id) return;
   const status = STATUS[String(payment.status || '').toUpperCase()] || 'pending';
-  const existing = (await sb('GET', 'donations?select=id,status&square_payment_id=eq.' + encodeURIComponent(payment.id)))[0];
+  const existing = (await sb('GET', 'donations?select=id,status,refunded_cents&square_payment_id=eq.' + encodeURIComponent(payment.id)))[0];
+
+  const gate = await isOurPayment(payment, existing);
+  if (!gate.ours) {
+    console.error('square-webhook: payment ' + payment.id + ' skipped, not a JDF donation (' + gate.why + ')');
+    return;
+  }
 
   const row = {
     square_payment_id: payment.id,
@@ -305,8 +354,17 @@ async function onPayment(payment) {
     receipt_url: payment.receipt_url || undefined,
     paid_at: payment.created_at || undefined,
   };
-  // Events can arrive out of order: a late "pending" must never undo "completed" or a refund.
+  // Events can arrive out of order: a late "pending" must never undo "completed" or a refund (QA M1).
   if (!(existing && FINAL.includes(existing.status))) row.status = status;
+  // Refund state and total are read from the payment itself on every event, so a later payment event can
+  // only confirm a refund, never undo it. refunded_cents never goes down.
+  const amount = row.amount_cents;
+  const ref = amount !== undefined ? refundFromPayment(payment, amount) : null;
+  if (ref && status === 'completed') {
+    row.status = ref.status;
+    row.refunded_cents = Math.max(ref.refunded, (existing && existing.refunded_cents) || 0);
+    if (!existing || existing.status === 'completed' || existing.status === 'pending') row.refunded_at = new Date().toISOString();
+  }
   if (payment.buyer_email_address) row.donor_email = String(payment.buyer_email_address).toLowerCase();
   Object.keys(row).forEach((k) => row[k] === undefined && delete row[k]);
 
@@ -355,10 +413,14 @@ async function refundedTotal(paymentId, fallback) {
 async function onRefund(refund) {
   if (!refund || !refund.payment_id) return;
   if (String(refund.status || '').toUpperCase() !== 'COMPLETED') return;
-  const rows = await sb('GET', 'donations?select=id,amount_cents&square_payment_id=eq.' + encodeURIComponent(refund.payment_id));
-  if (!rows[0]) return;
+  const rows = await sb('GET', 'donations?select=id,amount_cents,refunded_cents&square_payment_id=eq.' + encodeURIComponent(refund.payment_id));
+  if (!rows[0]) return;                       // not one of ours (QA H3): nothing was stored for it
   const thisRefund = refund.amount_money ? Number(refund.amount_money.amount) : rows[0].amount_cents;
-  const refunded = Math.min(rows[0].amount_cents, await refundedTotal(refund.payment_id, thisRefund));
+  // The payment's refunded_money is the total of all refunds. If it cannot be read, fall back to the largest
+  // figure known so far, so two partial refunds never overwrite each other with the smaller number.
+  const known = Number(rows[0].refunded_cents) || 0;
+  const total = await refundedTotal(refund.payment_id, Math.max(known, thisRefund));
+  const refunded = Math.min(rows[0].amount_cents, Math.max(known, total));
   await sb('PATCH', 'donations?id=eq.' + rows[0].id, {
     status: refunded >= rows[0].amount_cents ? 'refunded' : 'partially_refunded',
     refunded_cents: refunded, refunded_at: new Date().toISOString(),
@@ -462,4 +524,4 @@ async function handler(req, res) {
 module.exports = handler;
 // Vercel: do not parse the body, so the signed bytes are intact.
 module.exports.config = { api: { bodyParser: false } };
-module.exports._test = { get ITEMS_ARE_TOKEN_BENEFITS() { return ITEMS_ARE_TOKEN_BENEFITS; }, _setTokenBenefits: (v) => { ITEMS_ARE_TOKEN_BENEFITS = !!v; }, validSignature, expectedSignature, STATUS, cardLabel, nextMonth, thanksTemplate, donorAddress, _setSend: (fn) => { sendTemplateFn = fn; } };
+module.exports._test = { get ITEMS_ARE_TOKEN_BENEFITS() { return ITEMS_ARE_TOKEN_BENEFITS; }, _setTokenBenefits: (v) => { ITEMS_ARE_TOKEN_BENEFITS = !!v; }, validSignature, expectedSignature, STATUS, cardLabel, nextMonth, thanksTemplate, donorAddress, _setSend: (fn) => { sendTemplateFn = fn; }, refundFromPayment, isOurPayment };

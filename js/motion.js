@@ -264,11 +264,13 @@
   }
 
   /* ---------- Sticky mobile give bar ------------------------ */
-  if (!/donate/.test(location.pathname) && !$('.x-give')) {
+  // QA M2: 911 first, then the hotline, then Donate. QA L14: not on the member and staff pages (body[data-portal]).
+  if (!/donate/.test(location.pathname) && !$('.x-give') && !doc.body.hasAttribute('data-portal')) {
     sticky = doc.createElement('div');
     sticky.className = 'x-sticky';
-    sticky.innerHTML = '<a href="donate.html">Donate</a><a href="tel:2132600061">Hotline</a>';
+    sticky.innerHTML = '<a class="s-911" href="tel:911">Call 911</a><a class="s-hot" href="tel:2132600061">Hotline</a><a class="s-don" href="donate.html">Donate</a>';
     doc.body.appendChild(sticky);
+    doc.body.classList.add('has-sticky');   // css/widget.css lifts the Ask us button above the bar only when the bar exists
   }
 
   onScroll();

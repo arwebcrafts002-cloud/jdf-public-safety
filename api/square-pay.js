@@ -10,6 +10,8 @@
  *   token           one-time card token from the browser (never a card number)
  *   intentId        id returned by /api/intake. The amount, frequency, fund and donor details are read
  *                   from that stored row, NOT from this request. A browser cannot change what is charged.
+ *   verificationToken  SCA token from payments.verifyBuyer() in the browser (js/square-pay.js). Sent to Square with
+ *                   the payment (one-time) or the saved card (monthly) so 3-D Secure challenges are honored.
  *   idempotencyKey  UUID made by the browser once per attempt. A retry with the same key cannot charge twice.
  *   amount          optional, dollars. Only checked: if it differs from the stored intent the request is refused.
  *
@@ -29,6 +31,21 @@
  * Square error, never card details.
  */
 const catalogLib = require('./donation-settings.js');
+
+// QA H2/M3: browser-only JSON endpoint. Cross-site form posts (text/plain, urlencoded, multipart) are refused, and
+// an Origin that is not one of our sites is refused. A real browser always sends Origin on a POST; on Vercel a
+// missing Origin or Content-Type is therefore refused too. Off Vercel (local tests) both may be absent.
+const ALLOWED_ORIGINS = ['https://www.lajdf.com', 'https://lajdf.com', 'https://jdf-preview.vercel.app'];
+const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+function requestGuard(req) {
+  const h = (req && req.headers) || {};
+  const strict = !!process.env.VERCEL || process.env.REQUIRE_ORIGIN === '1';
+  const origin = h.origin;
+  if (origin ? !(ALLOWED_ORIGINS.includes(origin) || LOCAL_ORIGIN.test(origin)) : strict) return { status: 403, error: 'bad_origin' };
+  const ct = String(h['content-type'] || '').split(';')[0].trim().toLowerCase();
+  if (ct ? ct !== 'application/json' : (strict || !req.body || typeof req.body !== 'object' || Buffer.isBuffer(req.body))) return { status: 415, error: 'json_only' };
+  return null;
+}
 
 const sbHeaders = (key, bearer) => Object.assign(
   { apikey: key },
@@ -140,6 +157,7 @@ async function payOnce(input) {
     location_id: process.env.SQUARE_LOCATION_ID,
     order_id: orderId,
     autocomplete: true,
+    verification_token: input.verificationToken || undefined,   // QA H2: SCA / buyer verification
     buyer_email_address: intent.email,
     note: 'JDF website donation. Fund: ' + label,
     reference_id: intent.id,                           // the webhook finds the intent from this (max 40 chars; a UUID is 36)
@@ -220,6 +238,7 @@ async function payMonthly(input) {
   const card = await square('POST', '/v2/cards', {
     idempotency_key: key + ':k',
     source_id: input.token,
+    verification_token: input.verificationToken || undefined,
     card: { customer_id: customer.id, cardholder_name: [intent.first_name, intent.last_name].filter(Boolean).join(' ') || undefined },
   });
   if (!card.ok) return { error: card };
@@ -278,6 +297,9 @@ async function handler(req, res) {
   }
   if (req.method !== 'POST') { res.setHeader('Allow', 'GET, POST'); return res.status(405).json({ ok: false, error: 'method_not_allowed' }); }
 
+  const blocked = requestGuard(req);
+  if (blocked) return res.status(blocked.status).json({ ok: false, error: blocked.error });
+
   const needed = ['SQUARE_ACCESS_TOKEN', 'SQUARE_LOCATION_ID', 'SQUARE_ENVIRONMENT', 'SQUARE_API_VERSION', 'SUPABASE_URL'];
   if (needed.some((k) => !env[k]) || !dbKey()) return res.status(503).json({ ok: false, error: 'not_configured' });
 
@@ -287,6 +309,7 @@ async function handler(req, res) {
 
   const token = clean(body.token, 400);
   const key = clean(body.idempotencyKey, 36);
+  const verificationToken = clean(body.verificationToken, 400);
   const intentId = clean(body.intentId, 36);
   if (!token || !key || !UUID.test(key) || !intentId || !UUID.test(intentId)) {
     return res.status(422).json({ ok: false, error: 'invalid_fields', message: 'Please check your details and try again.' });
@@ -322,7 +345,7 @@ async function handler(req, res) {
     if (prior[0]) return done({ replay: true });
   } catch (err) { /* if the guard cannot be read, Square's own idempotency key below still prevents a second charge */ }
 
-  const input = { token, key, cents, intent, cat };
+  const input = { token, key, cents, intent, cat, verificationToken };
   let result;
   try {
     result = frequency === 'monthly' ? await payMonthly(input) : await payOnce(input);
@@ -384,4 +407,4 @@ async function handler(req, res) {
 }
 
 module.exports = handler;
-module.exports._test = { donorError, DECLINE_CODES, fundLabel };
+module.exports._test = { requestGuard, donorError, DECLINE_CODES, fundLabel };
