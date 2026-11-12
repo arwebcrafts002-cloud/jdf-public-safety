@@ -286,6 +286,15 @@ module.exports = async (req, res) => {
     }
   }
   const record = row(body.type, body, meta, cat);
+  // A signed-in member gives with their account email, so the gift lands on their profile (never blocks a gift).
+  if (record && body.type === 'donation_intent' && /^Bearer\s+\S+/.test(String(req.headers.authorization || '')) && process.env.SUPABASE_URL) {
+    try {
+      const key = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+      const r = await fetch(process.env.SUPABASE_URL + '/auth/v1/user', { headers: { apikey: key, Authorization: req.headers.authorization } });
+      const u = r.ok ? await r.json() : null;
+      if (u && u.email && u.email_confirmed_at) record.email = String(u.email).toLowerCase();
+    } catch (e) { /* keep the typed email */ }
+  }
   if (!record) return res.status(422).json({ ok: false, error: 'invalid_fields' });
 
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {

@@ -21,7 +21,7 @@ const DASH = new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']');
 const FROZEN = {
   'annual-giving-statement': { subject: 'Your {{year}} giving statement from JDF Public Safety', tags: ['body_html', 'deductible_total', 'donor_address', 'donor_email', 'first_name', 'full_name', 'gift_count', 'goods_note', 'goods_total', 'mailing_address', 'signer_name', 'signer_title', 'statement_date', 'tax_statement', 'total_amount', 'year'] },
   'campaign-sponsor-a-patrol-day': { subject: 'Sponsor a day of patrol before the High Holidays', tags: ['body_html', 'donate_url', 'first_name', 'mailing_address', 'phase1_percent', 'phase1_raised', 'preferences_url', 'signer_name', 'signer_title', 'unsubscribe_url'] },
-  'donation-receipt': { subject: 'Official donation receipt {{receipt_id}} from JDF Public Safety', tags: ['amount', 'date', 'dedication', 'fee_note', 'first_name', 'frequency', 'fund', 'mailing_address', 'receipt_id', 'receipt_url', 'signer_name', 'signer_title', 'tax_statement'] },
+  'donation-receipt': { subject: 'Official donation receipt {{receipt_id}} from JDF Public Safety', tags: ['account_cta', 'amount', 'date', 'dedication', 'fee_note', 'first_name', 'frequency', 'fund', 'mailing_address', 'manage_url', 'receipt_id', 'receipt_url', 'signer_name', 'signer_title', 'tax_statement'] },
   'internal-staff-notification': { subject: '[JDF] New {{event_type}}: {{summary}}', tags: ['admin_url', 'amount', 'anonymous', 'category', 'contact_email', 'contact_name', 'contact_phone', 'dedication', 'details', 'event_type', 'frequency', 'location', 'mailing_address', 'receipt_id', 'session_name', 'sms_consent', 'source_page', 'submitted_at', 'summary'] },
   'founders-welcome': { subject: 'Welcome, Founder No. {{founder_number}}', tags: ['first_name', 'founder_number', 'mailing_address', 'signer_name', 'signer_title'] },
   'member-approved': { subject: 'You&#x27;re approved, {{first_name}}', tags: ['first_name', 'mailing_address', 'schedule_url', 'signer_name', 'signer_title'] },
@@ -37,7 +37,7 @@ const FROZEN = {
   'training-waitlist': { subject: 'You&#x27;re on the waitlist: {{session_name}}', tags: ['cancel_url', 'first_name', 'mailing_address', 'reference_id', 'schedule_url', 'session_date', 'session_length', 'session_name', 'session_time', 'session_type', 'signer_name', 'signer_title'] },
   'year-end-impact': { subject: 'What your support did this year', tags: ['body_html', 'donate_url', 'first_name', 'last_gift_date', 'mailing_address', 'phase1_percent', 'phase1_raised', 'preferences_url', 'signer_name', 'signer_title', 'unsubscribe_url', 'year', 'year_added_days', 'year_k9_sweeps', 'year_patrol_hours'] },
 };
-const THANKS_TAGS = ['amount', 'date', 'first_name', 'fund', 'mailing_address', 'next_charge_date', 'receipt_id', 'receipt_url', 'signer_name', 'signer_title', 'tax_statement'];   // lane V: the long legal block moved into the PDF
+const THANKS_TAGS = ['amount', 'date', 'first_name', 'fund', 'mailing_address', 'manage_url', 'next_charge_date', 'receipt_id', 'receipt_url', 'signer_name', 'signer_title', 'tax_statement'];   // lane V: the long legal block moved into the PDF
 const THANKS_SUBJECTS = {
   '02': 'Hours on the street, every month.', '03': 'Someone who knows the neighborhood picks up.', '04': 'A more prepared community.',
   '05': 'Teams that check before people arrive.', '06': 'The friendly face on the sidewalk.', '07': 'The streets in between.',
