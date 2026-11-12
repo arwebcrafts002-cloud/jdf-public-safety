@@ -24,6 +24,10 @@ const SAMPLE = {
   training_location: '[Location sent to confirmed participants]', training_audience: 'Adults, all levels', patrol_hours: '1,200', k9_sweeps: '90', hotline_calls: '40',
   coverage_note: 'Holiday coverage is on.', briefing_intro: 'Here is the month.', year_patrol_hours: '12,000', year_k9_sweeps: '900', year_added_days: '30',
   admin_url: 'https://www.lajdf.com/admin', manage_url: 'https://www.lajdf.com/account', calendar_url: 'https://www.lajdf.com/cal', cancel_url: 'https://www.lajdf.com/cancel',
+  receipt_date: 'November 10, 2026', full_name: 'Sarah Levi', donor_email: 'sarah@example.com', donor_phone: '(310) 555-0100', donor_address: '123 Example St, Los Angeles, CA 90035',
+  fund: 'Patrol hours on the street', goods_statement: 'No goods or services were provided in exchange for this contribution.', goods_value: '$45.00', deductible_amount: '$135.00',
+  signer_name: 'David Sinai', signer_title: 'Founder', year: '2025', statement_date: 'January 15, 2026', gift_count: '3', total_amount: '$540.00', goods_total: '$45.00',
+  deductible_total: '$495.00', goods_note: 'Some gifts included thank-you items.',
   confirm_url: 'https://www.lajdf.com/api/email-confirm?t=abc', unsubscribe_url: 'https://www.lajdf.com/api/email-unsubscribe?t=abc', preferences_url: 'https://www.lajdf.com/api/email-unsubscribe?t=abc',
 };
 
