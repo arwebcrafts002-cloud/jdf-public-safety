@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 220" width="200" height="220" role="img" aria-label="JDF Public Safety shield">
+  <title>JDF Public Safety</title>
+  <defs><clipPath id="s"><path d="M12 24 Q58 24 100 6 Q142 24 188 24 V110 C188 158 148 190 100 214 C52 190 12 158 12 110 Z"/></clipPath></defs>
+  <path d="M12 24 Q58 24 100 6 Q142 24 188 24 V110 C188 158 148 190 100 214 C52 190 12 158 12 110 Z" fill="#12307a"/>
+  <g clip-path="url(#s)"><path d="M0 150 H200 V166 H0 Z" fill="#e59a0e"/></g>
+  <path d="M22 32 Q60 32 100 16 Q140 32 178 32 V110 C178 150 144 178 100 200 C56 178 22 150 22 110 Z" fill="none" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>
+  <g fill="#ffffff">
+    <path d="M90 80 L26 60 L22 69 L36 71 L28 80 L44 81 L38 91 L58 91 L52 101 L90 99 Z"/>
+    <path d="M90 80 L26 60 L22 69 L36 71 L28 80 L44 81 L38 91 L58 91 L52 101 L90 99 Z" transform="translate(200 0) scale(-1 1)"/>
+    <path d="M100 66 C94 66 90 71 90 77 L86 92 L90 118 L100 128 L110 118 L114 92 L110 77 C110 71 106 66 100 66 Z"/>
+  </g>
+  <path d="M100 76 L94 81 L100 90 L106 81 Z" fill="#e59a0e"/>
+</svg>

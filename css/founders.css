@@ -92,7 +92,7 @@
 .f-seat-note { margin: 16px 0 0; font-size: 12.5px; color: #94a3b8; line-height: 1.55; }
 
 /* ---------- What founders receive ---------------------------- */
-.f-perks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-top: 36px; }
+.f-perks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 36px; }
 .f-perk { position: relative; padding: 26px 22px; border-radius: 18px; background: #fff; border: 1px solid var(--border-light); box-shadow: 0 12px 30px rgba(11, 19, 41, .06); transition: transform .35s var(--f-ease), box-shadow .35s, border-color .35s; }
 .f-perk:hover { transform: translateY(-6px); box-shadow: 0 22px 44px rgba(217, 119, 6, .16); border-color: var(--f-gold); }
 .f-perk .f-n { font: 900 12px var(--font-head); letter-spacing: .2em; color: var(--f-gold-2); }
@@ -183,7 +183,7 @@
   .f-tiers { grid-template-columns: repeat(2, 1fr); }
   .f-tier.is-founder { grid-column: 1 / -1; transform: none; order: -1; }
   .f-tier.is-founder:hover { transform: translateY(-6px); }
-  .f-perks { grid-template-columns: repeat(2, 1fr); }
+  .f-perks { grid-template-columns: 1fr; }
   .f-perk:last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 980px) {

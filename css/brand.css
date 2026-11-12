@@ -1,0 +1,46 @@
+/* ============================================================
+   JDF PUBLIC SAFETY: BRAND LAYER (DRAFT, not yet linked)
+   Flat shield icon + live-text lockup, so the mark is never
+   stretched. Load after style.css and motion.css:
+     <link rel="stylesheet" href="css/brand.css">
+   See docs/BRAND.md and docs/lanes/D-header.md.
+   ============================================================ */
+:root {
+  --brand-navy: #12307a;       /* shield blue */
+  --brand-ink: #0b1329;        /* page navy, text on light */
+  --brand-gold: #e59a0e;       /* mark gold */
+  --brand-gold-text: #d97706;  /* gold used for small text, matches style.css */
+}
+
+/* Header lockup: icon (SVG, fixed aspect 200:220) + live text */
+.brand.brand-lockup { gap: 14px; }
+.brand-mark {
+  display: block; flex: none;
+  height: 56px; width: auto; aspect-ratio: 200 / 220;
+  filter: none; transform: none;
+  transition: height .35s cubic-bezier(.2, .7, .2, 1), transform .25s ease;
+}
+.brand-lockup:hover .brand-mark { transform: scale(1.04); }
+.site-header.is-scrolled .brand-mark { height: 46px; }
+
+/* Footer lockup */
+.footer-mark { display: block; height: 72px; width: auto; aspect-ratio: 200 / 220; flex: none; }
+
+/* Phone: keep icon and name on one line, drop the tagline first */
+@media (max-width: 560px) {
+  .brand.brand-lockup { gap: 10px; }
+  .brand-mark { height: 44px; }
+  .site-header.is-scrolled .brand-mark { height: 38px; }
+  .brand-lockup .brand-text strong { font-size: 15px; letter-spacing: .05em; }
+  .brand-lockup .brand-text span { font-size: 9px; letter-spacing: .14em; margin-top: 3px; }
+}
+@media (max-width: 380px) {
+  .brand-lockup .brand-text span { display: none; }
+}
+
+/* Standalone lockup image (print, email, partner pages) */
+.brand-lockup-img { display: block; height: 56px; width: auto; max-width: 100%; }
+
+/* Dark-mode preview helpers used by brand-preview.html */
+.bp-light { background: #ffffff; color: #0b1329; }
+.bp-dark { background: #0b1329; color: #ffffff; }
