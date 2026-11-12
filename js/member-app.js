@@ -297,6 +297,7 @@
     });
     var subs = pending ? [] : [{ id: 'demo-sub-1', amount_cents: 3600, status: 'ACTIVE', fund: 'general', fund_label: funds.general, created_at: iso(laAt(-282, 9, 0)), canceled_at: null, active: true, paused: false }];
     var prefs = { newsletter: !pending, alerts: false };
+    var cards = [{ id: 'ccof:demo-visa', brand: 'Visa', last4: '4242', exp_month: 12, exp_year: 2028, expired: false }];   // the monthly gift's card (sample)
     var nextBill = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(laAt(18, 9, 0)));
 
     function summary() {
@@ -340,6 +341,21 @@
         if (b.action === 'pause') { if (s.paused || s.canceled_at) return no(409, 'cannot_now'); s.paused = true; return ok({ effective: 'next_billing' }); }
         if (b.action === 'resume') { s.paused = false; return ok({ effective: 'now' }); }
         if (b.action === 'cancel') { s.canceled_at = iso(now); s.canceled_date = nextBill; s.active = false; s.pending_amount_cents = null; return ok({ effective: 'end_of_period', canceled_date: nextBill }); }
+        return no(400, 'unknown_action');
+      }
+      if (url.indexOf('/api/donor-cards') === 0) {   // lane AF: saved cards in the demo
+        if (pending) return no(401, 'not_signed_in');
+        if (b.action === 'list' || !b.action) return ok({ cards: JSON.parse(JSON.stringify(cards)) });
+        if (b.action === 'save') {
+          var nc = { id: 'ccof:demo-' + (cards.length + 1), brand: 'Mastercard', last4: '5454', exp_month: 7, exp_year: 2029, expired: false };
+          cards.push(nc); return ok({ card: nc });
+        }
+        if (b.action === 'remove') {
+          if (b.id === 'ccof:demo-visa' && !b.confirm) return P({ status: 409, body: { ok: false, error: 'card_pays_monthly', message: 'This card pays your monthly gift. If you remove it, your next monthly payment will fail until you add another card. Remove it anyway?' } });
+          var ix = cards.map(function (c) { return c.id; }).indexOf(b.id);
+          if (ix < 0) return no(404, 'card_not_found');
+          cards.splice(ix, 1); return ok({ removed: true });
+        }
         return no(400, 'unknown_action');
       }
       if (url.indexOf('/api/donor-preferences') === 0) {

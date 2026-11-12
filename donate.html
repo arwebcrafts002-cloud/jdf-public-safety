@@ -287,6 +287,11 @@
                 <button type="button" class="d-btn-sec" id="d-edit-done">Done</button>
               </div>
 
+              <fieldset class="d-saved" id="d-saved" hidden>
+                <legend class="d-label">Pay with</legend>
+                <div class="d-saved-opts" id="d-saved-opts"></div>
+              </fieldset>
+
               <fieldset class="d-pay" id="d-pay">
                 <legend class="d-label">How would you like to pay?</legend>
                 <div class="d-pay-opts" id="d-pay-opts">
@@ -305,6 +310,11 @@
               <div class="d-card" id="d-card-wrap" hidden>
                 <label class="d-card-label" for="give-card">Card details</label>
                 <div id="give-card" class="d-card-box" aria-live="polite"><span class="d-card-loading">Loading the secure card form…</span></div>
+                <label class="x-check d-savebox" id="d-save-wrap" hidden>
+                  <input type="checkbox" id="g-save" name="save_card">
+                  <span><b>Save this card for faster giving next time.</b> Square keeps the card securely and JDF never sees the number. You can remove it any time in My giving.</span>
+                </label>
+                <p class="d-hint" id="d-save-note" hidden>This card stays on file with Square so your monthly gift can be charged. You can remove it any time in My giving.</p>
               </div>
               <div class="d-card" id="d-ach-wrap" hidden>
                 <p class="d-ach-text"><b>Pay from your bank account.</b> You will sign in to your bank in a secure window from Plaid and approve the payment. Bank transfers take a few business days to clear, and your receipt follows when it does.</p>

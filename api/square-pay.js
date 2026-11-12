@@ -14,6 +14,13 @@
  *                   the payment (one-time) or the saved card (monthly) so 3-D Secure challenges are honored.
  *   idempotencyKey  UUID made by the browser once per attempt. A retry with the same key cannot charge twice.
  *   amount          optional, dollars. Only checked: if it differs from the stored intent the request is refused.
+ *   savedCardId     (lane AF) INSTEAD of token: pay with a card the signed-in donor saved. Needs the donor's Supabase
+ *                   token in Authorization; a guest gets 401. The card must be an enabled card stored under a Square
+ *                   customer whose email is the signed-in, confirmed email AND the gift's email (api/donor-cards.js
+ *                   ownedCard). Amount, fee and idempotency work exactly as for a new card.
+ *   saveCard        (lane AF) true with a new card token on a one-time gift: after the payment succeeds, keep the card on
+ *                   file for this signed-in donor. Ignored (card not kept) for guests, bank, wallets and monthly gifts
+ *                   (a monthly gift always stores its card on file, and that card appears in the donor's saved cards).
  *
  * Flow, one-time: order (line item "Donation: <fund>") -> payment against that order -> record the
  *   donation as status 'pending'. Only the Square webhook (api/square-webhook.js) moves it to
@@ -32,6 +39,7 @@
  */
 const catalogLib = require('./donation-settings.js');
 const fees = require('./_lib/fees.js');
+const cards = require('./donor-cards.js');   // lane AF: saved cards (signed-in donors only). Ownership is checked there.
 
 // QA H2/M3: browser-only JSON endpoint. Cross-site form posts (text/plain, urlencoded, multipart) are refused, and
 // an Origin that is not one of our sites is refused. A real browser always sends Origin on a POST; on Vercel a
@@ -56,6 +64,7 @@ const dbKey = () => process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABAS
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TOKEN_RE = /^[A-Za-z0-9_-]{20,64}$/;
+const lower = (v) => String(v == null ? '' : v).trim().toLowerCase();
 const clean = (v, max = 200) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
 
 function squareBase() {
@@ -182,6 +191,7 @@ async function payOnce(input) {
     order_id: orderId,
     autocomplete: true,
     verification_token: input.verificationToken || undefined,   // QA H2: SCA / buyer verification
+    customer_id: input.customerId || undefined,        // lane AF: required for a saved card, and for keeping the new card
     buyer_email_address: intent.email,
     note: 'JDF website donation. Fund: ' + label,
     reference_id: intent.id,                           // the webhook finds the intent from this (max 40 chars; a UUID is 36)
@@ -254,18 +264,25 @@ async function ensureVariation(cents) {
 
 async function payMonthly(input) {
   const { intent, cents, key } = input;
-  const customer = await findOrCreateCustomer(intent, key);
-  if (customer.error) return { error: customer.error };
+  let customer, card;
+  if (input.saved) {
+    // Lane AF: a card the signed-in donor already saved (ownership was checked): no new card, the subscription uses it.
+    customer = { id: input.saved.customerId };
+    card = { json: { card: { id: input.saved.cardId } } };
+  } else {
+    customer = await findOrCreateCustomer(intent, key);
+    if (customer.error) return { error: customer.error };
 
-  // A card token works once. For monthly it is spent on saving the card; the subscription then charges
-  // the saved card. Do not also call /v2/payments.
-  const card = await square('POST', '/v2/cards', {
-    idempotency_key: key + ':k',
-    source_id: input.token,
-    verification_token: input.verificationToken || undefined,
-    card: { customer_id: customer.id, cardholder_name: [intent.first_name, intent.last_name].filter(Boolean).join(' ') || undefined },
-  });
-  if (!card.ok) return { error: card };
+    // A card token works once. For monthly it is spent on saving the card; the subscription then charges
+    // the saved card. Do not also call /v2/payments.
+    card = await square('POST', '/v2/cards', {
+      idempotency_key: key + ':k',
+      source_id: input.token,
+      verification_token: input.verificationToken || undefined,
+      card: { customer_id: customer.id, cardholder_name: [intent.first_name, intent.last_name].filter(Boolean).join(' ') || undefined },
+    });
+    if (!card.ok) return { error: card };
+  }
 
   const variation = await ensureVariation(cents);
   if (variation.error) return { error: variation.error };
@@ -334,12 +351,26 @@ async function handler(req, res) {
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = null; } }
   if (!body || typeof body !== 'object') return res.status(400).json({ ok: false, error: 'bad_json' });
 
-  const token = clean(body.token, 400);
+  const savedCardId = clean(body.savedCardId, 120);
+  const token = savedCardId || clean(body.token, 400);   // a saved card id works as the source in place of a card token
   const key = clean(body.idempotencyKey, 36);
   const verificationToken = clean(body.verificationToken, 400);
   const intentId = clean(body.intentId, 36);
   if (!token || !key || !UUID.test(key) || !intentId || !UUID.test(intentId)) {
     return res.status(422).json({ ok: false, error: 'invalid_fields', message: 'Please check your details and try again.' });
+  }
+
+  // Lane AF: a saved card is for a signed-in donor only. The Supabase token is checked here, before anything is read or charged.
+  const cardCtx = cards.lib.makeCtx();
+  let member = null;
+  if (savedCardId) {
+    try { member = await cards.lib.verifyMember(cardCtx, cards.lib.bearerOf(req)); }
+    catch (err) {
+      if (err instanceof cards.lib.Refuse) return res.status(err.status).json({ ok: false, error: err.code, message: 'Please sign in to give with a saved card.' });
+      console.error('square-pay: could not check the sign-in', String(err && err.message).slice(0, 60));
+      return res.status(502).json({ ok: false, error: 'payment_failed' });
+    }
+    if (!cards.lib.CARD_ID.test(savedCardId)) return res.status(422).json({ ok: false, error: 'invalid_fields', message: 'That saved card could not be used. Please choose another card.' });
   }
 
   // 1. What is being given comes from the stored, already validated intent. Never from this request.
@@ -379,6 +410,32 @@ async function handler(req, res) {
   } catch (err) { /* if the guard cannot be read, Square's own idempotency key below still prevents a second charge */ }
 
   const input = { token, key, cents, intent, cat, verificationToken };
+  let keep = null;   // lane AF: { me, customerId } when a new card is to be kept after a successful one-time gift
+  if (savedCardId) {
+    // The gift must be the signed-in donor's own (the donate page forces the account email); then the card must be theirs.
+    if (lower(intent.email) !== member.email) return res.status(422).json({ ok: false, error: 'invalid_fields', message: 'A saved card can only be used for a gift made with your account email. Please start again.' });
+    try {
+      const owned = await cards.lib.ownedCard(cardCtx, member, savedCardId);
+      input.saved = { cardId: savedCardId, customerId: owned.customerId };
+      input.customerId = owned.customerId;
+    } catch (err) {
+      if (err instanceof cards.lib.Refuse) {
+        if (err.status === 502) return res.status(502).json({ ok: false, error: 'payment_failed' });   // Square could not confirm ownership: nothing was charged
+        return res.status(422).json({ ok: false, error: 'invalid_fields', message: err.donorMessage || 'That saved card could not be used. Please choose another card.' });
+      }
+      console.error('square-pay: saved card check failed', String(err && err.message).slice(0, 60));
+      return res.status(502).json({ ok: false, error: 'unknown_outcome' });
+    }
+  } else if (body.saveCard === true && frequency === 'once' && price.method === 'card' && !body.wallet) {
+    // "Save this card for faster giving": only for a signed-in, confirmed donor giving with their own account email.
+    try {
+      const me = await cards.lib.verifyMember(cardCtx, cards.lib.bearerOf(req));
+      if (me.email === lower(intent.email)) {
+        input.customerId = await cards.lib.ensureCustomer(me, cardCtx);
+        keep = { me };
+      }
+    } catch (err) { keep = null; input.customerId = undefined; /* not signed in, or Square could not say: the gift goes ahead and no card is kept */ }
+  }
   // Keep the stored intent honest about the fee actually charged (the donor may have switched method after it was stored).
   if (intent.fee_covered === true && Number(intent.fee_cents) !== price.fee) {
     await sb('PATCH', 'donation_intents?id=eq.' + intent.id, { fee_cents: price.fee }, 'return=minimal').catch(() => {});
@@ -406,7 +463,7 @@ async function handler(req, res) {
   let recorded = true;
   try {
     const donorId = await upsertDonor(intent, result.customerId || (result.payment && result.payment.customer_id));
-    const walletId = /^(applepay|googlepay|cashapp)$/.test(String(body.wallet || '')) && price.method !== 'ach' ? body.wallet : null;   // which wallet the donor used (receipt label)
+    const walletId = !savedCardId && /^(applepay|googlepay|cashapp)$/.test(String(body.wallet || '')) && price.method !== 'ach' ? body.wallet : null;   // which wallet the donor used (receipt label)
     const feeCols = { fee_covered: price.fee > 0, fee_cents: price.fee, payment_method: walletId || price.method };
     const shared = {
       donor_id: donorId, donor_email: intent.email, is_anonymous: !!intent.is_anonymous,
@@ -450,7 +507,13 @@ async function handler(req, res) {
     console.error('square-pay: PAID BUT NOT RECORDED. key=' + key + ' ' + (err && err.message));
   }
 
-  return done({ recorded, receiptUrl: frequency === 'once' ? (result.payment.receipt_url || null) : null });
+  // Lane AF: keep the new card for next time. Best effort: the gift is already paid and never reported as failed for this.
+  let cardSaved = false;
+  if (keep && result.payment && result.payment.id && String(result.payment.status || '').toUpperCase() === 'COMPLETED') {
+    cardSaved = await cards.lib.saveCardFromPayment(cardCtx, keep.me, input.customerId, result.payment, key);
+  }
+
+  return done({ recorded, cardSaved, receiptUrl: frequency === 'once' ? (result.payment.receipt_url || null) : null });
 }
 
 module.exports = handler;

@@ -256,7 +256,7 @@
   var form = document.getElementById('give');
   if (!form) return;
 
-  var state = { amount: 180, freq: 'once', fund: 'general', preset: null, method: 'card', cover: false };
+  var state = { amount: 180, freq: 'once', fund: 'general', preset: null, method: 'card', cover: false, saved: '' };   // saved: id of the saved card chosen (lane AF), or ''
   var card = null, intent = null, busy = false, cardTried = false, cardFailed = false, walletsProbed = false, walletIds = [];
   var $ = function (s) { return form.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(form.querySelectorAll(s)); };
@@ -295,6 +295,8 @@
       out.hidden = false; inn.hidden = true;
     }
   }
+  var setSignedInBase = setSignedIn;
+  setSignedIn = function (s) { setSignedInBase(s); resetSaved(); };
   (function signInUi() {
     var open = byId('d-signin-open'), box = byId('d-signin'), pw = byId('g-pw'), go = byId('d-signin-go'), msg = byId('d-signin-msg');
     if (!open || !box) return;
@@ -521,17 +523,81 @@
       r.parentNode.classList.toggle('is-off', off);
     });
     var sdk = window.JDFSquare && JDFSquare.isEnabled() && !cardFailed;
-    byId('d-pay').hidden = !sdk;
+    var useSaved = !!(sdk && state.saved);
+    if (useSaved) state.method = 'card';              // lane AF: a saved card is a card; no other method or card form is shown
+    byId('d-saved').hidden = !(sdk && savedCards.length);
+    byId('d-pay').hidden = !sdk || useSaved;
     byId('d-cover').hidden = !sdk;                    // the hosted checkout fallback cannot add the fee
     byId('d-pay-note').hidden = !(sdk && monthly);
     byId('d-pay-note').textContent = 'Monthly gifts are by card only. Bank transfer and wallets are for one-time gifts.';
     var wallet = state.method !== 'card' && state.method !== 'ach';
-    byId('d-card-wrap').hidden = !(sdk && state.method === 'card');
-    byId('d-ach-wrap').hidden = !(sdk && state.method === 'ach');
-    byId('d-wallet-wrap').hidden = !(sdk && wallet);
-    byId('give-submit').hidden = !!(sdk && wallet);
-    if (sdk && state.method === 'ach') JDFSquare.prepareAch();
-    if (sdk && wallet) drawWallet(); else if (window.JDFSquare) JDFSquare.clearWallet();
+    byId('d-card-wrap').hidden = !(sdk && state.method === 'card') || useSaved;
+    byId('d-ach-wrap').hidden = !(sdk && state.method === 'ach') || useSaved;
+    byId('d-wallet-wrap').hidden = !(sdk && wallet) || useSaved;
+    byId('give-submit').hidden = !!(sdk && wallet) && !useSaved;
+    // "Save this card" is offered only to a signed-in donor typing a NEW card on a one-time gift. A monthly gift
+    // always keeps its card on file with Square (that is how Square bills it), so it gets a plain note instead.
+    var newCard = !!(sdk && state.method === 'card' && !useSaved && me && me.email);
+    byId('d-save-wrap').hidden = !(newCard && !monthly);
+    byId('d-save-note').hidden = !(newCard && monthly);
+    if (sdk && state.method === 'ach' && !useSaved) JDFSquare.prepareAch();
+    if (sdk && wallet && !useSaved) drawWallet(); else if (window.JDFSquare) JDFSquare.clearWallet();
+  }
+
+  /* ---------- saved cards for a signed-in donor (lane AF) ----------
+     Guests never see this: the list is asked for only with a signed-in member's token, and the server (api/donor-cards.js)
+     re-checks the token and that each card is theirs. Choosing a card here sends only its id; the server verifies ownership
+     again before charging. "Use a different card" is the normal card form, with an optional "Save this card" box. */
+  var savedCards = [], savedFor = '';
+  function accessToken() {
+    if (!me) return Promise.resolve('');
+    return supabaseClient().then(function (sbc) { return sbc.auth.getSession(); })   // refreshes an expired access token; reads the signed-in session only, never looks anyone up
+      
+      .then(function (r) { return (r && r.data && r.data.session && r.data.session.access_token) || me.token || ''; }, function () { return (me && me.token) || ''; });
+  }
+  function resetSaved() {
+    savedCards = []; savedFor = ''; state.saved = '';
+    var box = byId('d-saved-opts'); if (box) box.innerHTML = '';
+    var onStep3 = typeof onReview === 'function' && onReview();   // onReview is defined further down; this also runs once at page load
+    if (onStep3) { if (me) ensureSaved(); else applyMethod(); }
+  }
+  function ensureSaved() {
+    if (!me || !window.JDFSquare || !JDFSquare.isEnabled() || savedFor === me.email) return;
+    var who = me.email; savedFor = who;
+    accessToken().then(function (tok) {
+      if (!tok) return null;
+      return JDFSquare.cardsApi(tok, { action: 'list' });
+    }).then(function (j) {
+      if (!me || me.email !== who || !j || !j.ok || !Array.isArray(j.cards)) return;   // signed out meanwhile, or the list could not be read: the normal card form stays
+      savedCards = j.cards.filter(function (c) { return c && c.id && !c.expired; });
+      renderSaved();
+    }).catch(function () {});
+  }
+  function renderSaved() {
+    var box = byId('d-saved-opts');
+    box.innerHTML = '';
+    savedCards.forEach(function (c, i) {
+      var l = document.createElement('label'), r = document.createElement('input'), sp = document.createElement('span'), t = document.createElement('b'), sm = document.createElement('small');
+      l.className = 'd-saved-opt'; r.type = 'radio'; r.name = 'saved_card'; r.value = c.id;
+      t.textContent = (c.brand ? c.brand : 'Card') + (c.last4 ? ' ending ' + c.last4 : '');
+      sm.textContent = c.exp_month && c.exp_year ? 'Expires ' + ('0' + c.exp_month).slice(-2) + '/' + String(c.exp_year).slice(-2) : '';
+      sp.appendChild(t); sp.appendChild(sm); l.appendChild(r); l.appendChild(sp); box.appendChild(l);
+      r.addEventListener('change', onSavedPick);
+    });
+    var o = document.createElement('label'), or = document.createElement('input'), os = document.createElement('span');
+    o.className = 'd-saved-opt is-other'; or.type = 'radio'; or.name = 'saved_card'; or.value = '';
+    os.textContent = 'Use a different card'; o.appendChild(or); o.appendChild(os); box.appendChild(o);
+    or.addEventListener('change', onSavedPick);
+    var first = box.querySelector('input');
+    first.checked = true; state.saved = first.value;
+    byId('give-error').hidden = true;
+    summary(); applyMethod();
+  }
+  function onSavedPick(e) {
+    if (!e.target.checked) return;
+    state.saved = e.target.value;
+    byId('give-error').hidden = true;
+    summary(); applyMethod();
   }
 
   function drawWallet() {
@@ -603,6 +669,7 @@
       byId('g-cover-text').innerHTML = '<b>Cover the transaction fee.</b> Add ' + dollars2(add) + ' so JDF receives the full ' + money(state.amount) + '.';
     }
     var how = state.method === 'ach' ? 'Your bank account is debited ' : (state.method === 'card' ? 'Your card is charged ' : 'You pay ');
+    if (state.saved) { var sc = savedCards.filter(function (c) { return c.id === state.saved; })[0]; how = (sc ? 'Your ' + (sc.brand || 'card') + (sc.last4 ? ' ending ' + sc.last4 : '') : 'Your saved card') + ' is charged '; }
     var notice = state.freq === 'monthly'
       ? how + (fee ? dollars2(totalCents()) : money(total)) + ' today and again each month. To change or stop it, reply to your receipt or call (213) 260-0061.'
       : how + (fee ? dollars2(totalCents()) : money(total)) + ' once. ' + (state.method === 'ach'
@@ -623,7 +690,7 @@
     $$('.x-pane').forEach(function (p) { p.classList.toggle('is-on', Number(p.dataset.pane) === n); });
     $$('.x-steps span').forEach(function (s, i) { s.classList.toggle('on', i < n); });
     if (n === 2) merchUI();
-    if (n === 3) { summary(); mountCard(); applyMethod(); probeWallets(); }
+    if (n === 3) { summary(); mountCard(); applyMethod(); probeWallets(); ensureSaved(); }
     var top = form.getBoundingClientRect().top + window.scrollY - 110;
     if (window.scrollY > top) window.scrollTo({ top: top, behavior: 'smooth' });
   }
@@ -684,6 +751,7 @@
     var fd = new FormData(form), o = {};
     fd.forEach(function (v, k) { o[k] = typeof v === 'string' ? v.trim() : v; });
     ['anonymous', 'newsletter', 'sms_consent'].forEach(function (k) { o[k] = !!form.elements[k].checked; });
+    delete o.saved_card; delete o.save_card;           // lane AF: choices on this page only, never part of the stored gift
     if (me) o.email = me.email;                         // lane AE: a signed-in member's gift always uses the account email
     o.type = 'donation_intent';
     o.amount = state.amount;
@@ -793,6 +861,9 @@
     setBusy(true);
     var payload = data();
 
+    // Lane AF: one click with a saved card. Only the card's id is sent; the server checks it is this donor's card.
+    if (state.saved) { payWith(null, 'card', payload, null, { savedCardId: state.saved }); return; }
+
     // Bank transfer: Plaid's sign-in opens from this click, then the token is charged like a card token.
     if (state.method === 'ach') {
       JDFSquare.achTokenize({ accountHolderName: (byId('g-first').value + ' ' + byId('g-last').value).trim(), totalCents: totalCents() })
@@ -808,14 +879,21 @@
       return;
     }
 
-    card.tokenize().then(function (cardToken) { return payWith(cardToken, 'card', payload); }, payFail);
+    var keep = !byId('d-save-wrap').hidden && byId('g-save').checked;   // lane AF: unticked unless the donor ticks it
+    card.tokenize().then(function (cardToken) { return payWith(cardToken, 'card', payload, null, { saveCard: keep }); }, payFail);
   });
 
   /* Stores the intent, then sends the token. The amount sent is only a cross-check against what the server computes. */
-  function payWith(token, method, payload, wallet) {
+  function payWith(token, method, payload, wallet, extra) {
     if (!busy) setBusy(true);
     return storeIntent(payload || data()).then(function (it) {
-      return JDFSquare.pay({ token: token, method: method, wallet: wallet, intentId: it.id, amount: totalCents() / 100 }).then(function (r) {
+      // The signed-in donor's CURRENT access token goes with a saved-card payment or a "save this card" request.
+      return ((extra && (extra.savedCardId || extra.saveCard)) ? accessToken() : Promise.resolve('')).then(function (at) {
+        var opts = { token: token, method: method, wallet: wallet, intentId: it.id, amount: totalCents() / 100, accessToken: at || undefined };
+        if (extra && extra.savedCardId) opts.savedCardId = extra.savedCardId;
+        if (extra && extra.saveCard && at) opts.saveCard = true;
+        return JDFSquare.pay(opts);
+      }).then(function (r) {
         var tok = r.token || it.token || '';
         saveHandoff(tok, payload || data());
         window.location.href = 'thank-you.html?t=' + encodeURIComponent(tok);
@@ -826,6 +904,9 @@
     if (err && err.fallback) return leave();
     if (err && err.code === 'not_configured') return leave();
     if (err && err.code === 'invalid_fields') intent = null;
+    if (err && (err.code === 'not_signed_in' || (err.code === 'invalid_fields' && state.saved))) {   // lane AF: a saved card could not be used; offer the normal card form
+      state.saved = ''; savedFor = ''; savedCards = []; byId('d-saved-opts').innerHTML = ''; applyMethod(); summary();
+    }
     showPayError((err && (err.donorMessage || err.message)) || 'Something went wrong. Please try again, or call (213) 260-0061.');
   }
 

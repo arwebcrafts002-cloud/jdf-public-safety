@@ -319,3 +319,19 @@
   .d-ac-actions .btn { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .d-signin, .d-edit { animation: none; } }
+
+
+/* ---------- saved cards for signed-in donors (lane AF) ---------- */
+.d-saved { border: 0; margin: 22px 0 0; padding: 0; min-width: 0; }
+.d-saved legend { padding: 0; }
+.d-saved-opts { display: grid; gap: 10px; }
+.d-saved-opt { position: relative; display: block; cursor: pointer; }
+.d-saved-opt input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.d-saved-opt span { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 10px 14px; border: 1.5px solid var(--slate-200); border-radius: 12px; background: #fff; font: 700 15px var(--font-head); color: var(--brand-navy); transition: border-color .15s, box-shadow .15s, background .15s; }
+.d-saved-opt:hover span { border-color: var(--slate-300); }
+.d-saved-opt input:checked + span { background: #fffbeb; border-color: var(--x-gold-2); box-shadow: 0 0 0 3px rgba(217, 119, 6, .16); }
+.d-saved-opt input:focus-visible + span { outline: 2px solid var(--brand-navy); outline-offset: 2px; }
+.d-saved-opt small { font: 600 13px var(--font-body, inherit); color: var(--slate-600); white-space: nowrap; }
+.d-saved-opt.is-other span { font-weight: 600; }
+.d-savebox { margin-top: 14px; }
+.d-saved[hidden], .d-savebox[hidden], #d-save-note[hidden] { display: none !important; }
