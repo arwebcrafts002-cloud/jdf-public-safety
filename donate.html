@@ -167,6 +167,7 @@
   </header>
 
   <main id="main">
+    <link rel="stylesheet" href="css/donate.css">
 
     <section class="x-give-hero x-grid-bg" aria-label="Donate">
       <div class="container">
@@ -194,10 +195,8 @@
               <div class="x-amts" role="group" aria-label="Gift amount">
                 <button type="button" class="x-amt" data-amt="18" aria-pressed="false"><b>$18</b><span>Chai</span></button>
                 <button type="button" class="x-amt" data-amt="36" aria-pressed="false"><b>$36</b><span>Double chai</span></button>
-                <button type="button" class="x-amt" data-amt="90" aria-pressed="false"><b>$90</b><span>1 patrol hour</span></button>
                 <button type="button" class="x-amt pop" data-amt="180" aria-pressed="true"><b>$180</b><span>2 patrol hours</span></button>
-                <button type="button" class="x-amt" data-amt="360" aria-pressed="false"><b>$360</b><span>4 patrol hours</span></button>
-                <button type="button" class="x-amt" data-amt="618" aria-pressed="false"><b>$618</b><span>7 patrol hours</span></button>
+                <button type="button" class="x-amt" data-amt="618" aria-pressed="false"><b>$618</b><span>A day of patrol</span></button>
                 <button type="button" class="x-amt" data-amt="1800" aria-pressed="false"><b>$1,800</b><span>20 patrol hours</span></button>
                 <button type="button" class="x-amt" data-amt="3600" aria-pressed="false"><b>$3,600</b><span>40 patrol hours</span></button>
               </div>
@@ -205,6 +204,10 @@
               <div class="x-impact" aria-live="polite">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
                 <span id="give-impact"></span>
+              </div>
+              <div class="x-field d-fund">
+                <label for="g-fund">What is your gift for?</label>
+                <select id="g-fund" name="fund"><option value="general">Where it is needed most</option></select>
               </div>
               <button type="button" class="x-btn-give" data-next="2">Continue</button>
             </div>
@@ -264,12 +267,18 @@
                 <div><span>Receipt to</span><b id="s-email"></b></div>
                 <div id="s-ded-row"><span>Dedication</span><b id="s-ded"></b></div>
                 <div><span>Recognition</span><b id="s-anon"></b></div>
+                <div><span>Fund</span><b id="s-fund"></b></div>
                 <div id="s-tier-row"><span>Giving level</span><b id="s-tier"></b></div>
                 <div id="s-items-row"><span>Thank-you items</span><b id="s-items"></b></div>
                 <div class="tot"><span>Your gift</span><span id="s-total"></span></div>
               </div>
               <p class="x-notice" id="s-notice"></p>
-              <button type="submit" class="x-btn-give" id="give-submit">Continue to secure checkout</button>
+              <div class="d-card" id="d-card-wrap" hidden>
+                <label class="d-card-label" for="give-card">Card details</label>
+                <div id="give-card" class="d-card-box" aria-live="polite"><span class="d-card-loading">Loading the secure card form…</span></div>
+              </div>
+              <p class="d-error" id="give-error" role="alert" hidden></p>
+              <button type="submit" class="x-btn-give" id="give-submit">Give now</button>
               <button type="button" class="x-back" data-next="2">Back</button>
             </div>
 
@@ -404,6 +413,8 @@
   <script src="js/main.js"></script>
   <script src="js/motion.js"></script>
   <script src="js/widget.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/square-pay.js"></script>
   <script src="js/donate.js"></script>
   <script src="js/founders.js"></script>
 </body>

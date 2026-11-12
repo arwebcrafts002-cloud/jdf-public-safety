@@ -1,0 +1,19 @@
+/* JDF Public Safety: donate page additions (fund chooser, embedded card form, payment messages,
+   thank-you page). Loaded after css/style.css and css/motion.css; uses their variables. */
+.d-fund { margin-top: 18px; }
+.d-card { margin-top: 18px; }
+.d-card-label { display: block; font: 800 11.5px var(--font-head); letter-spacing: .1em; text-transform: uppercase; color: var(--slate-600); margin-bottom: 6px; }
+.d-card-box { min-height: 92px; border: 1.5px solid var(--slate-200); border-radius: 12px; padding: 10px 12px; background: #fff; }
+.d-card-loading { color: var(--slate-500); font-size: 14px; }
+.d-error { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; font-size: 14.5px; line-height: 1.55; font-weight: 600; }
+.x-btn-give[aria-disabled="true"] { opacity: .65; cursor: progress; pointer-events: none; transform: none; }
+
+/* thank-you.html */
+.d-thanks { max-width: 640px; margin: 0 auto; background: #fff; border: 1px solid var(--border-light); border-radius: 22px; box-shadow: 0 34px 80px rgba(11, 19, 41, .14); padding: 38px 34px; text-align: center; }
+.d-thanks h1 { margin: 0 0 10px; font-size: clamp(28px, 4vw, 38px); color: var(--brand-navy); text-transform: none; }
+.d-thanks p { color: var(--slate-600); line-height: 1.65; margin: 0 0 14px; }
+.d-thanks .x-summary { text-align: left; margin: 22px 0; }
+.d-thanks .d-seat { font: 900 18px var(--font-head); color: #b87403; }
+.d-thanks .d-note { font-size: 13.5px; color: var(--slate-500); }
+.d-thanks .d-links { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
+@media (max-width: 560px) { .d-thanks { padding: 28px 20px; } }

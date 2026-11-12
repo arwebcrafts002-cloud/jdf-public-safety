@@ -1,61 +1,47 @@
 /**
- * POST /api/square-pay
- * Charges a card token from the embedded Square card form (js/square-pay.js).
+ * POST /api/square-pay   Charges a card token from the embedded Square card form (js/square-pay.js).
+ * GET  /api/square-pay?t=TOKEN   Status of one gift, for thank-you.html. TOKEN is the unguessable
+ *                                receipt token that /api/intake made. It shows only that donor's own gift.
  *
- * UNTESTED AGAINST SQUARE. Written without credentials. Nothing in this file
- * has been run against the Square sandbox or production. Every line marked
- * VERIFY is a Square field, path or behavior that must be checked against the
- * current Square API reference and exercised in the sandbox before go-live.
- *
+ * Tested against the Square SANDBOX (see docs/lanes/A-REPORT.md for exactly what was and was not proven).
  * Zero npm dependencies: plain fetch against the Square REST API.
  *
- * Body (JSON):
+ * POST body (JSON):
  *   token           one-time card token from the browser (never a card number)
- *   amount          dollars, as a number; converted to cents here, never trusted as cents
- *   frequency       'once' | 'monthly'
- *   idempotencyKey  UUID made by the browser once per donation attempt. A retry
- *                   with the same key cannot charge twice.
- *   donor           { first_name, last_name, email, phone, anonymous,
- *                     dedication_type, dedication_name }
- *   intentId        id of the donation_intents row, if the browser has it
+ *   intentId        id returned by /api/intake. The amount, frequency, fund and donor details are read
+ *                   from that stored row, NOT from this request. A browser cannot change what is charged.
+ *   idempotencyKey  UUID made by the browser once per attempt. A retry with the same key cannot charge twice.
+ *   amount          optional, dollars. Only checked: if it differs from the stored intent the request is refused.
  *
- * Environment variables (Vercel > Project > Settings > Environment Variables):
- *   SQUARE_ACCESS_TOKEN                       secret. Production or sandbox token.
- *   SQUARE_LOCATION_ID                        which JDF location receives the money
- *   SQUARE_ENVIRONMENT                        'production' | 'sandbox'
- *   SQUARE_API_VERSION                        e.g. 2025-01-23. Pin it; do not float.
- *   SQUARE_SUBSCRIPTION_PLAN_VARIATION_ID     catalog id of the monthly giving plan
- *                                             variation (only needed for monthly)
- *   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY   to record the gift
+ * Flow, one-time: order (line item "Donation: <fund>") -> payment against that order -> record the
+ *   donation as status 'pending'. Only the Square webhook (api/square-webhook.js) moves it to
+ *   'completed' (paid), sends the receipt, alerts staff and assigns a Founders seat.
+ * Flow, monthly: customer -> card on file -> a static-price plan variation for exactly this amount
+ *   (created once per amount, cached in square_plan_variations) -> subscription. Square bills the
+ *   first month at once; the webhook records that payment like any other.
  *
- * If a required variable is missing the answer is 503, and the donate page
- * falls back to the hosted Square checkout link.
+ * Environment variables:
+ *   SQUARE_ACCESS_TOKEN, SQUARE_LOCATION_ID, SQUARE_ENVIRONMENT ('sandbox'|'production'), SQUARE_API_VERSION
+ *   SQUARE_SUBSCRIPTION_PLAN_ID   optional; reuse an existing plan for the monthly variations
+ *   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (SUPABASE_SECRET_KEY also accepted)
  *
- * What goes back to the browser: ok, status, frequency, receiptUrl. Never a
- * raw Square error, never card details.
+ * What goes back to the browser: ok, token (thank-you handle), status, frequency, intentId. Never a raw
+ * Square error, never card details.
  */
+const catalogLib = require('./donation-settings.js');
 
-// Supabase keys: a new secret key (sb_secret_...) goes on the apikey header only.
-// A legacy service_role JWT goes on both headers. `bearer` is a signed-in user's token.
 const sbHeaders = (key, bearer) => Object.assign(
   { apikey: key },
   bearer ? { Authorization: 'Bearer ' + bearer } : (String(key).startsWith('sb_') ? {} : { Authorization: 'Bearer ' + key })
 );
+const dbKey = () => process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
 
-const MIN_CENTS = 100;          // $1
-const MAX_CENTS = 5000000;      // $50,000. Larger gifts go through a person, not a web form.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
+const TOKEN_RE = /^[A-Za-z0-9_-]{20,64}$/;
 const clean = (v, max = 200) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
-const emailOf = (v) => {
-  const e = clean(v, 254);
-  return e && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) ? e.toLowerCase() : undefined;
-};
 
 function squareBase() {
-  return process.env.SQUARE_ENVIRONMENT === 'sandbox'
-    ? 'https://connect.squareupsandbox.com'
-    : 'https://connect.squareup.com';
+  return process.env.SQUARE_ENVIRONMENT === 'sandbox' ? 'https://connect.squareupsandbox.com' : 'https://connect.squareup.com';
 }
 
 async function square(method, path, body) {
@@ -73,20 +59,24 @@ async function square(method, path, body) {
   return { ok: res.ok, status: res.status, json, errors: json.errors || [] };
 }
 
-// Turn Square's error list into something safe to show a donor.
+// Turn Square's error list into something safe to show a donor. Returns null when the error is not a
+// card problem (then the caller says "we could not complete the payment", never Square's own text).
+const DECLINE_CODES = [
+  'CARD_DECLINED', 'GENERIC_DECLINE', 'CVV_FAILURE', 'ADDRESS_VERIFICATION_FAILURE', 'INVALID_EXPIRATION',
+  'CARD_EXPIRED', 'INSUFFICIENT_FUNDS', 'TRANSACTION_LIMIT', 'CARD_NOT_SUPPORTED', 'INVALID_CARD', 'INVALID_CARD_DATA',
+  'CARD_TOKEN_EXPIRED', 'CARD_TOKEN_USED', 'PAN_FAILURE', 'CARD_DECLINED_VERIFICATION_REQUIRED', 'CARD_DECLINED_CALL_ISSUER',
+  'PAYMENT_LIMIT_EXCEEDED', 'INVALID_POSTAL_CODE', 'BAD_EXPIRATION',
+];
 function donorError(errors) {
-  const e = errors[0] || {};
-  // VERIFY: error category and code names against the Payments API error reference.
-  const declined = e.category === 'PAYMENT_METHOD_ERROR' || [
-    'CARD_DECLINED', 'GENERIC_DECLINE', 'CVV_FAILURE', 'ADDRESS_VERIFICATION_FAILURE', 'INVALID_EXPIRATION',
-    'CARD_EXPIRED', 'INSUFFICIENT_FUNDS', 'TRANSACTION_LIMIT', 'CARD_NOT_SUPPORTED', 'INVALID_CARD', 'INVALID_CARD_DATA',
-    'CARD_TOKEN_EXPIRED', 'CARD_TOKEN_USED', 'PAN_FAILURE', 'CARD_DECLINED_VERIFICATION_REQUIRED',
-  ].includes(e.code);
+  const e = (errors && errors[0]) || {};
+  const declined = e.category === 'PAYMENT_METHOD_ERROR' || DECLINE_CODES.includes(e.code);
   if (!declined) return null;
   const messages = {
     CVV_FAILURE: 'The security code did not match. Please check it and try again.',
     ADDRESS_VERIFICATION_FAILURE: 'The ZIP code did not match the card. Please check it and try again.',
+    INVALID_POSTAL_CODE: 'The ZIP code did not match the card. Please check it and try again.',
     INVALID_EXPIRATION: 'The expiry date is not valid. Please check it and try again.',
+    BAD_EXPIRATION: 'The expiry date is not valid. Please check it and try again.',
     CARD_EXPIRED: 'That card has expired. Please use another card.',
     INSUFFICIENT_FUNDS: 'The card was declined for insufficient funds. Please use another card.',
     CARD_NOT_SUPPORTED: 'That card type is not supported. Please use another card.',
@@ -96,10 +86,9 @@ function donorError(errors) {
 
 // ---------- Supabase (service key; server only) ----------------------------
 async function sb(method, path, body, prefer) {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const res = await fetch(process.env.SUPABASE_URL + '/rest/v1/' + path, {
     method,
-    headers: { ...sbHeaders(key), 'Content-Type': 'application/json', Prefer: prefer || 'return=representation' },
+    headers: { ...sbHeaders(dbKey()), 'Content-Type': 'application/json', Prefer: prefer || 'return=representation' },
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) throw new Error('db ' + res.status + ': ' + (await res.text()));
@@ -110,130 +99,236 @@ async function sb(method, path, body, prefer) {
 async function upsertDonor(d, squareCustomerId) {
   const row = { email: d.email, first_name: d.first_name, last_name: d.last_name, phone: d.phone };
   if (squareCustomerId) row.square_customer_id = squareCustomerId;
+  Object.keys(row).forEach((k) => (row[k] === undefined || row[k] === null) && delete row[k]);
   const rows = await sb('POST', 'donors?on_conflict=email', row, 'resolution=merge-duplicates,return=representation');
   return rows[0] && rows[0].id;
 }
 
-// Find the "what the donor typed" row so the paid gift can be matched to it.
-async function findIntent(intentId, email, cents) {
-  if (intentId && UUID.test(intentId)) {
-    const byId = await sb('GET', 'donation_intents?select=id&id=eq.' + intentId);
-    if (byId[0]) return byId[0].id;
-  }
-  const since = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
-  const rows = await sb('GET', 'donation_intents?select=id&email=eq.' + encodeURIComponent(email) +
-    '&amount_cents=eq.' + cents + '&matched_donation=is.null&created_at=gte.' + encodeURIComponent(since) + '&order=created_at.desc&limit=1');
-  return rows[0] && rows[0].id;
-}
+// Level and thank-you-item columns copied from the intent onto the donation (same names in both tables).
+const COPY = ['tier', 'merch_opt_out', 'shirt_size', 'ship_name', 'ship_address1', 'ship_address2', 'ship_city', 'ship_state', 'ship_postal', 'wall_display_name'];
+const copyFrom = (intent) => {
+  const o = {};
+  COPY.forEach((k) => { if (intent[k] !== undefined && intent[k] !== null) o[k] = intent[k]; });
+  return o;
+};
+
+const fundLabel = (cat, slug) => {
+  const f = cat.funds.find((x) => x.slug === slug);
+  return f ? f.label : 'Where it is needed most';
+};
 
 // ---------- One-time gift ---------------------------------------------------
 async function payOnce(input) {
+  const { intent, cents, key, cat } = input;
+  const label = fundLabel(cat, intent.fund || 'general');
+  // The fund shows on the Square payment as the order's line item name and in the payment note.
+  const order = await square('POST', '/v2/orders', {
+    idempotency_key: key + ':o',
+    order: {
+      location_id: process.env.SQUARE_LOCATION_ID,
+      reference_id: intent.id,
+      line_items: [{ name: 'Donation: ' + label, quantity: '1', base_price_money: { amount: cents, currency: 'USD' } }],
+    },
+  });
+  if (!order.ok) return { error: order };
+  const orderId = order.json.order && order.json.order.id;
+
   const r = await square('POST', '/v2/payments', {
     source_id: input.token,
-    idempotency_key: input.key,                     // Square limit: 45 characters; a UUID is 36
-    amount_money: { amount: input.cents, currency: 'USD' },
+    idempotency_key: key,                              // Square limit: 45 characters; a UUID is 36
+    amount_money: { amount: cents, currency: 'USD' },
     location_id: process.env.SQUARE_LOCATION_ID,
+    order_id: orderId,
     autocomplete: true,
-    buyer_email_address: input.donor.email,
-    note: 'JDF website donation',                   // VERIFY: shown on the Square dashboard and possibly on Square's own receipt
-    reference_id: input.key.slice(0, 40),           // VERIFY: reference_id max length is 40
+    buyer_email_address: intent.email,
+    note: 'JDF website donation. Fund: ' + label,
+    reference_id: intent.id,                           // the webhook finds the intent from this (max 40 chars; a UUID is 36)
   });
   if (!r.ok) return { error: r };
-  const p = r.json.payment || {};
-  return { payment: p };
+  return { payment: r.json.payment || {} };
 }
 
 // ---------- Monthly gift ----------------------------------------------------
-async function findOrCreateCustomer(donor, key) {
-  // VERIFY: SearchCustomers exact-email filter shape.
+async function findOrCreateCustomer(intent, key) {
   const found = await square('POST', '/v2/customers/search', {
-    query: { filter: { email_address: { exact: donor.email } } }, limit: 1,
+    query: { filter: { email_address: { exact: intent.email } } }, limit: 1,
   });
   if (found.ok && found.json.customers && found.json.customers[0]) return { id: found.json.customers[0].id };
   const made = await square('POST', '/v2/customers', {
     idempotency_key: key + ':c',
-    given_name: donor.first_name, family_name: donor.last_name, email_address: donor.email,
+    given_name: intent.first_name, family_name: intent.last_name, email_address: intent.email,
     // Phone is left out on purpose: Square rejects the whole request if the format is not valid.
   });
   if (!made.ok) return { error: made };
   return { id: made.json.customer.id };
 }
 
+/**
+ * Monthly approach (chosen, and why): ONE plan ("JDF Monthly Giving") and one STATIC-price plan variation
+ * per distinct amount, created the first time that amount is used and remembered in square_plan_variations.
+ * The price lives in the variation itself, so what Square bills is the catalog price, with no reliance on
+ * how price_override_money is honored. Square's catalog upsert is idempotent per key, so two donors choosing
+ * a new amount at the same moment get the same variation.
+ */
+async function ensureVariation(cents) {
+  try {
+    const rows = await sb('GET', 'square_plan_variations?select=variation_id&amount_cents=eq.' + cents);
+    if (rows[0]) return { id: rows[0].variation_id };
+  } catch (e) { /* table not created yet: fall through, the idempotent upsert below is still correct */ }
+
+  let planId = process.env.SQUARE_SUBSCRIPTION_PLAN_ID;
+  if (!planId) {
+    try {
+      const any = await sb('GET', 'square_plan_variations?select=plan_id&limit=1');
+      planId = any[0] && any[0].plan_id;
+    } catch (e) { /* ignore */ }
+  }
+  if (!planId) {
+    const plan = await square('POST', '/v2/catalog/object', {
+      idempotency_key: 'jdf-monthly-plan-v1',
+      object: { type: 'SUBSCRIPTION_PLAN', id: '#plan', subscription_plan_data: { name: 'JDF Monthly Giving' } },
+    });
+    if (!plan.ok) return { error: plan };
+    planId = plan.json.catalog_object.id;
+  }
+  const label = '$' + (cents / 100).toLocaleString('en-US', { minimumFractionDigits: cents % 100 ? 2 : 0 });
+  const v = await square('POST', '/v2/catalog/object', {
+    idempotency_key: 'jdf-monthly-var-' + cents,
+    object: {
+      type: 'SUBSCRIPTION_PLAN_VARIATION', id: '#variation',
+      subscription_plan_variation_data: {
+        name: 'Monthly gift ' + label, subscription_plan_id: planId,
+        phases: [{ cadence: 'MONTHLY', ordinal: 0, pricing: { type: 'STATIC', price: { amount: cents, currency: 'USD' } } }],
+      },
+    },
+  });
+  if (!v.ok) return { error: v };
+  const id = v.json.catalog_object.id;
+  try {
+    await sb('POST', 'square_plan_variations', { amount_cents: cents, plan_id: planId, variation_id: id }, 'resolution=ignore-duplicates,return=minimal');
+  } catch (e) { console.error('square-pay: could not cache plan variation', String(e.message).slice(0, 60)); }
+  return { id };
+}
+
 async function payMonthly(input) {
-  const customer = await findOrCreateCustomer(input.donor, input.key);
+  const { intent, cents, key } = input;
+  const customer = await findOrCreateCustomer(intent, key);
   if (customer.error) return { error: customer.error };
 
-  // A card token works once. For monthly it is spent on saving the card; the
-  // subscription then charges the saved card. Do not also call /v2/payments.
+  // A card token works once. For monthly it is spent on saving the card; the subscription then charges
+  // the saved card. Do not also call /v2/payments.
   const card = await square('POST', '/v2/cards', {
-    idempotency_key: input.key + ':k',
+    idempotency_key: key + ':k',
     source_id: input.token,
-    card: { customer_id: customer.id },             // VERIFY: CreateCard body shape
+    card: { customer_id: customer.id, cardholder_name: [intent.first_name, intent.last_name].filter(Boolean).join(' ') || undefined },
   });
   if (!card.ok) return { error: card };
 
-  // VERIFY (important): how a per-donor amount is set on a subscription.
-  // This uses `price_override_money`. Per Square's developer forum (checked
-  // 11 Nov 2026) the override only takes effect when the plan variation uses
-  // STATIC pricing; on a RELATIVE-priced variation it is ignored and the amount
-  // has to live in an order template instead. So the monthly-giving plan must be
-  // created with a static-price variation. Prove it in the sandbox (create a
-  // subscription, check the first invoice amount) before offering monthly giving.
+  const variation = await ensureVariation(cents);
+  if (variation.error) return { error: variation.error };
+
   const sub = await square('POST', '/v2/subscriptions', {
-    idempotency_key: input.key + ':s',
+    idempotency_key: key + ':s',
     location_id: process.env.SQUARE_LOCATION_ID,
-    plan_variation_id: process.env.SQUARE_SUBSCRIPTION_PLAN_VARIATION_ID,
+    plan_variation_id: variation.id,
     customer_id: customer.id,
     card_id: card.json.card.id,
     timezone: 'America/Los_Angeles',
-    price_override_money: { amount: input.cents, currency: 'USD' },
   });
   if (!sub.ok) return { error: sub };
   return { subscription: sub.json.subscription || {}, customerId: customer.id };
 }
 
-// ---------- Handler ---------------------------------------------------------
-module.exports = async (req, res) => {
-  if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ ok: false, error: 'method_not_allowed' }); }
+// ---------- GET: status for the thank-you page ------------------------------
+async function status(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  const t = String((req.query && req.query.t) || '');
+  if (!TOKEN_RE.test(t)) return res.status(404).json({ ok: false, error: 'not_found' });
+  try {
+    const rows = await sb('GET', 'donation_intents?select=id,amount_cents,frequency,fund,matched_donation,matched_subscription&public_token=eq.' + encodeURIComponent(t) + '&limit=1');
+    const it = rows[0];
+    if (!it) return res.status(404).json({ ok: false, error: 'not_found' });
+    const cat = await catalogLib.loadCatalog().catch(() => ({ funds: catalogLib.DEFAULTS.funds }));
+    const out = { ok: true, amount: it.amount_cents / 100, frequency: it.frequency, fund: fundLabel(cat, it.fund), status: 'not_paid', founderNumber: null, receiptSent: false };
+    let don = null;
+    if (it.matched_donation) {
+      don = (await sb('GET', 'donations?select=status,founder_number,receipt_sent_at&id=eq.' + it.matched_donation))[0];
+    } else if (it.matched_subscription) {
+      out.status = 'pending';
+      don = (await sb('GET', 'donations?select=status,receipt_sent_at&subscription_id=eq.' + it.matched_subscription + '&order=paid_at.asc&limit=1'))[0];
+    }
+    if (don) {
+      out.status = don.status === 'completed' ? 'paid' : (['refunded', 'partially_refunded'].includes(don.status) ? 'refunded' : (['failed', 'canceled'].includes(don.status) ? 'failed' : 'pending'));
+      out.founderNumber = don.founder_number || null;
+      out.receiptSent = !!don.receipt_sent_at;
+    }
+    return res.status(200).json(out);
+  } catch (err) {
+    console.error('square-pay status failed', String(err && err.message).slice(0, 60));
+    return res.status(500).json({ ok: false });
+  }
+}
 
+// ---------- Handler ---------------------------------------------------------
+async function handler(req, res) {
   const env = process.env;
-  const needed = ['SQUARE_ACCESS_TOKEN', 'SQUARE_LOCATION_ID', 'SQUARE_ENVIRONMENT', 'SQUARE_API_VERSION', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'];
-  if (needed.some((k) => !env[k])) return res.status(503).json({ ok: false, error: 'not_configured' });
+  if (req.method === 'GET') {
+    if (!env.SUPABASE_URL || !dbKey()) return res.status(503).json({ ok: false, error: 'not_configured' });
+    return status(req, res);
+  }
+  if (req.method !== 'POST') { res.setHeader('Allow', 'GET, POST'); return res.status(405).json({ ok: false, error: 'method_not_allowed' }); }
+
+  const needed = ['SQUARE_ACCESS_TOKEN', 'SQUARE_LOCATION_ID', 'SQUARE_ENVIRONMENT', 'SQUARE_API_VERSION', 'SUPABASE_URL'];
+  if (needed.some((k) => !env[k]) || !dbKey()) return res.status(503).json({ ok: false, error: 'not_configured' });
 
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = null; } }
   if (!body || typeof body !== 'object') return res.status(400).json({ ok: false, error: 'bad_json' });
 
-  const d = body.donor && typeof body.donor === 'object' ? body.donor : {};
-  const donor = {
-    first_name: clean(d.first_name, 80), last_name: clean(d.last_name, 80), email: emailOf(d.email), phone: clean(d.phone, 40),
-    anonymous: !!d.anonymous,
-    dedication_type: ['honor', 'memory'].includes(d.dedication_type) ? d.dedication_type : null,
-    dedication_name: clean(d.dedication_name, 160),
-  };
-  const amount = Number(body.amount);
-  const cents = Number.isFinite(amount) ? Math.round(amount * 100) : NaN;
-  const frequency = body.frequency === 'monthly' ? 'monthly' : 'once';
   const token = clean(body.token, 400);
   const key = clean(body.idempotencyKey, 36);
-
-  if (!token || !key || !UUID.test(key) || !donor.email) {
+  const intentId = clean(body.intentId, 36);
+  if (!token || !key || !UUID.test(key) || !intentId || !UUID.test(intentId)) {
     return res.status(422).json({ ok: false, error: 'invalid_fields', message: 'Please check your details and try again.' });
   }
-  if (!(cents >= MIN_CENTS && cents <= MAX_CENTS)) {
-    return res.status(422).json({ ok: false, error: 'invalid_fields', message: 'Online gifts can be between $1 and $50,000. For a larger gift, please call (213) 260-0061.' });
-  }
-  if (frequency === 'monthly' && !env.SQUARE_SUBSCRIPTION_PLAN_VARIATION_ID) {
-    return res.status(503).json({ ok: false, error: 'not_configured' });
-  }
 
-  const input = { token, key, cents, donor };
+  // 1. What is being given comes from the stored, already validated intent. Never from this request.
+  let intent, cat;
+  try {
+    intent = (await sb('GET', 'donation_intents?select=*&id=eq.' + intentId))[0];
+    cat = await catalogLib.loadCatalog();
+  } catch (err) {
+    console.error('square-pay: could not read the intent', String(err.message).slice(0, 80));
+    return res.status(502).json({ ok: false, error: 'storage_failed' });
+  }
+  if (!intent) return res.status(422).json({ ok: false, error: 'invalid_fields', message: 'We could not find your gift details. Please go back and start again.' });
+  const cents = Number(intent.amount_cents);
+  const frequency = intent.frequency === 'monthly' ? 'monthly' : 'once';
+  if (!Number.isInteger(cents) || cents < cat.settings.min_cents || cents > cat.settings.max_cents) {
+    return res.status(422).json({ ok: false, error: 'invalid_fields', message: 'Online gifts can be between $' + cat.settings.min_cents / 100 + ' and $' + (cat.settings.max_cents / 100).toLocaleString('en-US') + '. For a larger gift, please call (213) 260-0061.' });
+  }
+  if (body.amount !== undefined && body.amount !== null && Math.round(Number(body.amount) * 100) !== cents) {
+    return res.status(422).json({ ok: false, error: 'invalid_fields', message: 'The amount changed. Please go back and start again.' });
+  }
+  if (frequency === 'monthly' && cat.settings.monthly_enabled === false) return res.status(503).json({ ok: false, error: 'not_configured' });
+
+  const done = (extra) => res.status(200).json(Object.assign({ ok: true, frequency, token: intent.public_token || null, intentId: intent.id, status: 'pending' }, extra));
+
+  // 2. Replay and double-submit guards: a gift already attached to this intent, or to this attempt key,
+  //    is never charged again.
+  try {
+    if (intent.matched_donation || intent.matched_subscription) return done({ replay: true });
+    const prior = await sb('GET', 'donations?select=id&idempotency_key=eq.' + key + '&limit=1');
+    if (prior[0]) return done({ replay: true });
+  } catch (err) { /* if the guard cannot be read, Square's own idempotency key below still prevents a second charge */ }
+
+  const input = { token, key, cents, intent, cat };
   let result;
   try {
     result = frequency === 'monthly' ? await payMonthly(input) : await payOnce(input);
   } catch (err) {
-    // Network failure talking to Square: the outcome is unknown. The browser keeps
-    // the same idempotency key, so pressing the button again is safe.
+    // Network failure talking to Square: the outcome is unknown. The browser keeps the same
+    // idempotency key, so pressing the button again is safe.
     console.error('square-pay: request to Square failed', err && err.message);
     return res.status(502).json({ ok: false, error: 'unknown_outcome' });
   }
@@ -245,47 +340,48 @@ module.exports = async (req, res) => {
     return res.status(502).json({ ok: false, error: 'payment_failed' });
   }
 
-  // The money has moved (or the subscription exists). From here on, a database
-  // problem must NOT be reported to the donor as a failed payment: log it, and
-  // let the webhook (api/square-webhook.js) fill in the record.
+  // 3. The money has moved (or the subscription exists). From here on a database problem must NOT be
+  //    reported to the donor as a failed payment: log it, the webhook fills in the record.
+  //    Status is written as 'pending' and never 'completed': only the webhook says a gift is paid.
   let recorded = true;
   try {
-    const donorId = await upsertDonor(donor, result.customerId || (result.payment && result.payment.customer_id));
-    const intentId = await findIntent(body.intentId, donor.email, cents);
-
+    const donorId = await upsertDonor(intent, result.customerId || (result.payment && result.payment.customer_id));
+    const shared = {
+      donor_id: donorId, donor_email: intent.email, is_anonymous: !!intent.is_anonymous,
+      dedication_type: intent.dedication_type, dedication_name: intent.dedication_name, fund: intent.fund || 'general',
+    };
     if (frequency === 'once') {
       const p = result.payment;
-      const rows = await sb('POST', 'donations?on_conflict=square_payment_id', {
-        donor_id: donorId, square_payment_id: p.id, square_order_id: p.order_id || null,
-        amount_cents: cents, currency: 'USD', frequency: 'once',
-        status: String(p.status || 'COMPLETED').toLowerCase(),
-        is_anonymous: donor.anonymous, dedication_type: donor.dedication_type, dedication_name: donor.dedication_name,
-        donor_email: donor.email, idempotency_key: key, receipt_url: p.receipt_url || null, source: 'embedded',
+      const mine = Object.assign({
+        square_payment_id: p.id, square_order_id: p.order_id || null, amount_cents: cents, currency: 'USD', frequency: 'once',
+        status: 'pending', idempotency_key: key, receipt_url: p.receipt_url || null, source: 'embedded',
         paid_at: p.created_at || new Date().toISOString(),
-      }, 'resolution=merge-duplicates,return=representation');
-      if (intentId && rows[0]) await sb('PATCH', 'donation_intents?id=eq.' + intentId, { matched_donation: rows[0].id }, 'return=minimal');
+      }, shared, copyFrom(intent));
+      // ignore-duplicates: if the webhook got there first its row (and its status) must not be overwritten.
+      let rows = await sb('POST', 'donations?on_conflict=square_payment_id', mine, 'resolution=ignore-duplicates,return=representation');
+      if (!rows[0]) {
+        // The webhook's row exists. Fill in what only this request knows, but never touch status.
+        const patch = Object.assign({ idempotency_key: key, source: 'embedded', frequency: 'once' }, shared, copyFrom(intent));
+        rows = await sb('PATCH', 'donations?square_payment_id=eq.' + encodeURIComponent(p.id), patch, 'return=representation');
+      }
+      if (rows[0]) await sb('PATCH', 'donation_intents?id=eq.' + intent.id, { matched_donation: rows[0].id }, 'return=minimal');
     } else {
       const s = result.subscription;
       const rows = await sb('POST', 'subscriptions?on_conflict=square_subscription_id', {
-        donor_id: donorId, square_subscription_id: s.id, square_customer_id: result.customerId,
-        amount_cents: cents, status: String(s.status || 'ACTIVE').toLowerCase(),
-        is_anonymous: donor.anonymous, dedication_type: donor.dedication_type, dedication_name: donor.dedication_name,
-        donor_email: donor.email, idempotency_key: key,
+        donor_id: donorId, square_subscription_id: s.id, square_customer_id: result.customerId, amount_cents: cents,
+        status: String(s.status || 'ACTIVE').toLowerCase(), is_anonymous: !!intent.is_anonymous,
+        dedication_type: intent.dedication_type, dedication_name: intent.dedication_name,
+        donor_email: intent.email, idempotency_key: key, fund: intent.fund || 'general', intent_id: intent.id,
       }, 'resolution=merge-duplicates,return=representation');
-      if (intentId && rows[0]) await sb('PATCH', 'donation_intents?id=eq.' + intentId, { matched_subscription: rows[0].id }, 'return=minimal');
+      if (rows[0]) await sb('PATCH', 'donation_intents?id=eq.' + intent.id, { matched_subscription: rows[0].id }, 'return=minimal');
     }
   } catch (err) {
     recorded = false;
     console.error('square-pay: PAID BUT NOT RECORDED. key=' + key + ' ' + (err && err.message));
   }
 
-  // The receipt email is sent by the webhook when Square confirms the payment,
-  // so that hosted-checkout gifts and monthly renewals get the same receipt.
-  return res.status(200).json({
-    ok: true,
-    frequency,
-    status: frequency === 'once' ? String(result.payment.status || '').toLowerCase() : String(result.subscription.status || '').toLowerCase(),
-    receiptUrl: frequency === 'once' ? (result.payment.receipt_url || null) : null,
-    recorded,
-  });
-};
+  return done({ recorded, receiptUrl: frequency === 'once' ? (result.payment.receipt_url || null) : null });
+}
+
+module.exports = handler;
+module.exports._test = { donorError, DECLINE_CODES, fundLabel };

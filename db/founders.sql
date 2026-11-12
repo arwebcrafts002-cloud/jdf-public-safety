@@ -49,7 +49,10 @@ create unique index if not exists donations_founder_number_key
 
 -- Give a paid founder-level gift the next free seat.
 -- Returns the seat number, the existing number if the gift already has one,
--- or null when the gift does not qualify or all 20 seats are taken.
+-- or null when the gift does not qualify or all seats are taken.
+-- Seat count and founder minimum come from donation_settings (db/funds.sql) when that
+-- table exists; otherwise 20 seats at $3,600. "Paid" means donations.status = 'completed',
+-- which only the Square webhook sets.
 -- The advisory lock makes two gifts completing at the same moment take turns,
 -- so they cannot be handed the same number; the unique index is the backstop.
 create or replace function assign_founder_number(p_donation uuid) returns integer
@@ -57,27 +60,35 @@ language plpgsql security definer set search_path = public as $$
 declare
   v_existing integer;
   v_next     integer;
+  v_total    integer := 20;
+  v_min      integer := 360000;
 begin
   perform pg_advisory_xact_lock(hashtext('jdf_founder_number'));
+
+  if to_regclass('public.donation_settings') is not null then
+    execute 'select founders_total, founder_min_cents from donation_settings limit 1' into v_total, v_min;
+    v_total := coalesce(v_total, 20);
+    v_min := coalesce(v_min, 360000);
+  end if;
 
   select founder_number into v_existing
   from donations
   where id = p_donation
     and status = 'completed'
     and frequency = 'once'
-    and amount_cents >= 360000
+    and amount_cents >= v_min
   for update;
 
   if not found then return null; end if;          -- not paid, not one-time, or below the founder level
   if v_existing is not null then return v_existing; end if;
 
   select n into v_next
-  from generate_series(1, 20) as n
+  from generate_series(1, least(v_total, 20)) as n   -- the founder_number column allows 1 to 20
   where not exists (select 1 from donations d where d.founder_number = n)
   order by n
   limit 1;
 
-  if v_next is null then return null; end if;     -- all 20 seats are taken
+  if v_next is null then return null; end if;     -- all seats are taken
 
   update donations
      set founder_number = v_next,

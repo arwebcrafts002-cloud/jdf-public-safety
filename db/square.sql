@@ -47,3 +47,29 @@ create index if not exists donations_email_idx on donations (donor_email, paid_a
 -- ---------- donation_intents -------------------------------------------------
 -- A monthly pledge is matched to its subscription, not to a single payment.
 alter table donation_intents add column if not exists matched_subscription uuid references subscriptions(id);
+
+-- ====================== Lane A additions (embedded payments, webhook) ===========================
+-- Safe to run twice.
+
+-- One row per webhook event Square sent. The event id is the idempotency key: a second delivery of
+-- an event that already finished is acknowledged and ignored.
+create table if not exists square_events (
+  event_id      text primary key,
+  event_type    text,
+  received_at   timestamptz not null default now(),
+  processed_at  timestamptz
+);
+
+-- Monthly giving: one static-price plan variation per distinct monthly amount, created on demand by
+-- /api/square-pay. This table is the cache so a variation is created once per amount.
+create table if not exists square_plan_variations (
+  amount_cents  integer primary key check (amount_cents >= 100),
+  plan_id       text not null,
+  variation_id  text not null,
+  created_at    timestamptz not null default now()
+);
+
+alter table square_events          enable row level security;
+alter table square_plan_variations enable row level security;
+-- No policies on purpose: only the server (service role) reaches these.
+grant select, insert, update, delete on square_events, square_plan_variations to service_role;

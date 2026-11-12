@@ -15,7 +15,16 @@
  *
  * If the database variables are missing the endpoint answers 503, and the
  * site tells the visitor to call or email instead. It never pretends.
+ *
+ * Donation intents (type 'donation_intent'): the amount, fund and level are validated and
+ * recomputed here against the server's catalog (api/donation-settings.js); the browser's values
+ * for them are never trusted. The answer carries { intentId, token }: the intent id is what
+ * /api/square-pay charges, and the token is the unguessable handle for the thank-you page.
+ * Staff are not emailed for an intent (it is not a gift yet); the Square webhook alerts staff when
+ * the money has actually moved.
  */
+const crypto = require('node:crypto');
+const catalogLib = require('./donation-settings.js');
 
 // Supabase keys: a new secret key (sb_secret_...) goes on the apikey header only.
 // A legacy service_role JWT goes on both headers. `bearer` is a signed-in user's token.
@@ -37,24 +46,25 @@ const email = (v) => {
   return e && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) ? e.toLowerCase() : undefined;
 };
 
-/* Giving levels (placeholders pending approval). Same table as js/donate.js.
-   The level is always recomputed here from the amount; the browser's value is
-   never trusted. Levels apply to one-time gifts only. Whether a founding seat
-   is actually still open is decided when the gift is paid, by
-   assign_founder_number() in db/founders.sql, not here. */
-const TIER_MINS = [['founder', 3600], ['shield', 1800], ['guardian', 618], ['supporter', 360], ['friend', 180]];
+/* Giving levels come from the catalog (giving_levels table, or the defaults in
+   api/donation-settings.js). The level is always recomputed here from the amount; the browser's
+   value is never trusted. Levels apply to one-time gifts only. Whether a founding seat is
+   actually still open is decided when the gift is paid, by assign_founder_number() in
+   db/founders.sql, not here. */
 const SHIRT_TIERS = ['guardian', 'shield', 'founder'];
 const SHIRT_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
 const MERCH_FIELDS = ['tier', 'merch_opt_out', 'shirt_size', 'ship_name', 'ship_address1', 'ship_address2', 'ship_city', 'ship_state', 'ship_postal', 'wall_display_name'];
+// Columns added by later SQL files. If one is not in the database yet the row is stored without it.
+const OPTIONAL_COLUMNS = MERCH_FIELDS.concat(['fund', 'public_token']);
 
-function tierFor(amount, frequency) {
+function tierFor(cents, frequency, cat) {
   if (frequency !== 'once') return null;
-  const hit = TIER_MINS.find(([, min]) => amount >= min);
-  return hit ? hit[0] : null;
+  const hit = cat.levels.slice().sort((x, y) => y.min_cents - x.min_cents).find((l) => cents >= l.min_cents);
+  return hit ? hit.slug : null;
 }
 
-function merch(b, amount, frequency) {
-  const tier = tierFor(amount, frequency);
+function merch(b, cents, frequency, cat) {
+  const tier = tierFor(cents, frequency, cat);
   const optOut = !tier || b.merch_opt_out !== false;       // items ship only on an explicit "false"
   // Validate the whole value before any trimming to length, so 'California' is not cut down to a valid-looking 'CA'.
   const raw = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -78,20 +88,41 @@ function merch(b, amount, frequency) {
   return out;
 }
 
-function row(type, b, meta) {
+/** Whole dollars and cents only, within the catalog limits. Returns cents or null. */
+function centsFrom(v, cat) {
+  const n = typeof v === 'string' ? Number(v.replace(/[$,\s]/g, '')) : Number(v);
+  if (!Number.isFinite(n)) return null;
+  const cents = Math.round(n * 100);
+  if (Math.abs(n * 100 - cents) > 1e-6) return null;      // no fractions of a cent
+  return cents >= cat.settings.min_cents && cents <= cat.settings.max_cents ? cents : null;
+}
+
+/** The fund is the donor's choice if it is on offer; a one-time gift at the founder level that left the
+    fund on "general" goes to the founders fund (docs/ref/DONATION-DESIGN.md). */
+function fundFor(b, tier, cat) {
+  const wanted = typeof b.fund === 'string' ? b.fund.trim().toLowerCase() : 'general';
+  const offered = cat.funds.map((f) => f.slug);
+  let fund = offered.includes(wanted) && wanted !== 'founders' ? wanted : 'general';
+  if (tier === 'founder' && fund === 'general' && offered.includes('founders')) fund = 'founders';
+  return fund;
+}
+
+function row(type, b, meta, cat) {
   if (type === 'donation_intent') {
-    const amount = Number(b.amount);
-    if (!email(b.email) || !(amount >= 1 && amount <= 250000)) return null;
-    const frequency = b.frequency === 'monthly' ? 'monthly' : 'once';
-    const m = merch(b, amount, frequency);
+    const cents = centsFrom(b.amount, cat);
+    if (!email(b.email) || cents === null) return null;
+    const frequency = b.frequency === 'monthly' && cat.settings.monthly_enabled !== false ? 'monthly' : 'once';
+    const m = merch(b, cents, frequency, cat);
     if (!m) return null;
     return {
       ...m,
+      fund: fundFor(b, m.tier, cat),
+      public_token: crypto.randomBytes(24).toString('base64url'),
       first_name: clean(b.first_name, 80),
       last_name: clean(b.last_name, 80),
       email: email(b.email),
       phone: clean(b.phone, 40),
-      amount_cents: Math.round(amount * 100),
+      amount_cents: cents,
       frequency,
       dedication_type: ['honor', 'memory'].includes(b.dedication_type) ? b.dedication_type : null,
       dedication_name: clean(b.dedication_name, 160),
@@ -136,25 +167,34 @@ function row(type, b, meta) {
   return null;
 }
 
-async function insert(table, record) {
+async function insert(table, record, depth) {
+  const wantRow = table === 'donation_intents';
   const res = await fetch(process.env.SUPABASE_URL + '/rest/v1/' + table + (table === 'subscribers' ? '?on_conflict=email' : ''), {
     method: 'POST',
     headers: {
       ...sbHeaders(process.env.SUPABASE_SERVICE_ROLE_KEY),
       'Content-Type': 'application/json',
-      Prefer: table === 'subscribers' ? 'resolution=ignore-duplicates,return=minimal' : 'return=minimal',
+      Prefer: table === 'subscribers' ? 'resolution=ignore-duplicates,return=minimal' : (wantRow ? 'return=representation' : 'return=minimal'),
     },
     body: JSON.stringify(record),
   });
-  if (res.ok) return;
+  if (res.ok) {
+    if (!wantRow) return null;
+    const rows = await res.json().catch(() => []);
+    return rows && rows[0] ? rows[0] : null;
+  }
   const text = await res.text();
-  // db/founders.sql not applied yet: the level and shipping columns do not exist.
-  // Store the gift without them rather than lose the donor's details.
-  if (table === 'donation_intents' && /PGRST204|42703/.test(text) && MERCH_FIELDS.some((k) => k in record)) {
-    const slim = Object.assign({}, record);
-    MERCH_FIELDS.forEach((k) => delete slim[k]);
-    console.error('intake: merch columns missing, stored without them. Run db/founders.sql.');
-    return insert(table, slim);
+  // A later SQL file (db/founders.sql, db/funds.sql) is not applied yet, so a column does not exist.
+  // Store the gift without that column rather than lose the donor's details.
+  if (wantRow && (depth || 0) < 12 && /PGRST204|42703/.test(text)) {
+    const m = /'([a-z_0-9]+)' column|column "?([a-z_0-9]+)"?/i.exec(text);
+    const col = m && (m[1] || m[2]);
+    if (col && OPTIONAL_COLUMNS.includes(col) && col in record) {
+      const slim = Object.assign({}, record);
+      delete slim[col];
+      console.error('intake: column ' + col + ' missing, stored without it. Run db/founders.sql and db/funds.sql.');
+      return insert(table, slim, (depth || 0) + 1);
+    }
   }
   throw new Error('db ' + res.status + ': ' + text);
 }
@@ -198,7 +238,15 @@ module.exports = async (req, res) => {
   if (!table) return res.status(400).json({ ok: false, error: 'unknown_type' });
 
   const meta = { page: clean(body.page, 120), user_agent: clean(req.headers['user-agent'], 300) };
-  const record = row(body.type, body, meta);
+  let cat = null;
+  if (body.type === 'donation_intent') {
+    cat = await catalogLib.loadCatalog().catch(() => null) || { ...catalogLib.DEFAULTS, source: 'defaults', foundersTaken: null };
+    const asked = Number(typeof body.amount === 'string' ? body.amount.replace(/[$,\s]/g, '') : body.amount);
+    if (Number.isFinite(asked) && asked * 100 > cat.settings.max_cents) {
+      return res.status(422).json({ ok: false, error: 'amount_too_large', message: 'Online gifts go up to $' + (cat.settings.max_cents / 100).toLocaleString('en-US') + '. For a larger gift, please call (213) 260-0061.' });
+    }
+  }
+  const record = row(body.type, body, meta, cat);
   if (!record) return res.status(422).json({ ok: false, error: 'invalid_fields' });
 
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -206,11 +254,15 @@ module.exports = async (req, res) => {
   }
 
   try {
-    await insert(table, record);
+    const stored = await insert(table, record);
     if (body.type === 'donation_intent' && record.newsletter_opt_in) {
       await insert('subscribers', {
         email: record.email, first_name: record.first_name, source: 'donate', page: meta.page, user_agent: meta.user_agent,
       }).catch(() => {});
+    }
+    if (body.type === 'donation_intent') {
+      // Staff hear about the gift from the Square webhook once it is paid, not about an unpaid intent.
+      return res.status(200).json({ ok: true, intentId: stored && stored.id ? stored.id : null, token: stored && stored.public_token ? stored.public_token : null });
     }
     await notifyStaff(body.type, record);
     return res.status(200).json({ ok: true });
@@ -219,3 +271,5 @@ module.exports = async (req, res) => {
     return res.status(502).json({ ok: false, error: 'storage_failed' });
   }
 };
+
+module.exports._test = { row, centsFrom, fundFor, tierFor };
