@@ -62,7 +62,7 @@
       ]
     },
     {
-      "source": "/(account|trainings|admin)(.html)?",
+      "source": "/(account|trainings|admin|admin-email|admin-donations|thank-you|brand-preview)(.html)?",
       "headers": [
         {
           "key": "Cache-Control",
@@ -74,5 +74,19 @@
         }
       ]
     }
-  ]
+  ],
+  "crons": [
+    {
+      "path": "/api/email-cron",
+      "schedule": "*/5 * * * *"
+    }
+  ],
+  "functions": {
+    "api/email-campaign.js": {
+      "maxDuration": 60
+    },
+    "api/email-cron.js": {
+      "maxDuration": 60
+    }
+  }
 }

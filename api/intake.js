@@ -254,10 +254,18 @@ module.exports = async (req, res) => {
   }
 
   try {
+    if (body.type === 'newsletter') {
+      // Double opt-in through the email library instead of a direct insert.
+      await require('./_lib/email.js').startSubscription({
+        email: record.email, firstName: record.first_name, source: 'newsletter', page: record.source, userAgent: meta.user_agent,
+      });
+      return res.status(200).json({ ok: true });
+    }
     const stored = await insert(table, record);
     if (body.type === 'donation_intent' && record.newsletter_opt_in) {
-      await insert('subscribers', {
-        email: record.email, first_name: record.first_name, source: 'donate', page: meta.page, user_agent: meta.user_agent,
+      // Double opt-in: pending row plus a confirmation email (lane B library).
+      await require('./_lib/email.js').startSubscription({
+        email: record.email, firstName: record.first_name, source: 'donate', page: meta.page, userAgent: meta.user_agent,
       }).catch(() => {});
     }
     if (body.type === 'donation_intent') {

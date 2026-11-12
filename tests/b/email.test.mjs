@@ -13,6 +13,7 @@ const ok = (c, name) => { if (c) pass++; else { fail++; console.log('FAIL: ' + n
 const eq = (a, b, name) => ok(JSON.stringify(a) === JSON.stringify(b), name + ' (got ' + JSON.stringify(a) + ')');
 
 const SAMPLE = {
+  tax_statement: 'Sample tax statement.',
   first_name: 'Sarah', amount: '$180.00', date: 'November 10, 2026', receipt_id: 'JDF-2026-000123', frequency: 'One-time', payment_method: 'Visa ending 4242',
   dedication: 'In honor of our grandparents', recognition: 'Anonymous, as you asked', display_name: 'Sarah L.', next_charge_date: 'December 10, 2026',
   phase1_percent: '50', phase1_raised: '$140,000', month: 'November', year: '2026', reference_id: 'RPT-2026-0457', submitted_at: 'Nov 10, 2026, 9:42 PM',
@@ -308,3 +309,11 @@ let campId;
 fake.restore();
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
+
+// Orchestrator: the optional tax row disappears when RECEIPT_TAX_STATEMENT is unset.
+{
+  const r1 = await E.render('donation-receipt', { ...SAMPLE, tax_statement: '' }, { overrides: {} });
+  ok(!/data-optional/.test(r1.html) && !/Sample tax statement/.test(r1.html), 'receipt: empty tax row dropped');
+  const r2 = await E.render('donation-receipt', SAMPLE, { overrides: {} });
+  ok(/Sample tax statement/.test(r2.html), 'receipt: tax row shown when set');
+}

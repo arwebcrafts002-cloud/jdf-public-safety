@@ -140,7 +140,9 @@ function fill(html, data, escape) {
 
 /** Drop key/value rows (first cell width="38%") whose tags are all empty. */
 function dropEmptyRows(html, data) {
-  return html.replace(/<tr><td width="38%"[\s\S]*?<\/tr>\n?/g, (row) => {
+  // Also drops single-cell rows marked <tr data-optional="1"> (the receipt's tax statement) when empty.
+  return html.replace(/<tr(?: data-optional="1")?><td (?:width="38%"|class="px")[\s\S]*?<\/tr>\n?/g, (row) => {
+    if (row.startsWith('<tr><td class="px"')) return row;
     const tags = row.match(/\{\{(\w+)\}\}/g);
     if (!tags) return row;
     const empty = tags.every((t) => { const v = data[t.slice(2, -2)]; return v == null || String(v).trim() === ''; });

@@ -15,7 +15,7 @@ module.exports = (req, res) => {
     staffAlerts: has('RESEND_API_KEY', 'EMAIL_FROM', 'STAFF_NOTIFY_TO'),
     squarePayments: has('SQUARE_ACCESS_TOKEN', 'SQUARE_LOCATION_ID'),
     squareEnvironment: process.env.SQUARE_ENVIRONMENT === 'production' ? 'production' : (process.env.SQUARE_ENVIRONMENT === 'sandbox' ? 'sandbox' : 'not set'),
-    squareMonthly: has('SQUARE_SUBSCRIPTION_PLAN_VARIATION_ID'),
+    squareMonthly: has('SQUARE_ACCESS_TOKEN') && has('SQUARE_LOCATION_ID'),
     squareWebhook: has('SQUARE_WEBHOOK_SIGNATURE_KEY', 'SQUARE_WEBHOOK_URL'),
     receiptTaxStatement: has('RECEIPT_TAX_STATEMENT'),
   });

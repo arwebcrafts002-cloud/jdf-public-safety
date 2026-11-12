@@ -15,12 +15,14 @@
   var FOUNDERS_TOTAL = 20;
   var FOUNDERS_TAKEN = 0;
 
+  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+
+  function paint(FOUNDERS_TOTAL, FOUNDERS_TAKEN) {
   var taken = Math.max(0, Math.min(FOUNDERS_TOTAL, FOUNDERS_TAKEN));
   var open = FOUNDERS_TOTAL - taken;
   /* Shared with js/donate.js so the donate form never offers a founding seat that does not exist. */
   window.JDF_FOUNDERS = { total: FOUNDERS_TOTAL, taken: taken, open: open };
-  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
-  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
 
   each('[data-f-open]', function (el) { el.textContent = open; });
   each('[data-f-taken]', function (el) { el.textContent = taken; });
@@ -41,6 +43,12 @@
     grid.setAttribute('role', 'list');
     grid.innerHTML = html;
   });
+  }
+  paint(FOUNDERS_TOTAL, FOUNDERS_TAKEN);
+  /* Real count from the database (number only, no names). */
+  if (window.fetch) fetch('/api/donation-settings').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+    var f = d && d.founders; if (f && typeof f.taken === 'number' && typeof f.total === 'number') paint(f.total, f.taken);
+  }).catch(function () {});
 
   /* Founders Wall plaques. Names come from the database later; never invented here. */
   each('.f-wall', function (wall) {
