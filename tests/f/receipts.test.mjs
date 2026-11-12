@@ -140,7 +140,7 @@ test('empty optional rows vanish; filled ones show', async () => {
 
 test('receipt carries the facts from the IRS letter and Brandon\'s template', async () => {
   const r = await render('donation-receipt', { first_name: 'A', full_name: 'A B', donor_email: 'a@b.org', amount: '$18.00', date: 'x', receipt_id: 'JDF-1', goods_statement: S.NO_GOODS, signer_name: S.SIGNER.name, signer_title: S.SIGNER.title });
-  for (const s of ['OFFICIAL DONATION RECEIPT'.toLowerCase(), 'JEWISH DEFENSE FEDERATION', 'Doing business as JDF and JDF Public Safety', '42-2805708', 'PO Box 24036, Los Angeles, CA 90024', 'Section 501(c)(3)', '170(b)(1)(A)(vi)', 'May 21, 2026', 'substantiate your charitable contribution as required by the IRS', 'Please keep it', 'jdf-email-header.png', 'David Sinai', 'Founder'])
+  for (const s of ['OFFICIAL DONATION RECEIPT'.toLowerCase(), 'JEWISH DEFENSE FEDERATION', 'Doing business as JDF and JDF Public Safety', '42-2805708', 'PO Box 24036, Los Angeles, CA 90024', 'Section 501(c)(3)', '170(b)(1)(A)(vi)', 'May 21, 2026', 'substantiate your charitable contribution as required by the IRS', 'Please keep it', 'images/jdf-official-badge.png', 'David Sinai', 'Founder'])
     assert.ok(r.html.toLowerCase().includes(s.toLowerCase()), 'missing: ' + s);
   assert.match(r.subject, /receipt/i);
 });
