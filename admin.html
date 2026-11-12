@@ -184,6 +184,7 @@
               <a href="#subscribers" data-tab="subscribers">Subscribers</a>
             </div>
             <div class="a-links">
+              <a href="admin-people.html">People</a>
               <a href="admin-donations.html">Donations</a>
               <a href="admin-email.html">Email</a>
               <a href="trainings.html">Member schedule</a>
@@ -211,6 +212,14 @@
                 </div>
               </div>
               <p class="p-note a-help">Members see the date, time, type and area. The venue and address go only to members with a confirmed seat, <span data-reveal-text>shortly</span> before class, on their schedule page and in their reminder email. <button type="button" class="p-link" id="a-remind">Send reminders that are due now</button></p>
+              <form id="a-reveal-form" class="a-filters" style="margin-top:12px;">
+                <label>Show the address to confirmed members this many hours before class
+                  <input type="number" name="hours" min="1" max="336" step="1" inputmode="numeric" value="48" required style="width:110px">
+                </label>
+                <button class="btn gold a-btn" type="submit">Save</button>
+                <span id="a-reveal-msg" class="p-msg" role="status" aria-live="polite" style="margin:0;"></span>
+              </form>
+              <script src="js/admin-people.js" defer></script><!-- deferred: runs after config.js and the Supabase client at the foot of the page -->
               <div id="a-sessions"><p class="p-empty">Loading the sessions…</p></div>
             </div>
 

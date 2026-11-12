@@ -55,6 +55,7 @@ test('a normal gift says no goods or services, and drops the goods rows', async 
 
 test('a founder gift with items states the fair market value and the deductible amount, never "no goods"', async () => {
   const w = world({ STAFF_NOTIFY_TO: 'staff@example.org' });
+  hook._test._setTokenBenefits(false);   // lane G: by default items are token benefits and the receipt says no goods; this tests the item-listing path
   try {
     w.db.t.giving_levels.push({ ...LEVEL, fmv_cents: 4500 });
     await oneTime(w, { amount_cents: 360000, tier: 'founder', merch_opt_out: false }, 'PF1');
@@ -68,11 +69,12 @@ test('a founder gift with items states the fair market value and the deductible 
     assert.ok(r.html.includes('No portion of your contribution is deductible to the extent that goods or services were received'));
     const staff = w.sent.find((s) => s.template === 'internal-staff-notification');
     assert.ok(!/NEEDS ATTENTION/.test(staff.data.summary));
-  } finally { w.restore(); }
+  } finally { hook._test._setTokenBenefits(true); w.restore(); }
 });
 
 test('founder gift with items and no fair market value yet: says to be confirmed and flags staff', async () => {
   const w = world({ STAFF_NOTIFY_TO: 'staff@example.org' });
+  hook._test._setTokenBenefits(false);   // lane G: by default items are token benefits and the receipt says no goods; this tests the item-listing path
   try {
     w.db.t.giving_levels.push({ ...LEVEL, fmv_cents: null });
     await oneTime(w, { amount_cents: 360000, tier: 'founder', merch_opt_out: false }, 'PF2');
@@ -81,7 +83,7 @@ test('founder gift with items and no fair market value yet: says to be confirmed
     assert.ok(!m.data.goods_statement.includes(NO_GOODS));
     assert.equal(m.data.deductible_amount, '');
     assert.match(w.sent.find((s) => s.template === 'internal-staff-notification').data.summary, /NEEDS ATTENTION/);
-  } finally { w.restore(); }
+  } finally { hook._test._setTokenBenefits(true); w.restore(); }
 });
 
 test('founder gift where the donor opted out of items says no goods', async () => {

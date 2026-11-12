@@ -11,7 +11,7 @@
 --   * The venue and address of a session are in a separate table that a
 --     member can read ONLY for a scheduled session they hold a confirmed
 --     seat in, and only from address_reveal_hours() before the class starts
---     (24 hours). Creating an account, or holding a seat days ahead, is not
+--     (a staff setting, default 48 hours). Creating an account, or holding a seat days ahead, is not
 --     enough to learn where a class meets.
 --   * When a confirmed seat is freed (the member cancels, staff remove them,
 --     the member is blocked) or staff add seats, the member who has waited
@@ -29,12 +29,25 @@
 create extension if not exists pgcrypto;
 
 -- ---------- Address reveal window -----------------------------------------
--- ADDRESS_REVEAL_HOURS = 24
--- This function is the ONE place that number lives. The location policy below, the reveal_at column the
--- member page reads, and every training email the server sends all take it from here. To change it, edit
--- the 24, re-run this file, and nothing else.
+-- A staff setting (Brandon, 12 Nov 2026): the address of a class is visible to a member with a CONFIRMED seat from
+-- this many hours before the class starts. Default 48. It lives in the one-row table training_settings, which staff
+-- change on the admin screen (Classes tab). address_reveal_hours() reads it, and is still the ONE place every
+-- consumer takes the number from: the location policy below, the reveal_at column the member page reads, and every
+-- training email the server sends. Change the row, and nothing else needs to be touched or re-deployed.
+create table if not exists training_settings (
+  id                   boolean primary key default true check (id),
+  address_reveal_hours integer not null default 48 check (address_reveal_hours between 1 and 336),
+  updated_at           timestamptz not null default now(),
+  updated_by           uuid
+);
+insert into training_settings (id) values (true) on conflict (id) do nothing;
+
+-- Was IMMUTABLE with a constant 24. Now STABLE and definer-rights, so a member's policy check can read the setting
+-- without any access to the table itself. Falls back to 48 if the row is ever missing.
 create or replace function address_reveal_hours() returns integer
-language sql immutable as $$ select 24 $$;
+language sql stable security definer set search_path = public as $$
+  select coalesce((select t.address_reveal_hours from training_settings t limit 1), 48)
+$$;
 
 -- ---------- Profiles ------------------------------------------------------
 create table if not exists profiles (
@@ -395,3 +408,12 @@ grant execute on function address_reveal_hours(), reveal_at(training_sessions), 
 revoke all on profiles, profile_notes, training_sessions, session_locations, registrations from anon;
 grant select on training_tracks to anon;
 -- Table grants for signed-in members and the server are in db/grants.sql (unchanged by this version).
+
+-- ---------- training_settings: staff only ----------------------------------
+-- Members never read this table; they get the number through address_reveal_hours() (definer rights).
+alter table training_settings enable row level security;
+drop policy if exists training_settings_staff on training_settings;
+create policy training_settings_staff on training_settings for all to authenticated using (is_staff()) with check (is_staff());
+grant all on training_settings to service_role;
+grant select, update on training_settings to authenticated;     -- the staff policy above limits the rows
+revoke all on training_settings from anon;

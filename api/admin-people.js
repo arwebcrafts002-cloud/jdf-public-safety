@@ -1,0 +1,353 @@
+/**
+ * POST /api/admin-people   { action: '<name>', ...params }
+ * Header: Authorization: Bearer <the staff member's Supabase access token>
+ *
+ * The server side of admin-people.html (the CRM). One profile per person, found by lower-cased email: members,
+ * donors, subscribers, class attendees, contact and help-widget messages, concern reports (db/crm.sql).
+ *
+ * Every call, before anything else, re-checks the caller with THEIR OWN token (api/_lib/email.js requireStaff):
+ * Supabase Auth must accept the token, is_staff() must be true when run as that caller, and their email must be
+ * confirmed. Only then does the action run, with the server's secret key (which never leaves this function).
+ *
+ * Actions
+ *   list         filters: q, tags[], amount_min, amount_max (dollars), from, to (Los Angeles days), fund,
+ *                sort, dir, limit, offset. format: 'csv' answers with a CSV of the whole filtered list.
+ *                When a date range or fund is given, amounts and "has given" are measured inside that range.
+ *   get          { email }  the whole profile: gifts, subscriptions, classes, messages, concern reports, note.
+ *   tag.add      { email, tag }      a free staff tag
+ *   tag.remove   { email, tag }
+ *   note.save    { email, note }
+ *   merge        { from, into }      the two emails are one person from now on; both histories show
+ *   unmerge      { from }
+ *   reveal.get / reveal.set { hours }  the class address reveal window (training_settings, default 48)
+ *
+ * Never logged: names, emails, notes, message text. Staff actions are written to staff_audit (db/admin.sql)
+ * without addresses or note text.
+ *
+ * Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
+ */
+'use strict';
+const emailLib = require('./_lib/email.js');
+const TN = require('./training-notify.js').lib;
+const AT = require('./admin-tools.js').lib;
+const DG = require('./donor-giving.js').lib;   // personFilter / isMine: case-insensitive email match, re-checked exactly
+
+const EMAIL_RE = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]{2,}$/;
+const TZ = 'America/Los_Angeles';
+const PAGE_MAX = 200;
+const DERIVED = ['donor', 'monthly donor', 'founders club', 'member', 'class attendee', 'newsletter', 'alerts opt-in'];
+
+class Refuse extends Error {
+  constructor(status, code, extra) { super(code); this.status = status; this.code = code; this.extra = extra || {}; }
+}
+
+/* ------------------------------------------------------------------ pure helpers (exported for tests) */
+const lower = (v) => String(v == null ? '' : v).trim().toLowerCase();
+const normEmail = (v) => { const e = lower(v); return e.length <= 254 && EMAIL_RE.test(e) ? e : ''; };
+const dollars = (c) => (Number(c) || 0) / 100;
+const cleanTag = (v) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>"\\,()]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+
+/** PostgREST in.(...) list with every value quoted. */
+function inList(values) {
+  return '(' + values.map((v) => '"' + String(v).replace(/(["\\])/g, '\\$1') + '"').join(',') + ')';
+}
+
+/** A tag filter matches a derived tag exactly or by its prefix ("Member" matches "Member: approved"), or a staff tag. */
+function hasTag(p, tag) {
+  const t = lower(tag);
+  if (!t) return true;
+  return (p.tags || []).concat(p.staff_tags || []).some((x) => { const y = lower(x); return y === t || y.startsWith(t + ':') || y.startsWith(t + ' #'); });
+}
+
+function laDay(iso) {
+  return new Date(iso).toLocaleDateString('en-CA', { timeZone: TZ });   // YYYY-MM-DD
+}
+
+/** Net kept amount of a gift row. Only completed and partially refunded gifts count. */
+function netCents(d) {
+  const st = lower(d.status);
+  if (st !== 'completed' && st !== 'partially_refunded') return 0;
+  const amt = Number(d.amount_cents) || 0;
+  return Math.max(0, amt - Math.min(Number(d.refunded_cents) || 0, amt));
+}
+
+/**
+ * Totals per person inside a date range and/or fund, from raw donation rows.
+ *   gifts   [{ k (canonical email), paid_at, fund, amount_cents, refunded_cents, status }]
+ * Returns { [k]: { cents, count } } counting only gifts inside [from, to] (LA days, inclusive) and fund.
+ */
+function rangeTotals(gifts, f) {
+  const out = {};
+  for (const g of gifts) {
+    if (!g.k) continue;
+    const n = netCents(g);
+    if (n <= 0) continue;
+    if (f.fund && g.fund !== f.fund) continue;
+    const day = laDay(g.paid_at);
+    if (f.from && day < f.from) continue;
+    if (f.to && day > f.to) continue;
+    const r = out[g.k] || (out[g.k] = { cents: 0, count: 0 });
+    r.cents += n; r.count++;
+  }
+  return out;
+}
+
+const SORTS = {
+  lifetime: (p) => p.lifetime_cents, this_year: (p) => p.this_year_cents, last_gift: (p) => p.last_gift_at || '',
+  first_gift: (p) => p.first_gift_at || '', name: (p) => lower(p.name || p.email), email: (p) => p.email, monthly: (p) => p.active_monthly_cents,
+  range: (p) => p.range_cents || 0,
+};
+
+/**
+ * Filter and sort people. `rng` is rangeTotals() output or null (no date/fund filter).
+ * Returns new row objects (range_cents and range_gifts added when rng is set).
+ */
+function filterPeople(people, f, rng) {
+  f = f || {};
+  const tags = (Array.isArray(f.tags) ? f.tags : f.tag ? [f.tag] : []).filter(Boolean);
+  const min = f.amount_min === '' || f.amount_min == null ? null : Math.round(Number(f.amount_min) * 100);
+  const max = f.amount_max === '' || f.amount_max == null ? null : Math.round(Number(f.amount_max) * 100);
+  let out = people.map((p) => (rng ? Object.assign({}, p, { range_cents: (rng[p.email] || {}).cents || 0, range_gifts: (rng[p.email] || {}).count || 0 }) : p));
+  out = out.filter((p) => {
+    if (!AT.matches(f.q, p.email, p.name, p.phone, (p.staff_tags || []).join(' '), (p.merged_from || []).join(' '))) return false;
+    if (!tags.every((t) => hasTag(p, t))) return false;
+    if (rng && !p.range_gifts) return false;
+    const amount = rng ? p.range_cents : p.lifetime_cents;
+    if (min !== null && Number.isFinite(min) && amount < min) return false;
+    if (max !== null && Number.isFinite(max) && amount > max) return false;
+    return true;
+  });
+  const key = SORTS[f.sort] || (rng ? SORTS.range : SORTS.lifetime);
+  const dir = f.dir === 'asc' ? 1 : -1;
+  out.sort((a, b) => { const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * dir || (a.email < b.email ? -1 : 1); });
+  return out;
+}
+
+const CSV_COLUMNS = [
+  ['email', 'Email'], ['name', 'Name'], ['phone', 'Phone'],
+  [(p) => (p.tags || []).join('; '), 'Tags'], [(p) => (p.staff_tags || []).join('; '), 'Staff tags'],
+  [(p) => (p.founder_number == null ? '' : p.founder_number), 'Founders seat'],
+  ['gifts', 'Gifts'], [(p) => dollars(p.lifetime_cents).toFixed(2), 'Lifetime given'], [(p) => dollars(p.this_year_cents).toFixed(2), 'Given this year'],
+  [(p) => (p.range_cents === undefined ? '' : dollars(p.range_cents).toFixed(2)), 'Given in filter range'],
+  ['first_gift_at', 'First gift'], ['last_gift_at', 'Last gift'], [(p) => dollars(p.active_monthly_cents).toFixed(2), 'Active monthly'],
+  [(p) => (p.funds || []).join('; '), 'Funds'], ['classes', 'Classes'], [(p) => (p.newsletter ? 'yes' : ''), 'Newsletter'],
+  [(p) => (p.alerts_opt_in ? 'yes' : ''), 'Alerts opt-in'], ['messages', 'Messages'], ['concerns', 'Concern reports'],
+];
+
+/* ------------------------------------------------------------------ plumbing */
+async function audit(ctx, action, id, detail) {
+  try {
+    await ctx.db.rest('staff_audit', {
+      method: 'POST', prefer: 'return=minimal',
+      body: { actor_id: ctx.staff.id, actor_email: ctx.staff.email, action, target_table: 'people', target_id: id == null ? null : String(id), detail: detail || null },
+    });
+  } catch (e) { /* the audit table is created by db/admin.sql; the action already succeeded */ }
+}
+
+async function keyOf(ctx, email) {
+  const e = normEmail(email);
+  if (!e) throw new Refuse(400, 'bad_email');
+  const r = await ctx.db.rest('rpc/person_key', { method: 'POST', body: { p: e } });
+  return typeof r === 'string' && r ? r : e;
+}
+
+/** canonical email -> every address that now belongs to that person. */
+async function addressesOf(ctx, key) {
+  const rows = await ctx.db.rest('people_merges?select=from_email&into_email=eq.' + encodeURIComponent(key));
+  return [key].concat((rows || []).map((r) => r.from_email));
+}
+
+async function allGiftsWithKeys(ctx, f) {
+  let q = 'donations?select=donor_id,donor_email,paid_at,fund,amount_cents,refunded_cents,status&order=paid_at.desc';
+  if (f.fund) q += '&fund=eq.' + encodeURIComponent(f.fund);
+  const [rows, donors, merges] = await Promise.all([
+    ctx.db.restAll(q, 100000),
+    ctx.db.restAll('donors?select=id,email&order=id', 100000),
+    ctx.db.restAll('people_merges?select=from_email,into_email&order=from_email', 100000),
+  ]);
+  const alias = {}; merges.forEach((m) => { alias[m.from_email] = m.into_email; });
+  const byId = {}; donors.forEach((d) => { byId[d.id] = d.email; });
+  return rows.map((r) => {
+    const e = lower(r.donor_email || byId[r.donor_id] || '');
+    return Object.assign({}, r, { k: alias[e] || e });
+  });
+}
+
+/* ------------------------------------------------------------------ actions */
+async function list(ctx, b) {
+  const f = {
+    q: typeof b.q === 'string' ? b.q.slice(0, 100) : '', tags: Array.isArray(b.tags) ? b.tags.map(String).slice(0, 10) : (b.tag ? [String(b.tag)] : []),
+    amount_min: b.amount_min, amount_max: b.amount_max, fund: typeof b.fund === 'string' ? b.fund.slice(0, 30) : '',
+    sort: b.sort, dir: b.dir,
+  };
+  f.from = /^\d{4}-\d{2}-\d{2}$/.test(String(b.from || '')) ? b.from : '';
+  f.to = /^\d{4}-\d{2}-\d{2}$/.test(String(b.to || '')) ? b.to : '';
+  const people = await ctx.db.restAll('people?select=*&order=email', 100000);
+  const rng = (f.from || f.to || f.fund) ? rangeTotals(await allGiftsWithKeys(ctx, f), f) : null;
+  const rows = filterPeople(people, f, rng);
+
+  if (b.format === 'csv') {
+    if (rows.length > 15000) throw new Refuse(413, 'too_many_rows');
+    await audit(ctx, 'people.export', null, { count: rows.length, filtered: !!(f.q || f.tags.length || f.from || f.to || f.fund || f.amount_min || f.amount_max) });
+    return { csv: AT.toCsv(CSV_COLUMNS, rows), filename: 'jdf-people-' + new Date().toISOString().slice(0, 10) + '.csv', count: rows.length };
+  }
+  const limit = Math.min(PAGE_MAX, Math.max(1, parseInt(b.limit, 10) || 100));
+  const offset = Math.max(0, parseInt(b.offset, 10) || 0);
+  const sum = (fn) => rows.reduce((s, p) => s + fn(p), 0);
+  return {
+    rows: rows.slice(offset, offset + limit).map((p) => Object.assign({}, p, { note: undefined, has_note: !!p.note })),
+    total: rows.length, offset, limit,
+    totals: { people: rows.length, lifetime_cents: sum((p) => p.lifetime_cents), range_cents: rng ? sum((p) => p.range_cents) : null, monthly_cents: sum((p) => p.active_monthly_cents) },
+    ranged: !!rng,
+    all_tags: DERIVED.slice(),
+    staff_tags: Array.from(new Set(people.flatMap((p) => p.staff_tags || []))).sort(),
+  };
+}
+
+async function get(ctx, b) {
+  const key = await keyOf(ctx, b.email);
+  const person = (await ctx.db.rest('people?select=*&email=eq.' + encodeURIComponent(key)))[0];
+  if (!person) throw new Refuse(404, 'not_found');
+  const emails = await addressesOf(ctx, key);
+  const list_ = inList(emails);
+  const emailOr = (col) => '&or=' + encodeURIComponent('(' + emails.map((e) => col + '.ilike.' + inList([e]).slice(1, -1)).join(',') + ')');
+  const donors = (await ctx.db.rest('donors?select=id,email,first_name,last_name,phone,sms_consent,created_at' + emailOr('email'))).filter((d) => emails.includes(lower(d.email)));
+  const donorIds = donors.map((d) => d.id);
+  // Gifts and subscriptions belong to a person by the email on the row or by the donor row with that email.
+  const byPerson = DG.personFilter(emails, donorIds);
+  const giftFilter = byPerson, subFilter = byPerson;
+  const profiles = await ctx.db.rest('profiles?select=id,email,full_name,phone,status,role,created_at&email=in.' + encodeURIComponent(list_));
+  const profileIds = profiles.map((p) => p.id);
+  const [gifts, subs, regs, msgs, concerns, subscribers] = await Promise.all([
+    ctx.db.rest('donations?select=id,donor_id,paid_at,amount_cents,refunded_cents,status,frequency,fund,tier,founder_number,source,receipt_sent_at,subscription_id,dedication_type,dedication_name,is_anonymous,donor_email&order=paid_at.desc&limit=500' + giftFilter),
+    ctx.db.rest('subscriptions?select=id,square_subscription_id,donor_id,amount_cents,pending_amount_cents,status,fund,created_at,canceled_at,donor_email&order=created_at.desc&limit=100' + subFilter).catch((e) => {
+      if (e.code === '42703') return ctx.db.rest('subscriptions?select=id,square_subscription_id,donor_id,amount_cents,status,fund,created_at,canceled_at,donor_email&order=created_at.desc&limit=100' + subFilter);
+      throw e;
+    }),
+    profileIds.length
+      ? ctx.db.rest('registrations?select=status,payment_status,created_at,training_sessions(title,starts_at,status)&user_id=in.(' + profileIds.join(',') + ')&order=created_at.desc&limit=200')
+      : Promise.resolve([]),
+    ctx.db.rest('contact_messages?select=id,created_at,name,email,message,payload&email=in.' + encodeURIComponent(list_) + '&order=created_at.desc&limit=100'),
+    // Concern report TEXT is never copied into the CRM: date, type and status only. Open the report on admin.html.
+    ctx.db.rest('concern_reports?select=id,created_at,concern_type,status&reporter_email=in.' + encodeURIComponent(list_) + '&order=created_at.desc&limit=100'),
+    ctx.db.rest('subscribers?select=email,status,confirmed_at,created_at&email=in.' + encodeURIComponent(list_)),
+  ]);
+  const funds = {};
+  try { (await ctx.db.rest('funds?select=slug,label')).forEach((x) => { funds[x.slug] = x.label; }); } catch (e) { /* funds table optional */ }
+  return {
+    person: Object.assign({}, person, { note: person.note || '' }),
+    addresses: emails,
+    gifts: gifts.filter((g) => DG.isMine(g, emails, donorIds)).map((g) => Object.assign({}, g, { net_cents: netCents(g), fund_label: funds[g.fund] || g.fund })),
+    subscriptions: subs.filter((x) => DG.isMine(x, emails, donorIds)),
+    classes: regs.map((r) => ({ status: r.status, payment_status: r.payment_status, registered_at: r.created_at, title: r.training_sessions && r.training_sessions.title, starts_at: r.training_sessions && r.training_sessions.starts_at, session_status: r.training_sessions && r.training_sessions.status })),
+    messages: msgs.map((m) => ({ id: m.id, at: m.created_at, name: m.name, email: m.email, source: (m.payload && m.payload.source) || 'contact', topic: (m.payload && m.payload.topic) || '', message: m.message || (m.payload && m.payload.message) || '' })),
+    concerns,
+    newsletter: subscribers,
+    donors: donors.map((d) => ({ email: d.email, name: [d.first_name, d.last_name].filter(Boolean).join(' '), phone: d.phone, sms_consent: !!d.sms_consent })),
+  };
+}
+
+async function tagAdd(ctx, b) {
+  const key = await keyOf(ctx, b.email);
+  const tag = cleanTag(b.tag);
+  if (!tag) throw new Refuse(400, 'bad_tag');
+  if (DERIVED.includes(lower(tag).split(':')[0].replace(/ #.*$/, ''))) throw new Refuse(400, 'tag_is_automatic');
+  await ctx.db.rest('people_tags?on_conflict=email,tag', { method: 'POST', prefer: 'resolution=ignore-duplicates,return=minimal', body: { email: key, tag, created_by: ctx.staff.id } });
+  await audit(ctx, 'people.tag_add', key, { tag });
+  return { email: key, tag };
+}
+
+async function tagRemove(ctx, b) {
+  const key = await keyOf(ctx, b.email);
+  const tag = cleanTag(b.tag);
+  if (!tag) throw new Refuse(400, 'bad_tag');
+  await ctx.db.rest('people_tags?email=eq.' + encodeURIComponent(key) + '&tag=eq.' + encodeURIComponent(tag), { method: 'DELETE', prefer: 'return=minimal' });
+  await audit(ctx, 'people.tag_remove', key, { tag });
+  return { email: key, tag };
+}
+
+async function noteSave(ctx, b) {
+  const key = await keyOf(ctx, b.email);
+  const note = typeof b.note === 'string' ? b.note.slice(0, 8000) : '';
+  await ctx.db.rest('people_notes?on_conflict=email', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { email: key, note, updated_at: new Date().toISOString(), updated_by: ctx.staff.id } });
+  await audit(ctx, 'people.note', key, { length: note.length });   // never the text
+  return { email: key };
+}
+
+async function merge(ctx, b) {
+  const from = normEmail(b.from), into = normEmail(b.into);
+  if (!from || !into) throw new Refuse(400, 'bad_email');
+  if (from === into) throw new Refuse(400, 'same_person');
+  let survivor;
+  try {
+    survivor = await ctx.db.rest('rpc/merge_people', { method: 'POST', body: { p_from: from, p_into: into, p_by: ctx.staff.id } });
+  } catch (e) {
+    if (e.code === 'P0001') throw new Refuse(400, 'same_person');
+    throw e;
+  }
+  await audit(ctx, 'people.merge', survivor, { from_domain: from.split('@')[1], into_domain: into.split('@')[1] });
+  return { email: survivor };
+}
+
+async function unmerge(ctx, b) {
+  const from = normEmail(b.from);
+  if (!from) throw new Refuse(400, 'bad_email');
+  const r = await ctx.db.rest('rpc/unmerge_people', { method: 'POST', body: { p_from: from } });
+  await audit(ctx, 'people.unmerge', from, null);
+  return { undone: r === true };
+}
+
+async function revealGet(ctx) {
+  const row = (await ctx.db.rest('training_settings?select=address_reveal_hours,updated_at&limit=1'))[0];
+  return { hours: row ? row.address_reveal_hours : 48, updated_at: row ? row.updated_at : null };
+}
+
+async function revealSet(ctx, b) {
+  const hours = Number(b.hours);
+  if (!Number.isInteger(hours) || hours < 1 || hours > 336) throw new Refuse(400, 'bad_hours');
+  await ctx.db.rest('training_settings?id=eq.true', { method: 'PATCH', prefer: 'return=minimal', body: { address_reveal_hours: hours, updated_at: new Date().toISOString(), updated_by: ctx.staff.id } });
+  await audit(ctx, 'settings.reveal_hours', 'training_settings', { hours });
+  return { hours };
+}
+
+const ACTIONS = {
+  list, get, 'tag.add': tagAdd, 'tag.remove': tagRemove, 'note.save': noteSave, merge, unmerge,
+  'reveal.get': revealGet, 'reveal.set': revealSet,
+};
+
+async function handler(req, res, opts) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ ok: false, error: 'method_not_allowed' }); }
+  const env = process.env;
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return res.status(503).json({ ok: false, error: 'not_configured' });
+
+  let body = req.body;
+  if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = null; } }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) body = {};
+  const action = String(body.action || '');
+  const ctx = TN.makeCtx(env, opts && opts.ctx);
+
+  try {
+    const who = await ((opts && opts.requireStaff) || emailLib.requireStaff)(req);
+    if (!who.ok) return res.status(who.status).json({ ok: false, error: who.error });
+    ctx.staff = { id: who.userId, email: who.email };
+    if (!Object.prototype.hasOwnProperty.call(ACTIONS, action)) return res.status(400).json({ ok: false, error: 'unknown_action' });
+    const out = await ACTIONS[action](ctx, body);
+    if (out && typeof out.csv === 'string') {
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', 'attachment; filename="' + out.filename + '"');
+      return res.status(200).send(out.csv);
+    }
+    return res.status(200).json(Object.assign({ ok: true }, out));
+  } catch (err) {
+    if (err instanceof Refuse) return res.status(err.status).json(Object.assign({ ok: false, error: err.code }, err.extra));
+    if (err && (err.code === 'PGRST205' || err.code === '42P01')) return res.status(409).json({ ok: false, error: 'table_missing', table: err.object || '' });
+    if (err && (err.code === '42703' || err.code === 'PGRST204')) return res.status(409).json({ ok: false, error: 'column_missing', column: err.object || '' });
+    console.error('admin-people failed', action.slice(0, 40), String((err && err.message) || '').slice(0, 40));
+    return res.status(502).json({ ok: false, error: 'failed' });
+  }
+}
+
+module.exports = handler;
+module.exports.lib = { normEmail, cleanTag, inList, hasTag, netCents, rangeTotals, filterPeople, CSV_COLUMNS, ACTIONS, laDay, DERIVED };
