@@ -127,3 +127,7 @@ body .site-footer .smallprint a { color: #fca5a5; font-weight: 700; }
   body .site-footer .footer-col:last-child { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { body .site-header *, body .site-header *::before { transition: none !important; } }
+
+/* Lane S: footer links get a comfortable touch target (padding only). */
+body .site-footer a { display: inline-block; padding: 8px 4px; }
+body .site-footer .footer-col a { display: block; padding: 7px 0; }

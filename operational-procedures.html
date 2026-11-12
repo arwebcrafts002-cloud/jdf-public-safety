@@ -126,19 +126,48 @@
     </nav>
   </header>
 
-  <main id="main">
+  <main id="main" class="calm">
     <!-- HERO -->
     <section class="hero" style="background-image:url('images/incident-command-briefing.jpg?v=140');" aria-label="Hero">
       <div class="container">
         <div class="hero-content">
-          <p class="eyebrow">Emergency guidance</p>
-          <h1>911 COMES <span>FIRST.</span></h1>
+          <h1>911 comes <span>first.</span></h1>
           <p class="hero-sub">How to reach help, and what JDF does when you call.</p>
-          <p class="hero-copy">JDF complements law enforcement. It never replaces it. Every criminal matter is escalated immediately to 911 and LAPD.</p>
           <div class="actions">
             <a href="tel:911" class="btn-emergency"><span class="emergency-text"><span class="emergency-label">Emergency</span><span class="emergency-title">CALL 911</span></span></a>
             <a href="tel:2132600061" class="btn outline">Hotline (213) 260-0061</a>
           </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ESCALATION PATH -->
+    <section class="x-dark x-grid-bg" id="emergency-dispatch" aria-labelledby="path-heading">
+      <div class="container">
+        <p class="kicker" data-reveal>What to do</p>
+        <h2 id="path-heading" data-reveal>The escalation path</h2>
+        <p class="lead" data-reveal>Three steps, always in this order.</p>
+        <div class="x-three" data-stagger>
+          <div class="x-mvv"><small>Step 1</small><p><b style="font:900 30px/1.1 var(--font-head);color:#fff;display:block;margin-bottom:10px;">Call 911</b>For any emergency or crime in progress, call 911 before anything else. Do not wait and do not call JDF first.</p><p><a href="tel:911" class="btn" style="background:#dc2626;color:#fff;">Call 911</a></p></div>
+          <div class="x-mvv"><small>Step 2</small><p><b style="font:900 30px/1.1 var(--font-head);color:#fff;display:block;margin-bottom:10px;">Call the hotline</b>Then call the JDF Public Safety Hotline. It is answered by dispatchers who know the neighborhood.</p><p><a href="tel:2132600061" class="btn gold">(213) 260-0061</a></p></div>
+          <div class="x-mvv"><small>Step 3</small><p><b style="font:900 30px/1.1 var(--font-head);color:#fff;display:block;margin-bottom:10px;">JDF responds and escalates</b>Units are already on patrol in the neighborhood. Every criminal matter is escalated immediately to 911 and LAPD, who lead it from there.</p></div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- NOT AN EMERGENCY -->
+    <section class="section" id="inter-agency-comms" aria-labelledby="faq-heading">
+      <div class="container">
+        <p class="kicker" style="text-align:center;">Common questions</p>
+        <h2 id="faq-heading" style="text-align:center;">Who to call, and when</h2>
+        <div class="x-faq" data-stagger>
+          <details><summary>Should I call JDF or 911?</summary><p>911, every time there is an emergency or a crime in progress. Call the JDF hotline at (213) 260-0061 after that.</p></details>
+          <details><summary>Does JDF replace the police?</summary><p>No. JDF complements law enforcement and never replaces it. LAPD leads every criminal matter.</p></details>
+          <details><summary>Who answers the hotline?</summary><p>Dispatchers who know the neighborhood.</p></details>
+          <details><summary>It is not urgent, but something did not feel right. What should I do?</summary><p>Tell us. Use the <a href="report-concern.html" style="color:var(--gold);font-weight:700;">Report a Concern</a> form or call the hotline. Do not use the online form for anything urgent.</p></details>
+          <details><summary>Is JDF a private security company?</summary><p>No. JDF is a public safety nonprofit. Nobody signs a contract and nobody receives an invoice. Armed response is provided by a licensed California Private Patrol Operator.</p></details>
         </div>
       </div>
     </section>
@@ -155,81 +184,6 @@
         <div class="x-911-btns">
           <a class="x-911-call" href="tel:911"><span><small>Emergency</small><b>CALL 911</b></span></a>
           <a class="x-911-hot" href="tel:2132600061"><small>Then the hotline</small><b>(213) 260-0061</b></a>
-        </div>
-      </div>
-    </section>
-
-    <!-- ESCALATION PATH -->
-    <section class="x-dark x-grid-bg" id="emergency-dispatch" aria-labelledby="path-heading">
-      <div class="container">
-        <p class="kicker" data-reveal>What to do</p>
-        <h2 id="path-heading" data-reveal>The escalation path</h2>
-        <p class="lead" data-reveal>Three steps, always in this order.</p>
-        <div class="x-three" data-stagger>
-          <div class="x-mvv"><small>Step 1</small><p><b style="font:900 30px/1.1 var(--font-head);color:#fff;display:block;margin-bottom:10px;">Call 911</b>For any emergency or crime in progress, call 911 before anything else. Do not wait and do not call JDF first.</p><p><a href="tel:911" class="btn" style="background:#dc2626;color:#fff;">Call 911</a></p></div>
-          <div class="x-mvv"><small>Step 2</small><p><b style="font:900 30px/1.1 var(--font-head);color:#fff;display:block;margin-bottom:10px;">Call the hotline</b>Then call the JDF Public Safety Hotline. It is answered by dispatchers who know the neighborhood.</p><p><a href="tel:2132600061" class="btn gold">(213) 260-0061</a></p></div>
-          <div class="x-mvv"><small>Step 3</small><p><b style="font:900 30px/1.1 var(--font-head);color:#fff;display:block;margin-bottom:10px;">JDF responds and escalates</b>Units are already on patrol in the neighborhood. Every criminal matter is escalated immediately to 911 and LAPD, who lead it from there.</p></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- WHAT JDF DOES -->
-    <section class="section" id="crisis-management" aria-labelledby="role-heading">
-      <div class="container">
-        <p class="kicker">Our role</p>
-        <h2 id="role-heading">What JDF does when something happens</h2>
-        <p class="lead">Presence, first response and early warning. Law enforcement leads every criminal matter.</p>
-        <div class="grid three" style="margin-top:32px;">
-          <div class="card">
-            <div class="card-icon"><svg class="lucide-icon" width="26" height="26" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
-            <h3>Already in position</h3>
-            <p>JDF is on the street, already on patrol in the neighborhood, rather than dispatched citywide by call priority. Responders carry medical training to treat people until help arrives.</p>
-          </div>
-          <div class="card">
-            <div class="card-icon"><svg class="lucide-icon" width="26" height="26" viewBox="0 0 24 24"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><path d="M21 15v2a2 2 0 0 1-2 2h-1v-6h3zM3 15v2a2 2 0 0 0 2 2h1v-6H3z"/><path d="M19 19c0 1.700-2 3-5 3"/></svg></div>
-            <h3>24/7 dispatch</h3>
-            <p>Dispatchers who know the neighborhood answer the hotline, with immediate escalation to 911 and LAPD.</p>
-          </div>
-          <div class="card">
-            <div class="card-icon"><svg class="lucide-icon" width="26" height="26" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></div>
-            <h3>Intel and threat analysis</h3>
-            <p>Monitoring, assessment and early warning so threats are addressed before they reach the street.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- NOT AN EMERGENCY -->
-    <section class="section alt" id="inter-agency-comms" aria-labelledby="faq-heading">
-      <div class="container">
-        <p class="kicker" style="text-align:center;">Common questions</p>
-        <h2 id="faq-heading" style="text-align:center;">Who to call, and when</h2>
-        <div class="x-faq" data-stagger>
-          <details><summary>Should I call JDF or 911?</summary><p>911, every time there is an emergency or a crime in progress. Call the JDF hotline at (213) 260-0061 after that.</p></details>
-          <details><summary>Does JDF replace the police?</summary><p>No. JDF complements law enforcement and never replaces it. LAPD leads every criminal matter.</p></details>
-          <details><summary>Who answers the hotline?</summary><p>Dispatchers who know the neighborhood.</p></details>
-          <details><summary>It is not urgent, but something did not feel right. What should I do?</summary><p>Tell us. Use the <a href="report-concern.html" style="color:var(--gold);font-weight:700;">Report a Concern</a> form or call the hotline. Do not use the online form for anything urgent.</p></details>
-          <details><summary>Is JDF a private security company?</summary><p>No. JDF is a public safety nonprofit. Nobody signs a contract and nobody receives an invoice. Armed response is provided by a licensed California Private Patrol Operator.</p></details>
-        </div>
-      </div>
-    </section>
-
-    <!-- ======== GIVE STRIP ======== -->
-    <section class="x-give-strip" aria-label="Donate">
-      <div class="container">
-        <p>Funded by the community, protecting everyone.<span>Every dollar traces to an hour of coverage in Zone 1.</span></p>
-        <a href="donate.html" class="btn gold">Donate</a>
-      </div>
-    </section>
-
-    <!-- ======== UNIFORM FOOTER CTA BANNER ======== -->
-    <section class="notice" aria-label="Call to Action">
-      <div class="container">
-        <strong>SEE SOMETHING? SAY SOMETHING.</strong>
-        <p>Emergencies go to 911 first. For everything else, the Public Safety Hotline and the online report form are open to the whole community.</p>
-        <div class="notice-actions">
-          <a href="tel:2132600061" class="btn btn-banner">Hotline: (213) 260-0061</a>
-          <a href="report-concern.html" class="btn btn-banner">Report a Concern</a>
         </div>
       </div>
     </section>
