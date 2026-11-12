@@ -170,33 +170,68 @@
   </header>
 
   <main id="main">
-
-    <section class="x-give-hero x-grid-bg" aria-label="Thank you">
+    <section class="x-give-hero x-grid-bg d-ty-hero" aria-label="Thank you">
       <div class="container">
         <p class="eyebrow">Gift received</p>
         <h1>Thank you for <span>standing with us.</span></h1>
       </div>
     </section>
 
-    <section class="section" style="padding-top:0;" aria-label="Your gift">
+    <section class="section d-form-sec" aria-label="Your gift">
       <div class="container">
-        <div class="d-thanks" id="thanks" aria-live="polite">
-          <p id="thanks-lead">Looking up your gift…</p>
-          <div class="x-summary" id="thanks-sum" hidden>
-            <div><span>Amount</span><b id="t-amount"></b></div>
-            <div><span>Gift</span><b id="t-freq"></b></div>
-            <div><span>Fund</span><b id="t-fund"></b></div>
-            <div id="t-seat-row" hidden><span>Founders Club</span><b id="t-seat"></b></div>
+        <div class="d-ty">
+
+          <div class="d-thanks" id="thanks" aria-live="polite">
+            <div class="d-ty-seal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
+            <p id="thanks-lead">Looking up your gift…</p>
+            <div class="x-summary" id="thanks-sum" hidden>
+              <div><span>Amount</span><b id="t-amount"></b></div>
+              <div><span>Gift</span><b id="t-freq"></b></div>
+              <div><span>Fund</span><b id="t-fund"></b></div>
+              <div id="t-seat-row" hidden><span>Founders Club</span><b id="t-seat"></b></div>
+            </div>
+            <p id="thanks-receipt" class="d-ty-receipt" hidden>Your receipt is on its way to the email address you gave. Keep it for your tax records. JDF Public Safety is a 501(c)(3) nonprofit, EIN 42-2805708.</p>
+            <p class="d-note" id="thanks-note" hidden></p>
+            <div class="d-links">
+              <a class="btn gold" href="index.html">Back to the home page</a>
+            </div>
           </div>
-          <p id="thanks-receipt" hidden>Your receipt is on its way to the email address you gave.</p>
-          <p class="d-note" id="thanks-note" hidden></p>
-          <div class="d-links">
-            <a class="btn gold" href="index.html">Back to the home page</a>
-            <a class="btn outline" style="color:#b87403;border-color:#b87403;" href="founders.html">About the Founders Club</a>
-          </div>
+
+          <aside class="d-ty-side">
+            <div class="x-side-card">
+              <h3>What your gift does</h3>
+              <ol class="d-ty-list">
+                <li><b>Patrol</b>Funds armed patrol in Zone 1, Pico-Robertson and Beverlywood.</li>
+                <li><b>K-9</b>Supports K-9 teams that sweep and deter.</li>
+                <li><b>Dispatch</b>Keeps the 24/7 dispatch line answered by people who know the neighborhood.</li>
+              </ol>
+              <p class="s">One deployed hour costs about $90. Nobody signs a contract and nobody receives an invoice. The community funds the work together.</p>
+            </div>
+            <div class="x-side-card">
+              <h3>Tell a neighbor</h3>
+              <p class="d-side-lead">Protection works best when the whole block is part of it.</p>
+              <div class="d-share">
+                <a class="btn outline" href="mailto:?subject=Join%20me%20in%20supporting%20JDF%20Public%20Safety&amp;body=I%20just%20gave%20to%20JDF%20Public%20Safety%2C%20which%20funds%20patrol%2C%20K-9%20and%20dispatch%20in%20Pico-Robertson%20and%20Beverlywood.%20You%20can%20give%20here%3A%20https%3A%2F%2Fwww.lajdf.com%2Fdonate">Share by email</a>
+                <a class="btn outline" href="sms:?&amp;body=I%20just%20gave%20to%20JDF%20Public%20Safety%20to%20fund%20patrol%2C%20K-9%20and%20dispatch%20in%20our%20neighborhood.%20https%3A%2F%2Fwww.lajdf.com%2Fdonate">Share by text</a>
+              </div>
+            </div>
+          </aside>
         </div>
       </div>
     </section>
+
+    <section class="d-ty-next" aria-label="Next step">
+      <div class="container">
+        <div>
+          <small>Founders Club</small>
+          <strong>Twenty founding seats, each numbered.</strong>
+          <p>Founders receive a numbered coin, a lapel pin and a plaque on the Founders Wall.</p>
+        </div>
+        <a href="founders.html" class="btn gold">About the Founders Club</a>
+      </div>
+    </section>
+
+    <p class="d-ty-911 container"><a href="tel:911">In an emergency, call 911 first.</a> JDF complements LAPD and never replaces it.</p>
 
   </main>
 

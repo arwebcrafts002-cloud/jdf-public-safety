@@ -178,21 +178,23 @@
       </div>
     </section>
 
-    <section class="section" style="padding-top:0;" aria-label="Donation form">
+    <section class="section d-form-sec" aria-label="Donation form">
       <div class="container">
         <div class="x-give">
 
           <form class="x-give-card" id="give" novalidate>
-            <div class="x-steps" aria-hidden="true"><span class="on"></span><span></span><span></span></div>
+            <div class="x-steps" aria-hidden="true"><span class="on"><i>1</i>Gift</span><span><i>2</i>Details</span><span><i>3</i>Review</span></div>
 
             <!-- STEP 1 -->
             <div class="x-pane is-on" data-pane="1">
               <h2 class="x-h">Choose your gift</h2>
-              <p class="x-sub">Every amount goes to work in Zone 1.</p>
+              <p class="x-sub">Every amount goes to work in Zone 1, Pico-Robertson and Beverlywood.</p>
+              <p class="d-label" id="d-freq-l">How often</p>
               <div class="x-freq" data-f="once" role="group" aria-label="Gift frequency">
                 <button type="button" data-freq="once" aria-pressed="true">Give once</button>
                 <button type="button" data-freq="monthly" aria-pressed="false">Monthly</button>
               </div>
+              <p class="d-label" id="d-amt-l">Amount</p>
               <div class="x-amts" role="group" aria-label="Gift amount">
                 <button type="button" class="x-amt" data-amt="18" aria-pressed="false"><b>$18</b><span>Chai</span></button>
                 <button type="button" class="x-amt" data-amt="36" aria-pressed="false"><b>$36</b><span>Double chai</span></button>
@@ -201,13 +203,13 @@
                 <button type="button" class="x-amt" data-amt="1800" aria-pressed="false"><b>$1,800</b><span>20 patrol hours</span></button>
                 <button type="button" class="x-amt" data-amt="3600" aria-pressed="false"><b>$3,600</b><span>40 patrol hours</span></button>
               </div>
-              <label class="x-custom"><span>$</span><input type="text" inputmode="decimal" id="give-custom" placeholder="Other amount" aria-label="Other amount in dollars"></label>
+              <label class="x-custom" for="give-custom"><span>$</span><input type="text" inputmode="decimal" id="give-custom" placeholder="Other amount" aria-label="Other amount in dollars"></label>
               <div class="x-impact" aria-live="polite">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
                 <span id="give-impact"></span>
               </div>
               <div class="x-field d-fund">
-                <label for="g-fund">What is your gift for?</label>
+                <label for="g-fund">Where should it go?</label>
                 <select id="g-fund" name="fund"><option value="general">Where it is needed most</option></select>
               </div>
               <button type="button" class="x-btn-give" data-next="2">Continue</button>
@@ -231,20 +233,20 @@
 
               <!-- THANK-YOU ITEMS: shown by js/donate.js only when a one-time gift reaches a level.
                    Levels and items are placeholders pending David's approval. -->
-              <div id="merch" hidden style="margin-top:22px;padding-top:20px;border-top:1px solid var(--border-light);animation:x-panel .5s cubic-bezier(.2,.7,.2,1);">
-                <h3 class="x-h" style="font-size:17px;">Your thank-you items</h3>
-                <div class="x-impact" style="margin-top:10px;" aria-live="polite">
+              <div id="merch" class="d-merch" hidden>
+                <h3 class="x-h">Your thank-you items</h3>
+                <div class="x-impact" aria-live="polite">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12v9H4v-9"/><path d="M2 7h20v5H2z"/><path d="M12 21V7"/><path d="M12 7H8a2.500 2.500 0 1 1 0-5c3 0 4 5 4 5zM12 7h4a2.500 2.500 0 1 0 0-5c-3 0-4 5-4 5z"/></svg>
                   <span id="merch-line"></span>
                 </div>
-                <div class="x-fields" style="margin-top:16px;">
+                <div class="x-fields d-merch-f">
                   <div class="x-field full" id="merch-wall" hidden>
                     <label for="g-wall">Name as it should appear on the Founders Wall</label>
                     <input id="g-wall" name="wall_display_name" maxlength="80" placeholder="The Cohen Family">
-                    <p style="margin:8px 0 0;font-size:13px;color:var(--slate-500);line-height:1.5;">A founding seat is assigned when your gift is completed, in the order gifts are received. Filling in this form does not hold a seat.</p>
+                    <p class="d-hint">A founding seat is assigned when your gift is completed, in the order gifts are received. Filling in this form does not hold a seat.</p>
                   </div>
                   <label class="x-check full"><input type="checkbox" name="merch_opt_out" id="merch-opt" checked><span><b>No items, make my whole gift count.</b> Untick this box to have your items shipped to you.</span></label>
-                  <div class="x-fields full" id="merch-ship" hidden style="animation:x-panel .45s cubic-bezier(.2,.7,.2,1);">
+                  <div class="x-fields full d-ship" id="merch-ship" hidden>
                     <div class="x-field full"><label for="g-ship-name">Ship to (name)</label><input id="g-ship-name" name="ship_name" autocomplete="shipping name" maxlength="120"></div>
                     <div class="x-field full"><label for="g-ship-a1">Street address</label><input id="g-ship-a1" name="ship_address1" autocomplete="shipping address-line1" maxlength="160"></div>
                     <div class="x-field full"><label for="g-ship-a2">Apartment, suite (optional)</label><input id="g-ship-a2" name="ship_address2" autocomplete="shipping address-line2" maxlength="160"></div>
@@ -285,11 +287,18 @@
 
             <noscript><p class="x-notice" style="margin-top:16px;">This form needs JavaScript. You can still give directly on our secure Square checkout: <a href="https://checkout.square.site/merchant/MLJ5PH61AXA6B/checkout/ELKW6BQBBVY4ELAI3QT67YUJ" style="font-weight:800;text-decoration:underline;">donate with Square</a>.</p></noscript>
             <div class="x-secure"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Payments are processed securely by Square. JDF never sees or stores your card number.</div>
+            <ul class="d-trust" aria-label="Why you can give with confidence">
+              <li>Secure payment by Square</li>
+              <li>501(c)(3) nonprofit, tax-deductible to the extent permitted by law</li>
+              <li>EIN 42-2805708</li>
+            </ul>
+            <p class="d-911"><a href="tel:911">In an emergency, call 911 first.</a> A gift is not an emergency channel. JDF complements LAPD and never replaces it.</p>
           </form>
 
           <aside class="x-side">
             <div class="x-side-card" data-reveal>
               <h3>Sponsor a named capability</h3>
+              <p class="d-side-lead">Larger gifts can fund a specific piece of equipment or program.</p>
               <div class="x-fund" data-inview>
                 <div><span>Three patrol SUVs <b>$110,000</b></span><i style="--w:100%"></i></div>
                 <div><span>Mobile Command Center <b>$65,000</b></span><i style="--w:59%;--d:120ms"></i></div>
@@ -297,7 +306,7 @@
                 <div><span>Surveillance and technology <b>$43,500</b></span><i style="--w:40%;--d:360ms"></i></div>
                 <div><span>Bicycle ambassador program <b>$14,500</b></span><i style="--w:13%;--d:480ms"></i></div>
               </div>
-              <p class="s">To sponsor a capability or discuss an annual partnership, call <a href="tel:2132600061" style="color:#e59a0e;font-weight:700;">(213) 260-0061</a> or write to <a href="mailto:info@lajdf.com" style="color:#e59a0e;font-weight:700;">info@lajdf.com</a>.</p>
+              <p class="s">To sponsor a capability or discuss an annual partnership, call <a href="tel:2132600061">(213) 260-0061</a> or write to <a href="mailto:info@lajdf.com">info@lajdf.com</a>.</p>
             </div>
             <div class="x-side-card" data-reveal>
               <h3>Other ways to give</h3>
@@ -326,23 +335,9 @@
       </div>
     </section>
 
-    <!-- VIDEO TESTIMONIALS: placeholders until real ones are filmed -->
-    <section class="x-dark" aria-labelledby="voices-heading">
-      <div class="container">
-        <p class="kicker" data-reveal>Voices from the neighborhood</p>
-        <h2 id="voices-heading" data-reveal>Hear it from the people we protect</h2>
-        <div class="x-videos" data-stagger>
-          <div class="x-video"><div class="play" aria-hidden="true"></div><small>Video coming soon</small><b>A rabbi in Zone 1</b><span>On what a unit outside on Friday night means to a congregation.</span></div>
-          <div class="x-video"><div class="play" aria-hidden="true"></div><small>Video coming soon</small><b>A school leader</b><span>On drop-off, pick-up, and K-9 sweeps before the school day.</span></div>
-          <div class="x-video"><div class="play" aria-hidden="true"></div><small>Video coming soon</small><b>A neighbor</b><span>On walking home, and who answers when they call.</span></div>
-        </div>
-      </div>
-    </section>
-
     <section class="section alt" aria-labelledby="faq-heading">
       <div class="container">
-        <p class="kicker" style="text-align:center;">Questions</p>
-        <h2 id="faq-heading" style="text-align:center;">Before you give</h2>
+        <h2 id="faq-heading" class="d-center">Before you give</h2>
         <div class="x-faq" data-stagger>
           <details><summary>Where does my gift go?</summary><p>To patrol, K-9 and dispatch operations in Zone 1, Pico-Robertson and Beverlywood, and to the vehicles, communications and equipment those teams need. Each dollar traces to an hour of coverage.</p></details>
           <details><summary>Is JDF a private security company?</summary><p>No. JDF is a public safety nonprofit. Nobody signs a contract and nobody receives an invoice. Armed response is provided through a licensed California Private Patrol Operator.</p></details>
