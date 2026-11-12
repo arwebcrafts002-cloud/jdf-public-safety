@@ -160,8 +160,8 @@
     <section class="p-hero x-grid-bg">
       <div class="container">
         <p class="eyebrow">Staff only</p>
-        <h1>Training <span>staff tools.</span></h1>
-        <p>Approve new members, add sessions, and see who is registered.</p>
+        <h1>Staff <span>tools.</span></h1>
+        <p>Classes, members, concern reports, messages and subscribers. Donations and email have their own pages.</p>
       </div>
     </section>
     <section class="p-wrap">
@@ -171,38 +171,186 @@
           <p class="x-sub" style="font-size:16px;">Member accounts and online class registration are being set up. Until then, ask about training through the <a href="contact.html" style="color:#b45309;font-weight:700;">contact page</a> or call the Public Safety Hotline at <a href="tel:2132600061" style="color:#b45309;font-weight:700;">(213) 260-0061</a>.</p>
         </div>
         <div class="p-card" data-view="denied" hidden><h2 class="x-h">Staff only</h2><p class="x-sub">This page is for JDF staff accounts. <a href="trainings.html" style="color:#b45309;font-weight:700;">Back to the schedule.</a></p></div>
-        <div class="p-stack" data-view="admin" hidden>
-          <p id="a-msg" class="p-msg" role="status" aria-live="polite" style="margin:0;"></p>
-          <div class="p-card">
-            <div class="p-bar"><h2>Members</h2><div><a href="trainings.html" class="p-link">Schedule</a><button class="p-link" data-signout>Sign out</button></div></div>
-            <div class="p-scroll"><table class="p-table"><thead><tr><th>Member</th><th>Joined</th><th>Status</th><th>Action</th></tr></thead><tbody id="a-members"></tbody></table></div>
-          </div>
-          <div class="p-card">
-            <div class="p-bar"><h2>Sessions</h2></div>
-            <div id="a-sessions"></div>
-          </div>
-          <div class="p-card">
-            <div class="p-bar"><h2>Add a session</h2></div>
-            <form id="a-new" class="p-grid">
-              <div class="p-field"><label for="a-track">Track</label><select id="a-track" name="track" required></select></div>
-              <div class="p-field"><label for="a-title">Title (optional)</label><input id="a-title" name="title" placeholder="Women's self-defense, level 1"></div>
-              <div class="p-field"><label for="a-date">Date</label><input id="a-date" name="date" type="date" required></div>
-              <div class="p-field"><label for="a-area">Area shown to all members</label><input id="a-area" name="area" placeholder="Pico-Robertson"></div>
-              <div class="p-field"><label for="a-start">Starts</label><input id="a-start" name="start" type="time" required></div>
-              <div class="p-field"><label for="a-end">Ends</label><input id="a-end" name="end" type="time"></div>
-              <div class="p-field"><label for="a-cap">Seats</label><input id="a-cap" name="capacity" type="number" min="1" value="12" required></div>
-              <div class="p-field"><label for="a-price">Price in dollars (0 for free)</label><input id="a-price" name="price" type="number" min="0" step="1" value="0"></div>
-              <div class="p-field"><label for="a-venue">Venue (registered members only)</label><input id="a-venue" name="venue" required></div>
-              <div class="p-field"><label for="a-address">Address (registered members only)</label><input id="a-address" name="address" required></div>
-              <div class="p-field full"><label for="a-notes">Arrival notes (registered members only)</label><textarea id="a-notes" name="notes" rows="2" placeholder="Bring ID. Arrive 10 minutes early."></textarea></div>
-              <div class="full"><button class="btn gold" type="submit">Add session</button></div>
-            </form>
-          </div>
+        <div class="p-card" data-view="error" hidden><h2 class="x-h">Staff tools are not available</h2><p class="x-sub" id="a-error-text">The server did not answer. Try again in a minute.</p></div>
+
+        <div data-view="admin" hidden>
+          <nav class="a-nav" aria-label="Staff sections">
+            <div class="a-tabs">
+              <a href="#classes" data-tab="classes">Classes</a>
+              <a href="#members" data-tab="members">Members <span class="a-count" id="m-badge" hidden></span></a>
+              <a href="#reports" data-tab="reports">Concern reports</a>
+              <a href="#messages" data-tab="messages">Contact messages</a>
+              <a href="#widget" data-tab="widget">Help widget</a>
+              <a href="#subscribers" data-tab="subscribers">Subscribers</a>
+            </div>
+            <div class="a-links">
+              <a href="admin-donations.html">Donations</a>
+              <a href="admin-email.html">Email</a>
+              <a href="trainings.html">Member schedule</a>
+              <button type="button" class="p-link" data-signout>Sign out</button>
+            </div>
+          </nav>
+          <p id="a-msg" class="p-msg" role="status" aria-live="polite" style="margin:0 0 16px;"></p>
+          <p class="a-alert" id="a-email-off" hidden>Email is not set up on the server yet. Saving changes works, but nobody is emailed. Call attendees about changes and cancellations.</p>
+
+          <!-- ============ Classes ============ -->
+          <section data-panel="classes" class="p-stack">
+            <div class="p-card">
+              <div class="p-bar">
+                <h2>Sessions</h2>
+                <div>
+                  <label class="a-small" for="a-scope">Show</label>
+                  <select id="a-scope" class="a-small">
+                    <option value="upcoming">Upcoming</option>
+                    <option value="drafts">Drafts</option>
+                    <option value="past">Past</option>
+                    <option value="cancelled">Cancelled</option>
+                    <option value="all">All</option>
+                  </select>
+                  <button type="button" class="btn gold a-btn" id="a-add">Add a session</button>
+                </div>
+              </div>
+              <p class="p-note a-help">Members see the date, time, type and area. The venue and address go only to members with a confirmed seat, <span data-reveal-text>shortly</span> before class, on their schedule page and in their reminder email. <button type="button" class="p-link" id="a-remind">Send reminders that are due now</button></p>
+              <div id="a-sessions"><p class="p-empty">Loading the sessions…</p></div>
+            </div>
+
+            <div class="p-card" id="a-form-card" hidden>
+              <div class="p-bar"><h2 id="a-form-title">Add a session</h2></div>
+              <form id="a-form" class="p-grid" novalidate>
+                <input type="hidden" name="id">
+                <div class="p-field"><label for="f-track">Class type</label><select id="f-track" name="track_id" required></select></div>
+                <div class="p-field"><label for="f-title">Title (optional)</label><input id="f-title" name="title" maxlength="120" placeholder="Self-defense for women, level 1"></div>
+                <div class="p-field"><label for="f-date">Date</label><input id="f-date" name="date" type="date" required></div>
+                <div class="p-field"><label for="f-start">Start time (Los Angeles time)</label><input id="f-start" name="start" type="time" required></div>
+                <div class="p-field"><label for="f-length">Length</label>
+                  <select id="f-length" name="length_minutes">
+                    <option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option>
+                    <option value="90" selected>1 hour 30 minutes</option><option value="120">2 hours</option><option value="150">2 hours 30 minutes</option>
+                    <option value="180">3 hours</option><option value="240">4 hours</option><option value="360">6 hours</option><option value="480">8 hours</option>
+                  </select>
+                </div>
+                <div class="p-field"><label for="f-cap">Seats</label><input id="f-cap" name="capacity" type="number" min="1" max="500" step="1" value="12" required></div>
+                <div class="p-field"><label for="f-price">Price in dollars (0 for free)</label><input id="f-price" name="price" type="number" min="0" max="10000" step="1" value="0"></div>
+                <div class="p-field"><label for="f-status">Status</label>
+                  <select id="f-status" name="status"><option value="scheduled">Scheduled: members can see it</option><option value="draft">Draft: staff only</option></select>
+                </div>
+                <div class="p-field full"><label for="f-area">Area shown to every approved member (never an address)</label><input id="f-area" name="area" maxlength="80" placeholder="Pico-Robertson"></div>
+                <fieldset class="full a-private">
+                  <legend>Private location</legend>
+                  <p class="p-note">Only members with a confirmed seat see this, starting <span data-reveal-text>shortly</span> before class. It is never in a staff alert or a change email.</p>
+                  <div class="p-grid">
+                    <div class="p-field"><label for="f-venue">Venue</label><input id="f-venue" name="venue" maxlength="160"></div>
+                    <div class="p-field"><label for="f-address">Address</label><input id="f-address" name="address" maxlength="240"></div>
+                    <div class="p-field full"><label for="f-notes">Arrival notes</label><textarea id="f-notes" name="arrival_notes" rows="2" maxlength="500" placeholder="Bring ID. Arrive 10 minutes early."></textarea></div>
+                  </div>
+                </fieldset>
+                <label class="full a-check" id="f-notify-wrap" hidden><input type="checkbox" name="notify" checked> <span>Email the members who are registered or waitlisted if the date, time, length, name, type or location changed. The email never includes the address; a fresh reminder with the address follows <span data-reveal-text>shortly</span> before class.</span></label>
+                <div class="full a-row">
+                  <button class="btn gold" type="submit" id="f-submit">Add session</button>
+                  <button type="button" class="p-link" id="f-close">Close without saving</button>
+                </div>
+                <p class="full p-msg" id="f-msg" role="status" aria-live="polite"></p>
+              </form>
+            </div>
+          </section>
+
+          <!-- ============ Members ============ -->
+          <section data-panel="members" hidden>
+            <div class="p-card">
+              <div class="p-bar"><h2>Members</h2><span class="a-small" id="m-counts"></span></div>
+              <form class="a-filters" data-filters="members">
+                <label>Status
+                  <select name="status"><option value="all">All</option><option value="pending">Waiting for approval</option><option value="approved">Approved</option><option value="blocked">Blocked</option></select>
+                </label>
+                <label>Email confirmed
+                  <select name="confirmed"><option value="any">Any</option><option value="yes">Yes</option><option value="no">No</option></select>
+                </label>
+                <label>Role
+                  <select name="role"><option value="all">All</option><option value="member">Members</option><option value="staff">Staff</option></select>
+                </label>
+                <label>Joined from <input type="date" name="from"></label>
+                <label>Joined to <input type="date" name="to"></label>
+                <label class="grow">Search <input type="search" name="q" placeholder="Name, email or phone"></label>
+                <button class="btn gold a-btn" type="submit">Apply</button>
+                <button class="p-link" type="button" data-ready>Show only accounts ready to approve</button>
+              </form>
+              <p class="p-note a-help">Approve only after the member has confirmed their email. Unblocking returns an account to "waiting for approval"; seats cancelled by a block are not restored. Staff accounts are managed in the database.</p>
+              <div class="p-scroll"><table class="p-table"><thead><tr><th>Member</th><th>Joined</th><th>Status</th><th>Upcoming seats</th><th>Staff note (members never see it)</th><th>Action</th></tr></thead><tbody id="m-rows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div>
+            </div>
+          </section>
+
+          <!-- ============ Concern reports ============ -->
+          <section data-panel="reports" hidden>
+            <div class="p-card">
+              <div class="p-bar"><h2>Concern reports</h2><span class="a-small" data-total="reports"></span></div>
+              <p class="a-alert">If a report describes an emergency happening now, call 911 first, then handle it here.</p>
+              <form class="a-filters" data-filters="reports">
+                <label>Status
+                  <select name="status"><option value="open">Open (not closed)</option><option value="new">New</option><option value="reviewing">Reviewing</option><option value="escalated">Escalated</option><option value="closed">Closed</option><option value="all">All</option></select>
+                </label>
+                <label>From <input type="date" name="from"></label>
+                <label>To <input type="date" name="to"></label>
+                <label class="grow">Search <input type="search" name="q" placeholder="Words in the report, place or reporter"></label>
+                <button class="btn gold a-btn" type="submit">Apply</button>
+                <button class="p-link" type="button" data-csv>Download CSV</button>
+              </form>
+              <div class="p-scroll"><table class="p-table"><thead><tr><th>Received</th><th>Report</th><th>Reporter</th><th>Status</th></tr></thead><tbody data-rows="reports"></tbody></table></div>
+            </div>
+          </section>
+
+          <!-- ============ Contact messages ============ -->
+          <section data-panel="messages" hidden>
+            <div class="p-card">
+              <div class="p-bar"><h2>Contact messages</h2><span class="a-small" data-total="messages"></span></div>
+              <form class="a-filters" data-filters="messages">
+                <label>From <input type="date" name="from"></label>
+                <label>To <input type="date" name="to"></label>
+                <label class="grow">Search <input type="search" name="q" placeholder="Name, email or words in the message"></label>
+                <button class="btn gold a-btn" type="submit">Apply</button>
+                <button class="p-link" type="button" data-csv>Download CSV</button>
+              </form>
+              <div class="p-scroll"><table class="p-table"><thead><tr><th>Received</th><th>From</th><th>Topic</th><th>Message</th></tr></thead><tbody data-rows="messages"></tbody></table></div>
+            </div>
+          </section>
+
+          <!-- ============ Help widget ============ -->
+          <section data-panel="widget" hidden>
+            <div class="p-card">
+              <div class="p-bar"><h2>Help widget questions</h2><span class="a-small" data-total="widget"></span></div>
+              <form class="a-filters" data-filters="widget">
+                <label>From <input type="date" name="from"></label>
+                <label>To <input type="date" name="to"></label>
+                <label class="grow">Search <input type="search" name="q" placeholder="Name, email, topic or words in the question"></label>
+                <button class="btn gold a-btn" type="submit">Apply</button>
+                <button class="p-link" type="button" data-csv>Download CSV</button>
+              </form>
+              <div class="p-scroll"><table class="p-table"><thead><tr><th>Received</th><th>From</th><th>Topic</th><th>Question</th></tr></thead><tbody data-rows="widget"></tbody></table></div>
+            </div>
+          </section>
+
+          <!-- ============ Subscribers ============ -->
+          <section data-panel="subscribers" hidden>
+            <div class="p-card">
+              <div class="p-bar"><h2>Subscribers</h2><span class="a-small" data-total="subscribers"></span></div>
+              <form class="a-filters" data-filters="subscribers">
+                <label>Status
+                  <select name="status"><option value="active">Subscribed</option><option value="confirmed">Confirmed</option><option value="unconfirmed">Not confirmed yet</option><option value="unsubscribed">Unsubscribed</option><option value="all">All</option></select>
+                </label>
+                <label>Signed up from <input type="date" name="from"></label>
+                <label>Signed up to <input type="date" name="to"></label>
+                <label class="grow">Search <input type="search" name="q" placeholder="Email, name or source"></label>
+                <button class="btn gold a-btn" type="submit">Apply</button>
+                <button class="p-link" type="button" data-csv>Download CSV</button>
+              </form>
+              <div class="p-scroll"><table class="p-table"><thead><tr><th>Email</th><th>Name</th><th>Status</th><th>Source</th><th>Signed up</th></tr></thead><tbody data-rows="subscribers"></tbody></table></div>
+            </div>
+          </section>
         </div>
       </div>
     </section>
 
   </main>
+
 
   <footer class="site-footer">
     <div class="container">
@@ -265,6 +413,6 @@
   <script src="js/widget.js"></script>
   <script src="js/vendor/supabase.js"></script>
   <script src="js/config.js"></script>
-  <script src="js/portal.js"></script>
+  <script src="js/admin.js"></script>
 </body>
 </html>

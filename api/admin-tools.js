@@ -1,0 +1,728 @@
+/**
+ * POST /api/admin-tools   { action: '<name>', ...params }
+ * Header: Authorization: Bearer <the staff member's Supabase access token>
+ *
+ * The one server endpoint behind admin.html and admin-donations.html.
+ *
+ * Every call, before anything else:
+ *   1. Supabase Auth checks the token (signature, expiry) and says whose it is.
+ *   2. That person's profile is re-read with the server key: role 'staff', status 'approved', and a confirmed
+ *      email address. Anything else is refused (403). Nothing from the browser is trusted for this.
+ * Only then does the action run, with the server's secret key, which never leaves this function.
+ *
+ * Actions (see ACTIONS at the bottom): me, tracks.list, sessions.list, sessions.save, sessions.cancel,
+ * registrations.remove, reminders.run, members.list, members.set_status, members.note, reports.list,
+ * reports.set_status, messages.list, subscribers.list, donations.list, donors.list, settings.get,
+ * settings.save_funds, settings.save_levels, settings.save_link.
+ * Every *.list action accepts format: 'csv' and then answers with a CSV file instead of JSON.
+ *
+ * Never logged: addresses, names, emails, message text. Errors log only the action and a short code.
+ * Staff actions are written to staff_audit (db/admin.sql) without addresses or message bodies.
+ *
+ * Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (+ the email variables used by training-notify.js).
+ */
+'use strict';
+const T = require('./training-notify.js').lib;
+
+/* ------------------------------------------------------------------ */
+/* Lane A's donation settings tables. Each role is matched against a   */
+/* short list of likely column names, so a rename in db/funds.sql only */
+/* needs a name added here. Seen on the JDF project, 12 Nov 2026:      */
+/*   funds (slug, label, description, sort, active)                    */
+/*   giving_levels (slug, name, min_cents, items, shirt, sort, active) */
+/*   donation_settings (id = true, founder_min_cents, ...); the hosted */
+/*   link column hosted_checkout_url is added by db/admin.sql.         */
+/* ------------------------------------------------------------------ */
+const ENABLED = ['enabled', 'active', 'is_active', 'is_enabled', 'visible', 'shown'];
+const SORT = ['sort', 'sort_order', 'position', 'display_order', 'order_index'];
+const FUND_COLS = { key: ['slug', 'code', 'key', 'id'], label: ['label', 'name', 'title', 'display_name'], enabled: ENABLED, sort: SORT };
+const LEVEL_COLS = {
+  key: ['slug', 'code', 'tier', 'key', 'id'], label: ['label', 'name', 'title'],
+  cents: ['min_cents', 'amount_cents', 'minimum_cents', 'min_amount_cents', 'threshold_cents'],
+  dollars: ['min_amount', 'amount', 'minimum', 'min_dollars', 'amount_dollars'],
+  description: ['description', 'items', 'blurb', 'summary', 'perks'], enabled: ENABLED, sort: SORT,
+};
+const SETTINGS_COLS = {
+  key: ['id', 'singleton', 'one_row', 'lock'],
+  url: ['hosted_checkout_url', 'square_hosted_url', 'hosted_link', 'square_link_url', 'fallback_checkout_url', 'checkout_url'],
+};
+const LOCKED_LEVEL_AMOUNTS = ['founder'];   // the founder minimum is also in assign_founder_number(); change both together
+const CHECKOUT_HOSTS = [/^checkout\.square\.site$/, /^square\.link$/, /^([a-z0-9-]+\.)*square\.site$/, /^([a-z0-9-]+\.)*squareup\.com$/, /^([a-z0-9-]+\.)*squareupsandbox\.com$/];
+
+const has = (row, c) => !!row && Object.prototype.hasOwnProperty.call(row, c);
+const pickCol = (rows, list) => { const r = (rows || [])[0]; return (r && list.find((c) => has(r, c))) || null; };
+function detect(rows, spec) { const out = {}; for (const k of Object.keys(spec)) out[k] = pickCol(rows, spec[k]); return out; }
+
+/* ------------------------------------------------------------------ */
+/* Pure helpers (exported for the offline tests)                      */
+/* ------------------------------------------------------------------ */
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const lower = (v) => String(v == null ? '' : v).toLowerCase();
+
+// 'from' and 'to' are Los Angeles calendar days, both included. Returns ISO bounds or nulls.
+function dateRange(from, to) {
+  const a = YMD.test(String(from || '')) ? T.laToUtc(from, '00:00') : null;
+  const b = YMD.test(String(to || '')) ? T.laToUtc(T.nextDay(to), '00:00') : null;
+  return { from: a ? a.toISOString() : null, to: b ? b.toISOString() : null };
+}
+
+function inRange(iso, r) {
+  if (!iso) return !r.from && !r.to;
+  const t = new Date(iso).getTime();
+  return (!r.from || t >= new Date(r.from).getTime()) && (!r.to || t < new Date(r.to).getTime());
+}
+
+function matches(q, ...fields) {
+  const needle = lower(q).trim();
+  if (!needle) return true;
+  return fields.some((f) => lower(f).includes(needle));
+}
+
+// RFC 4180 CSV with a byte-order mark (so Excel reads UTF-8). A cell that starts with = + - @ or a tab is
+// prefixed with ' so a spreadsheet never runs it as a formula (CSV injection from a public form).
+function csvCell(v) {
+  if (v === null || v === undefined) return '';
+  let s = typeof v === 'object' ? JSON.stringify(v) : String(v);
+  if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+function toCsv(columns, rows) {
+  const head = columns.map((c) => csvCell(c[1])).join(',');
+  const body = rows.map((r) => columns.map((c) => csvCell(typeof c[0] === 'function' ? c[0](r) : r[c[0]])).join(','));
+  return '﻿' + [head].concat(body).join('\r\n') + '\r\n';
+}
+
+const NOT_COUNTED = ['failed', 'canceled', 'cancelled', 'pending', 'voided', 'void', 'declined'];
+const counted = (d) => !NOT_COUNTED.includes(lower(d.status));
+
+// Totals over donation rows. Failed, pending and cancelled payments are not counted; refunds are subtracted.
+function donationTotals(rows) {
+  const t = { count: 0, gross_cents: 0, refunded_cents: 0, net_cents: 0, by_fund: [] };
+  const funds = {};
+  for (const d of rows) {
+    if (!counted(d)) continue;
+    const amt = Number(d.amount_cents) || 0, ref = Math.min(Number(d.refunded_cents) || 0, amt);
+    const f = d.fund || '(not recorded)';
+    const b = funds[f] || (funds[f] = { fund: f, count: 0, gross_cents: 0, refunded_cents: 0, net_cents: 0 });
+    for (const x of [t, b]) { x.count++; x.gross_cents += amt; x.refunded_cents += ref; x.net_cents += amt - ref; }
+  }
+  t.by_fund = Object.values(funds).sort((a, b) => b.net_cents - a.net_cents);
+  return t;
+}
+
+// Member list filters: status, role, email confirmed, free text, joined between two LA days.
+function filterMembers(list, f) {
+  f = f || {};
+  const r = dateRange(f.from, f.to);
+  return list.filter((m) =>
+    (!f.status || f.status === 'all' || m.status === f.status) &&
+    (!f.role || f.role === 'all' || m.role === f.role) &&
+    (!f.confirmed || f.confirmed === 'any' || (f.confirmed === 'yes') === !!m.email_confirmed) &&
+    (!f.ready || (m.status === 'pending' && m.email_confirmed)) &&
+    inRange(m.created_at, r) &&
+    matches(f.q, m.full_name, m.email, m.phone));
+}
+
+function checkoutUrlOk(u) {
+  let url;
+  try { url = new URL(String(u || '')); } catch (e) { return false; }
+  return url.protocol === 'https:' && !url.username && !url.password && String(u).length <= 500 &&
+    CHECKOUT_HOSTS.some((re) => re.test(url.hostname.toLowerCase()));
+}
+
+const stamp = () => new Date().toISOString().slice(0, 10);
+
+/* ------------------------------------------------------------------ */
+/* Plumbing                                                           */
+/* ------------------------------------------------------------------ */
+class Refuse extends Error {
+  constructor(status, code, extra) { super(code); this.status = status; this.code = code; this.extra = extra || {}; }
+}
+
+async function verifyStaff(db, token) {
+  if (!token || token.length > 4096) return { status: 401, error: 'not_signed_in' };
+  const user = await db.authUser(token);
+  if (!user || !T.UUID.test(String(user.id))) return { status: 401, error: 'not_signed_in' };
+  const rows = await db.rest('profiles?select=id,email,full_name,role,status&id=eq.' + user.id);
+  const p = rows[0];
+  if (!p || p.role !== 'staff' || p.status !== 'approved' || !user.email_confirmed_at) return { status: 403, error: 'not_staff' };
+  return { staff: { id: p.id, email: p.email || user.email || '', full_name: p.full_name || '' } };
+}
+
+async function audit(ctx, action, table, id, detail) {
+  try {
+    await ctx.db.rest('staff_audit', {
+      method: 'POST', prefer: 'return=minimal',
+      body: { actor_id: ctx.staff.id, actor_email: ctx.staff.email, action, target_table: table || null, target_id: id == null ? null : String(id), detail: detail || null },
+    });
+  } catch (e) { /* audit table not created yet (db/admin.sql); the action itself already succeeded */ }
+}
+
+// Select with optional columns: if one does not exist yet (another lane's SQL not applied), drop it and retry.
+async function selectFlexible(ctx, table, required, optional, rest, cap) {
+  let opt = optional.slice();
+  for (let i = 0; i <= optional.length; i++) {
+    try {
+      const rows = await ctx.db.restAll(table + '?select=' + required.concat(opt).join(',') + (rest || ''), cap);
+      return { rows, missing: optional.filter((c) => !opt.includes(c)) };
+    } catch (e) {
+      const gone = e.code === '42703' || e.code === 'PGRST204' || e.code === 'PGRST200' || e.code === 'PGRST100' ? opt.find((c) => c.split('(')[0] === e.object || c.startsWith(e.object + '(')) : null;
+      if (!gone) throw e;
+      opt = opt.filter((c) => c !== gone);
+    }
+  }
+  throw new Refuse(502, 'column_missing');
+}
+
+async function tableOrMissing(ctx, path) {
+  try { return { rows: await ctx.db.restAll(path) }; } catch (e) {
+    if (e.code === 'PGRST205' || e.code === '42P01') return { rows: [], missing: true };
+    throw e;
+  }
+}
+
+function csvReply(name, columns, rows) {
+  if (rows.length > 15000) throw new Refuse(413, 'too_many_rows');
+  return { csv: toCsv(columns, rows), filename: 'jdf-' + name + '-' + stamp() + '.csv', count: rows.length };
+}
+
+const fmtWhen = (iso) => (iso ? T.fmtDate(iso) + ', ' + T.fmtTime(iso) : '');
+const dollars = (c) => (Number(c) || 0) / 100;
+
+/* ------------------------------------------------------------------ */
+/* Classes                                                            */
+/* ------------------------------------------------------------------ */
+const ADMIN_SESSION_SELECT = T.SESSION_SELECT +
+  ',registrations(id,user_id,status,created_at,promoted_at,notified_at,reminder_sent_at,profiles(full_name,email,phone,status))';
+
+function sessionView(s, now) {
+  const regs = (s.registrations || []).filter((r) => r.status !== 'cancelled');
+  regs.sort((a, b) => (a.status === b.status ? new Date(a.created_at) - new Date(b.created_at) : a.status === 'confirmed' ? -1 : 1));
+  const wall = T.laWall(s.starts_at);
+  const loc = T.one(s.session_locations) || {};
+  const track = T.one(s.training_tracks) || {};
+  const r = T.revealAt(s);
+  return {
+    id: s.id, title: s.title, name: T.sessionName(s), track_id: s.track_id, track_name: track.name || '', audience: track.audience || '',
+    status: s.status, starts_at: s.starts_at, ends_at: s.ends_at, capacity: s.capacity, price_cents: s.price_cents, area: s.area,
+    date: wall.date, start: wall.time, length_minutes: T.lengthMinutes(s),
+    date_text: T.fmtDate(s.starts_at), time_text: T.fmtTime(s.starts_at) + (s.ends_at ? ' to ' + T.fmtTime(s.ends_at) : ''),
+    length_text: T.fmtLength(T.lengthMinutes(s)),
+    reveal_at: r ? r.toISOString() : null, reveal_text: r ? T.fmtStamp(r) : '', revealed: !!r && now >= r,
+    past: new Date(s.starts_at) <= now, updated_at: s.updated_at, cancelled_at: s.cancelled_at,
+    venue: loc.venue || '', address: loc.address || '', arrival_notes: loc.arrival_notes || '',
+    confirmed: regs.filter((x) => x.status === 'confirmed').length,
+    waitlist: regs.filter((x) => x.status === 'waitlist').length,
+    registrations: regs.map((x) => {
+      const p = T.one(x.profiles) || {};
+      return { id: x.id, status: x.status, created_at: x.created_at, promoted: !!x.promoted_at, emailed: !!x.notified_at, reminded: !!x.reminder_sent_at,
+        full_name: p.full_name || '', email: p.email || '', phone: p.phone || '', member_status: p.status || '' };
+    }),
+  };
+}
+
+const SCOPES = {
+  upcoming: (now) => '&status=eq.scheduled&starts_at=gt.' + new Date(now.getTime() - 6 * T.HOUR).toISOString() + '&order=starts_at',
+  drafts: () => '&status=eq.draft&order=starts_at',
+  past: (now) => '&status=neq.cancelled&starts_at=lte.' + now.toISOString() + '&order=starts_at.desc',
+  cancelled: () => '&status=eq.cancelled&order=starts_at.desc',
+  all: () => '&order=starts_at.desc',
+};
+
+async function sessionsList(ctx, b) {
+  const now = ctx.now();
+  if (b.format === 'csv') {
+    // Attendee list for one session. No address in it.
+    if (!T.UUID.test(String(b.id || ''))) throw new Refuse(400, 'bad_id');
+    const one = await ctx.db.rest('training_sessions?select=' + ADMIN_SESSION_SELECT + '&id=eq.' + b.id);
+    if (!one[0]) throw new Refuse(404, 'not_found');
+    const s = sessionView(one[0], now);
+    await audit(ctx, 'export', 'registrations', b.id, { count: s.registrations.length });
+    return csvReply('attendees', [['full_name', 'Name'], ['email', 'Email'], ['phone', 'Phone'], ['status', 'Seat'], [(r) => (r.promoted ? 'yes' : ''), 'From waitlist'], ['created_at', 'Registered']], s.registrations);
+  }
+  const scope = Object.prototype.hasOwnProperty.call(SCOPES, b.scope) ? b.scope : 'upcoming';
+  const rows = await ctx.db.restAll('training_sessions?select=' + ADMIN_SESSION_SELECT + SCOPES[scope](now), 2000);
+  return { sessions: rows.map((s) => sessionView(s, now)), scope };
+}
+
+async function tracksList(ctx) {
+  return { tracks: await ctx.db.rest('training_tracks?select=id,slug,name,audience&order=sort,name') };
+}
+
+async function saveLocation(ctx, id, loc) {
+  await ctx.db.rest('session_locations?on_conflict=session_id', {
+    method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: Object.assign({ session_id: id }, loc),
+  });
+}
+
+async function sessionsSave(ctx, b) {
+  const now = ctx.now();
+  if (!b.id) {
+    const p = T.parseSessionInput(b, now);
+    if (p.errors.length) throw new Refuse(422, 'invalid', { fields: p.errors });
+    const made = await ctx.db.rest('training_sessions', { method: 'POST', prefer: 'return=representation', body: p.session });
+    const id = made[0].id;
+    try { await saveLocation(ctx, id, p.location); } catch (e) {
+      await ctx.db.rest('training_sessions?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' }).catch(() => {});
+      throw e;
+    }
+    await audit(ctx, 'sessions.create', 'training_sessions', id, { starts_at: p.session.starts_at, status: p.session.status, capacity: p.session.capacity });
+    return { id, created: true };
+  }
+
+  if (!T.UUID.test(String(b.id))) throw new Refuse(400, 'bad_id');
+  const before = await T.getSession(ctx.db, b.id);
+  if (!before) throw new Refuse(404, 'not_found');
+  if (before.status === 'cancelled') throw new Refuse(409, 'session_cancelled');
+  const p = T.parseSessionInput(b, now, { existingStartsAt: before.starts_at });
+  if (p.errors.length) throw new Refuse(422, 'invalid', { fields: p.errors });
+  if (before.status === 'scheduled' && p.session.status === 'draft') {
+    const active = await ctx.db.rest('registrations?select=id&session_id=eq.' + b.id + '&status=in.(confirmed,waitlist)&limit=1');
+    if (active.length) throw new Refuse(409, 'has_registrations');
+  }
+
+  // Always write the session row, even when only the location changed, so updated_at moves on and the
+  // change email gets a fresh idempotency key.
+  await ctx.db.rest('training_sessions?id=eq.' + b.id, { method: 'PATCH', prefer: 'return=minimal', body: p.session });
+  await saveLocation(ctx, b.id, p.location);
+  const after = await T.getSession(ctx.db, b.id);
+  const changes = T.sessionChanges(before, after);
+
+  // The old reminder no longer describes the class: send a fresh one when the window opens (now, if it is open).
+  if (changes.includes('time') || changes.includes('location')) {
+    await ctx.db.rest('registrations?session_id=eq.' + b.id + '&status=eq.confirmed', { method: 'PATCH', prefer: 'return=minimal', body: { reminder_sent_at: null } });
+  }
+  const emails = {};
+  if (b.notify !== false && after.status === 'scheduled' && before.status === 'scheduled' && changes.length) emails.changes = await T.sendChangeNotices(ctx, after, changes);
+  if (after.status === 'scheduled') {
+    emails.promotions = await T.flushPromotions(ctx, b.id);   // more seats may have moved people up
+    emails.reminders = await T.sendDueReminders(ctx, b.id);
+  }
+  const confirmed = (await ctx.db.rest('registrations?select=id&session_id=eq.' + b.id + '&status=eq.confirmed')).length;
+  await audit(ctx, 'sessions.update', 'training_sessions', b.id, { changes, notify: b.notify !== false, status: after.status, capacity: after.capacity });
+  return { id: b.id, changes, emails, over_capacity: confirmed > after.capacity };
+}
+
+async function sessionsCancel(ctx, b) {
+  if (!T.UUID.test(String(b.id))) throw new Refuse(400, 'bad_id');
+  const changed = await ctx.db.rest('training_sessions?id=eq.' + b.id + '&status=neq.cancelled', { method: 'PATCH', prefer: 'return=representation', body: { status: 'cancelled' } });
+  if (!changed.length) return { already_cancelled: true };
+  const s = await T.getSession(ctx.db, b.id);
+  const notify = b.notify !== false && changed[0] && new Date(s.starts_at) > ctx.now();
+  const emails = notify ? { cancellations: await T.sendCancelNotices(ctx, s, str(b.reason, 300)) } : {};
+  await audit(ctx, 'sessions.cancel', 'training_sessions', b.id, { notify, reason_given: !!str(b.reason, 300) });
+  return { emails };
+}
+
+async function registrationsRemove(ctx, b) {
+  if (!T.UUID.test(String(b.id))) throw new Refuse(400, 'bad_id');
+  const rows = await ctx.db.rest('registrations?id=eq.' + b.id + '&status=neq.cancelled', { method: 'PATCH', prefer: 'return=representation', body: { status: 'cancelled' } });
+  if (!rows.length) return { already_removed: true };
+  // The database has already given the seat to the next member on the waitlist; tell them.
+  const emails = { promotions: await T.flushPromotions(ctx, rows[0].session_id) };
+  await audit(ctx, 'registrations.remove', 'registrations', b.id, { session_id: rows[0].session_id, was: 'active' });
+  return { emails };
+}
+
+async function remindersRun(ctx, b) {
+  const id = T.UUID.test(String(b.session_id || '')) ? b.session_id : undefined;
+  const promotions = await T.flushPromotions(ctx, id);
+  const reminders = await T.sendDueReminders(ctx, id);
+  return { emails: { promotions, reminders } };
+}
+
+/* ------------------------------------------------------------------ */
+/* Members                                                            */
+/* ------------------------------------------------------------------ */
+async function membersList(ctx, b) {
+  const [profiles, users, regs] = await Promise.all([
+    ctx.db.restAll('profiles?select=id,email,full_name,phone,status,role,created_at,approved_at,profile_notes(note,updated_at)&order=created_at.desc'),
+    ctx.db.authUsers(),
+    ctx.db.restAll('registrations?select=user_id,status,training_sessions(starts_at,status)&status=in.(confirmed,waitlist)&order=id', 20000),
+  ]);
+  const auth = {};
+  for (const u of users) auth[u.id] = u;
+  const now = ctx.now();
+  const upcoming = {};
+  for (const r of regs) {
+    const s = T.one(r.training_sessions);
+    if (s && s.status === 'scheduled' && new Date(s.starts_at) > now) upcoming[r.user_id] = (upcoming[r.user_id] || 0) + 1;
+  }
+  const all = profiles.map((p) => {
+    const u = auth[p.id] || {};
+    const n = T.one(p.profile_notes) || {};
+    return { id: p.id, email: p.email || u.email || '', full_name: p.full_name || '', phone: p.phone || '', status: p.status, role: p.role,
+      created_at: p.created_at, approved_at: p.approved_at, email_confirmed: !!u.email_confirmed_at, last_sign_in_at: u.last_sign_in_at || null,
+      note: n.note || '', note_updated_at: n.updated_at || null, upcoming_seats: upcoming[p.id] || 0, is_me: p.id === ctx.staff.id };
+  });
+  const counts = { total: all.length, pending: 0, ready: 0, approved: 0, blocked: 0, staff: 0 };
+  for (const m of all) {
+    counts[m.status] = (counts[m.status] || 0) + 1;
+    if (m.status === 'pending' && m.email_confirmed) counts.ready++;
+    if (m.role === 'staff') counts.staff++;
+  }
+  return { members: filterMembers(all, b), counts };
+}
+
+async function membersSetStatus(ctx, b) {
+  const status = ['approved', 'blocked', 'pending'].includes(b.status) ? b.status : null;
+  if (!status || !T.UUID.test(String(b.id))) throw new Refuse(400, 'bad_request');
+  if (b.id === ctx.staff.id) throw new Refuse(409, 'self');
+  const rows = await ctx.db.rest('profiles?select=id,status,role&id=eq.' + b.id);
+  const m = rows[0];
+  if (!m) throw new Refuse(404, 'not_found');
+  if (m.role === 'staff' && status !== 'approved') throw new Refuse(409, 'staff_account');
+  if (status === 'approved') {
+    const u = await ctx.db.authAdmin('users/' + b.id);
+    if (!u || !u.email_confirmed_at) throw new Refuse(409, 'email_not_confirmed');
+  }
+  if (m.status === status) return { unchanged: true };
+  await ctx.db.rest('profiles?id=eq.' + b.id, {
+    method: 'PATCH', prefer: 'return=minimal',
+    body: { status, approved_at: status === 'approved' ? ctx.now().toISOString() : null },
+  });
+  const out = {};
+  // Blocking cancels the member's seats in the database, which moves waitlisted members up. Tell them.
+  if (status === 'blocked') out.emails = { promotions: await T.flushPromotions(ctx) };
+  await audit(ctx, 'members.set_status', 'profiles', b.id, { from: m.status, to: status });
+  return out;
+}
+
+async function membersNote(ctx, b) {
+  if (!T.UUID.test(String(b.id))) throw new Refuse(400, 'bad_id');
+  const note = typeof b.note === 'string' ? b.note.slice(0, 4000) : '';
+  const row = { profile_id: b.id, note: note.trim() || null, updated_at: ctx.now().toISOString(), updated_by: ctx.staff.id };
+  const save = (body) => ctx.db.rest('profile_notes?on_conflict=profile_id', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body });
+  try { await save(row); } catch (e) {
+    if (e.object !== 'updated_by') throw e;          // db/training.sql not re-run yet
+    delete row.updated_by; await save(row);
+  }
+  await audit(ctx, 'members.note', 'profile_notes', b.id, { length: note.length });
+  return {};
+}
+
+/* ------------------------------------------------------------------ */
+/* Inbox: concern reports, contact messages, help widget, subscribers */
+/* ------------------------------------------------------------------ */
+const REPORT_STATUSES = ['new', 'reviewing', 'escalated', 'closed'];
+
+async function reportsList(ctx, b) {
+  const r = dateRange(b.from, b.to);
+  let q = 'concern_reports?select=id,created_at,concern_type,location,incident_datetime,description,reporter_name,reporter_email,reporter_phone,status,handled_by,page&order=created_at.desc';
+  if (r.from) q += '&created_at=gte.' + r.from;
+  if (r.to) q += '&created_at=lt.' + r.to;
+  if (REPORT_STATUSES.includes(b.status)) q += '&status=eq.' + b.status;
+  else if (b.status === 'open') q += '&status=neq.closed';
+  const rows = (await ctx.db.restAll(q)).filter((x) => matches(b.q, x.description, x.location, x.concern_type, x.reporter_name, x.reporter_email));
+  if (b.format === 'csv') {
+    await audit(ctx, 'export', 'concern_reports', null, { count: rows.length });
+    return csvReply('concern-reports', [['created_at', 'Received'], ['status', 'Status'], ['concern_type', 'Type'], ['location', 'Where'], ['incident_datetime', 'When'],
+      ['description', 'Description'], ['reporter_name', 'Reporter name'], ['reporter_email', 'Reporter email'], ['reporter_phone', 'Reporter phone'], ['handled_by', 'Handled by']], rows);
+  }
+  return { rows: rows.slice(0, 500), total: rows.length };
+}
+
+async function reportsSetStatus(ctx, b) {
+  if (!T.UUID.test(String(b.id)) || !REPORT_STATUSES.includes(b.status)) throw new Refuse(400, 'bad_request');
+  const rows = await ctx.db.rest('concern_reports?id=eq.' + b.id, {
+    method: 'PATCH', prefer: 'return=representation', body: { status: b.status, handled_by: (ctx.staff.full_name || ctx.staff.email).slice(0, 120) },
+  });
+  if (!rows.length) throw new Refuse(404, 'not_found');
+  await audit(ctx, 'reports.set_status', 'concern_reports', b.id, { to: b.status });
+  return {};
+}
+
+const MSG_SKIP = ['name', 'email', 'phone', 'message', 'description', 'website', 'type', 'page', 'source', 'topic', 'reporter_name', 'reporter_email', 'reporter_phone'];
+
+function messageView(m) {
+  const p = m.payload && typeof m.payload === 'object' ? m.payload : {};
+  const details = Object.keys(p).filter((k) => !MSG_SKIP.includes(k) && typeof p[k] === 'string' && p[k].trim()).map((k) => k + ': ' + p[k]).join('; ');
+  return { id: m.id, created_at: m.created_at, name: m.name || '', email: m.email || '', phone: m.phone || '', topic: typeof p.topic === 'string' ? p.topic : '',
+    message: m.message || '', page: m.page || '', details, source: p.source === 'help-widget' ? 'help-widget' : 'contact' };
+}
+
+async function messagesList(ctx, b) {
+  const kind = b.kind === 'widget' ? 'help-widget' : 'contact';
+  const r = dateRange(b.from, b.to);
+  let q = 'contact_messages?select=id,created_at,name,email,phone,message,page,payload&order=created_at.desc';
+  if (r.from) q += '&created_at=gte.' + r.from;
+  if (r.to) q += '&created_at=lt.' + r.to;
+  const rows = (await ctx.db.restAll(q)).map(messageView)
+    .filter((m) => m.source === kind && matches(b.q, m.name, m.email, m.phone, m.message, m.topic, m.details));
+  if (b.format === 'csv') {
+    await audit(ctx, 'export', 'contact_messages', null, { kind, count: rows.length });
+    return csvReply(kind === 'help-widget' ? 'help-widget' : 'contact-messages', [['created_at', 'Received'], ['topic', 'Topic'], ['name', 'Name'], ['email', 'Email'],
+      ['phone', 'Phone'], ['message', 'Message'], ['details', 'Other fields'], ['page', 'Page']], rows);
+  }
+  return { rows: rows.slice(0, 500), total: rows.length };
+}
+
+async function subscribersList(ctx, b) {
+  const r = dateRange(b.from, b.to);
+  let q = 'subscribers?select=id,email,first_name,source,page,confirmed_at,unsubscribed_at,created_at&order=created_at.desc';
+  if (r.from) q += '&created_at=gte.' + r.from;
+  if (r.to) q += '&created_at=lt.' + r.to;
+  const all = (await ctx.db.restAll(q)).filter((s) => matches(b.q, s.email, s.first_name, s.source));
+  const state = (s) => (s.unsubscribed_at ? 'unsubscribed' : s.confirmed_at ? 'confirmed' : 'unconfirmed');
+  const counts = { total: all.length, active: 0, confirmed: 0, unconfirmed: 0, unsubscribed: 0 };
+  for (const s of all) { counts[state(s)]++; if (!s.unsubscribed_at) counts.active++; }
+  const f = b.status;
+  const rows = all.filter((s) => !f || f === 'all' || (f === 'active' ? !s.unsubscribed_at : state(s) === f)).map((s) => Object.assign({ state: state(s) }, s));
+  if (b.format === 'csv') {
+    await audit(ctx, 'export', 'subscribers', null, { count: rows.length, status: f || 'all' });
+    return csvReply('subscribers', [['email', 'Email'], ['first_name', 'First name'], ['state', 'Status'], ['source', 'Source'], ['created_at', 'Signed up'],
+      ['confirmed_at', 'Confirmed'], ['unsubscribed_at', 'Unsubscribed']], rows);
+  }
+  return { rows: rows.slice(0, 1000), total: rows.length, counts };
+}
+
+/* ------------------------------------------------------------------ */
+/* Donations and donors                                               */
+/* ------------------------------------------------------------------ */
+const DON_REQUIRED = ['id', 'paid_at', 'amount_cents', 'currency', 'frequency', 'status', 'is_anonymous', 'dedication_type', 'dedication_name', 'donor_id', 'receipt_sent_at'];
+const DON_OPTIONAL = ['fund', 'donor_email', 'source', 'refunded_cents', 'tier', 'founder_number', 'square_payment_id', 'subscription_id', 'donors(first_name,last_name,email,phone)'];
+
+function donationView(d) {
+  const donor = T.one(d.donors) || {};
+  return {
+    id: d.id, paid_at: d.paid_at, amount_cents: d.amount_cents, refunded_cents: d.refunded_cents || 0, currency: d.currency, frequency: d.frequency,
+    status: d.status, fund: d.fund || '', source: d.source || '', tier: d.tier || '', founder_number: d.founder_number || null,
+    is_anonymous: !!d.is_anonymous, dedication: d.dedication_type ? d.dedication_type + ': ' + (d.dedication_name || '') : '',
+    donor_name: [donor.first_name, donor.last_name].filter(Boolean).join(' '), donor_email: donor.email || d.donor_email || '', donor_phone: donor.phone || '',
+    square_payment_id: d.square_payment_id || '', receipt_sent: !!d.receipt_sent_at, counted: counted(d),
+  };
+}
+
+async function donationsList(ctx, b) {
+  const r = dateRange(b.from, b.to);
+  let rest = '&order=paid_at.desc';
+  if (r.from) rest += '&paid_at=gte.' + r.from;
+  if (r.to) rest += '&paid_at=lt.' + r.to;
+  const { rows: raw, missing } = await selectFlexible(ctx, 'donations', DON_REQUIRED, DON_OPTIONAL, rest, 20000);
+  const fund = str(b.fund, 40);
+  const rows = raw.map(donationView).filter((d) =>
+    (!fund || fund === 'all' || (fund === '(not recorded)' ? !d.fund : d.fund === fund)) &&
+    (!b.frequency || b.frequency === 'all' || d.frequency === b.frequency) &&
+    (b.status !== 'counted' || d.counted) &&
+    matches(b.q, d.donor_name, d.donor_email, d.dedication));
+  const totals = donationTotals(rows);
+  const funds = Array.from(new Set(raw.map((d) => d.fund || '(not recorded)'))).sort();
+  if (b.format === 'csv') {
+    await audit(ctx, 'export', 'donations', null, { count: rows.length });
+    return csvReply('donations', [['paid_at', 'Paid'], ['donor_name', 'Donor'], ['donor_email', 'Email'], ['donor_phone', 'Phone'], ['fund', 'Fund'],
+      [(d) => dollars(d.amount_cents).toFixed(2), 'Amount'], [(d) => dollars(d.refunded_cents).toFixed(2), 'Refunded'], ['currency', 'Currency'], ['frequency', 'Frequency'],
+      ['status', 'Status'], ['source', 'Source'], ['tier', 'Level'], ['founder_number', 'Founder seat'], [(d) => (d.is_anonymous ? 'yes' : ''), 'Anonymous'],
+      ['dedication', 'Dedication'], ['square_payment_id', 'Square payment']], rows);
+  }
+  return { rows: rows.slice(0, 500), total: rows.length, totals, funds, missing_columns: missing };
+}
+
+async function donorsList(ctx, b) {
+  const [donors, gifts, subs] = await Promise.all([
+    ctx.db.restAll('donors?select=id,email,first_name,last_name,phone,sms_consent,created_at&order=created_at.desc'),
+    selectFlexible(ctx, 'donations', ['donor_id', 'amount_cents', 'status', 'paid_at', 'frequency'], ['donor_email', 'refunded_cents'], '&order=paid_at.desc', 50000),
+    tableOrMissing(ctx, 'subscriptions?select=donor_id,donor_email,status,amount_cents&order=created_at.desc'),
+  ]);
+  const byId = {}, byEmail = {};
+  const rows = donors.map((d) => {
+    const row = { id: d.id, name: [d.first_name, d.last_name].filter(Boolean).join(' '), email: d.email, phone: d.phone || '', sms_consent: !!d.sms_consent,
+      created_at: d.created_at, gifts: 0, total_cents: 0, first_gift: null, last_gift: null, monthly_active: false };
+    byId[d.id] = row; byEmail[lower(d.email)] = row;
+    return row;
+  });
+  for (const g of gifts.rows) {
+    const row = byId[g.donor_id] || byEmail[lower(g.donor_email)];
+    if (!row || !counted(g)) continue;
+    row.gifts++;
+    row.total_cents += (Number(g.amount_cents) || 0) - Math.min(Number(g.refunded_cents) || 0, Number(g.amount_cents) || 0);
+    if (!row.last_gift || g.paid_at > row.last_gift) row.last_gift = g.paid_at;
+    if (!row.first_gift || g.paid_at < row.first_gift) row.first_gift = g.paid_at;
+  }
+  for (const s of subs.rows) {
+    const row = byId[s.donor_id] || byEmail[lower(s.donor_email)];
+    if (row && lower(s.status) === 'active') row.monthly_active = true;
+  }
+  const out = rows.filter((d) => matches(b.q, d.name, d.email, d.phone)).sort((a, c) => c.total_cents - a.total_cents);
+  if (b.format === 'csv') {
+    await audit(ctx, 'export', 'donors', null, { count: out.length });
+    return csvReply('donors', [['name', 'Name'], ['email', 'Email'], ['phone', 'Phone'], ['gifts', 'Gifts'], [(d) => dollars(d.total_cents).toFixed(2), 'Total given'],
+      ['first_gift', 'First gift'], ['last_gift', 'Last gift'], [(d) => (d.monthly_active ? 'yes' : ''), 'Monthly active'], [(d) => (d.sms_consent ? 'yes' : ''), 'SMS consent'], ['created_at', 'Added']], out);
+  }
+  return { rows: out.slice(0, 1000), total: out.length, subscriptions_table: !subs.missing };
+}
+
+/* ------------------------------------------------------------------ */
+/* Donation settings (lane A's tables)                                */
+/* ------------------------------------------------------------------ */
+async function loadSettings(ctx) {
+  const [funds, levels, settings] = await Promise.all([
+    tableOrMissing(ctx, 'funds?select=*'), tableOrMissing(ctx, 'giving_levels?select=*'), tableOrMissing(ctx, 'donation_settings?select=*'),
+  ]);
+  const fc = detect(funds.rows, FUND_COLS), lc = detect(levels.rows, LEVEL_COLS), sc = detect(settings.rows, SETTINGS_COLS);
+  const bySort = (cols) => (a, b) => (Number(a[cols.sort]) || 0) - (Number(b[cols.sort]) || 0);
+  if (fc.sort) funds.rows.sort(bySort(fc)); if (lc.sort) levels.rows.sort(bySort(lc));
+  return { funds, levels, settings, fc, lc, sc };
+}
+
+async function settingsGet(ctx) {
+  const { funds, levels, settings, fc, lc, sc } = await loadSettings(ctx);
+  return {
+    funds: { missing: !!funds.missing, cols: fc, rows: funds.rows.map((r) => ({ key: r[fc.key], label: r[fc.label] || r[fc.key], enabled: fc.enabled ? r[fc.enabled] !== false : true, sort: fc.sort ? r[fc.sort] : null })) },
+    levels: {
+      missing: !!levels.missing, cols: lc, locked: LOCKED_LEVEL_AMOUNTS,
+      rows: levels.rows.map((r) => ({
+        key: r[lc.key], label: r[lc.label] || r[lc.key], description: lc.description ? r[lc.description] || '' : null,
+        amount_dollars: lc.cents ? (Number(r[lc.cents]) || 0) / 100 : lc.dollars ? Number(r[lc.dollars]) || 0 : null,
+        enabled: lc.enabled ? r[lc.enabled] !== false : true, sort: lc.sort ? r[lc.sort] : null,
+      })),
+    },
+    settings: { missing: !!settings.missing, cols: sc, hosted_checkout_url: settings.rows[0] && sc.url ? settings.rows[0][sc.url] || '' : '' },
+  };
+}
+
+const keyFilter = (col, val) => col + '=eq.' + encodeURIComponent(String(val));
+
+async function settingsSaveFunds(ctx, b) {
+  const { funds, fc } = await loadSettings(ctx);
+  if (funds.missing) throw new Refuse(409, 'table_missing', { table: 'funds' });
+  if (!fc.key || (!fc.enabled && !fc.sort)) throw new Refuse(409, 'columns_unknown', { table: 'funds' });
+  const known = new Set(funds.rows.map((r) => String(r[fc.key])));
+  const list = Array.isArray(b.funds) ? b.funds.slice(0, 100) : [];
+  if (!list.length || list.some((f) => !known.has(String(f.key)))) throw new Refuse(400, 'bad_request');
+  if (fc.enabled && !list.some((f) => f.enabled)) throw new Refuse(422, 'one_fund_needed');
+  if (fc.enabled && list.some((f) => String(f.key) === 'general' && !f.enabled)) throw new Refuse(422, 'general_fund_needed');
+  for (let i = 0; i < list.length; i++) {
+    const body = {};
+    if (fc.enabled) body[fc.enabled] = !!list[i].enabled;
+    if (fc.sort) body[fc.sort] = (i + 1) * 10;
+    await ctx.db.rest('funds?' + keyFilter(fc.key, list[i].key), { method: 'PATCH', prefer: 'return=minimal', body });
+  }
+  await audit(ctx, 'settings.save_funds', 'funds', null, { order: list.map((f) => f.key), off: list.filter((f) => !f.enabled).map((f) => f.key) });
+  return {};
+}
+
+async function settingsSaveLevels(ctx, b) {
+  const { levels, lc } = await loadSettings(ctx);
+  if (levels.missing) throw new Refuse(409, 'table_missing', { table: 'giving_levels' });
+  if (!lc.key) throw new Refuse(409, 'columns_unknown', { table: 'giving_levels' });
+  const current = {};
+  for (const r of levels.rows) current[String(r[lc.key])] = r;
+  const list = Array.isArray(b.levels) ? b.levels.slice(0, 50) : [];
+  if (!list.length || list.some((l) => !current[String(l.key)])) throw new Refuse(400, 'bad_request');
+  const bad = [];
+  list.forEach((l, i) => {
+    const label = str(l.label, 60), amt = Number(l.amount_dollars);
+    if (lc.label && !label) bad.push(i + ':label');
+    if ((lc.cents || lc.dollars) && !(amt >= 1 && amt <= 250000)) bad.push(i + ':amount');
+  });
+  if (bad.length) throw new Refuse(422, 'invalid', { fields: bad });
+  const notes = [];
+  for (let i = 0; i < list.length; i++) {
+    const l = list[i], key = String(l.key), body = {};
+    if (lc.label) body[lc.label] = str(l.label, 60);
+    if (lc.description && typeof l.description === 'string') body[lc.description] = str(l.description, 300) || null;
+    if (lc.enabled) body[lc.enabled] = !!l.enabled;
+    if (lc.sort) body[lc.sort] = (i + 1) * 10;
+    const amt = Math.round(Number(l.amount_dollars) * 100);
+    if (LOCKED_LEVEL_AMOUNTS.includes(key)) { const was = lc.cents ? Number(current[key][lc.cents]) : Number(current[key][lc.dollars]) * 100; if (was !== amt) notes.push('founder_amount_locked'); }
+    else if (lc.cents) body[lc.cents] = amt;
+    else if (lc.dollars) body[lc.dollars] = amt / 100;
+    await ctx.db.rest('giving_levels?' + keyFilter(lc.key, key), { method: 'PATCH', prefer: 'return=minimal', body });
+  }
+  await audit(ctx, 'settings.save_levels', 'giving_levels', null, { order: list.map((l) => l.key) });
+  return { notes };
+}
+
+async function settingsSaveLink(ctx, b) {
+  const url = str(b.url, 500);
+  if (!checkoutUrlOk(url)) throw new Refuse(422, 'bad_url');
+  const { settings, sc } = await loadSettings(ctx);
+  if (settings.missing) throw new Refuse(409, 'table_missing', { table: 'donation_settings' });
+  const row = settings.rows[0];
+  const col = sc.url || SETTINGS_COLS.url[0];
+  if (row) {
+    if (!sc.url) throw new Refuse(409, 'columns_unknown', { table: 'donation_settings' });
+    if (sc.key) await ctx.db.rest('donation_settings?' + keyFilter(sc.key, row[sc.key]), { method: 'PATCH', prefer: 'return=minimal', body: { [col]: url } });
+    else throw new Refuse(409, 'columns_unknown', { table: 'donation_settings' });
+  } else {
+    await ctx.db.rest('donation_settings', { method: 'POST', prefer: 'return=minimal', body: { [col]: url } });
+  }
+  await audit(ctx, 'settings.save_link', 'donation_settings', null, { host: new URL(url).hostname });
+  return {};
+}
+
+/* ------------------------------------------------------------------ */
+/* Endpoint                                                           */
+/* ------------------------------------------------------------------ */
+async function me(ctx) {
+  let hours = null;
+  try { hours = Number(await ctx.db.rest('rpc/address_reveal_hours', { method: 'POST', body: {} })) || null; } catch (e) { /* db/training.sql not re-run yet */ }
+  return { staff: { id: ctx.staff.id, email: ctx.staff.email, name: ctx.staff.full_name }, email_configured: T.emailConfigured(ctx.env), reveal_hours: hours };
+}
+
+const ACTIONS = {
+  me,
+  'tracks.list': tracksList,
+  'sessions.list': sessionsList,
+  'sessions.save': sessionsSave,
+  'sessions.cancel': sessionsCancel,
+  'registrations.remove': registrationsRemove,
+  'reminders.run': remindersRun,
+  'members.list': membersList,
+  'members.set_status': membersSetStatus,
+  'members.note': membersNote,
+  'reports.list': reportsList,
+  'reports.set_status': reportsSetStatus,
+  'messages.list': messagesList,
+  'subscribers.list': subscribersList,
+  'donations.list': donationsList,
+  'donors.list': donorsList,
+  'settings.get': settingsGet,
+  'settings.save_funds': settingsSaveFunds,
+  'settings.save_levels': settingsSaveLevels,
+  'settings.save_link': settingsSaveLink,
+};
+
+async function handler(req, res, opts) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ ok: false, error: 'method_not_allowed' }); }
+  const env = process.env;
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return res.status(503).json({ ok: false, error: 'not_configured' });
+
+  const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+  let body = req.body;
+  if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = null; } }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) body = {};
+  const action = String(body.action || '');
+  const ctx = T.makeCtx(env, opts && opts.ctx);
+
+  try {
+    const who = await verifyStaff(ctx.db, token);
+    if (who.error) return res.status(who.status).json({ ok: false, error: who.error });
+    ctx.staff = who.staff;
+    if (!Object.prototype.hasOwnProperty.call(ACTIONS, action)) return res.status(400).json({ ok: false, error: 'unknown_action' });
+    const out = await ACTIONS[action](ctx, body);
+    if (out && typeof out.csv === 'string') {
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', 'attachment; filename="' + out.filename + '"');
+      return res.status(200).send(out.csv);
+    }
+    return res.status(200).json(Object.assign({ ok: true }, out));
+  } catch (err) {
+    if (err instanceof Refuse) return res.status(err.status).json(Object.assign({ ok: false, error: err.code }, err.extra));
+    if (err && (err.code === 'PGRST205' || err.code === '42P01')) return res.status(409).json({ ok: false, error: 'table_missing', table: err.object || '' });
+    if (err && (err.code === '42703' || err.code === 'PGRST204')) return res.status(409).json({ ok: false, error: 'column_missing', column: err.object || '' });
+    if (err && err.code === '23503') return res.status(409).json({ ok: false, error: 'linked_row_missing' });
+    console.error('admin-tools failed', action.slice(0, 40), String((err && err.message) || '').slice(0, 40));
+    return res.status(502).json({ ok: false, error: 'failed' });
+  }
+}
+
+module.exports = handler;
+module.exports.lib = {
+  ACTIONS, FUND_COLS, LEVEL_COLS, SETTINGS_COLS, dateRange, inRange, matches, csvCell, toCsv, donationTotals, filterMembers,
+  checkoutUrlOk, detect, verifyStaff, sessionView, messageView, donationView, counted,
+};
