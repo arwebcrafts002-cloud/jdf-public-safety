@@ -79,6 +79,10 @@
     {
       "path": "/api/email-cron",
       "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/training-notify",
+      "schedule": "0 * * * *"
     }
   ],
   "functions": {
