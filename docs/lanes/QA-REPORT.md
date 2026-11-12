@@ -95,7 +95,7 @@ Severity: **High** = fix now where the feature is live, otherwise before it goes
 - Repro: three probe runs from this machine's IP, each requesting the paths in section 4 one at a time (the first back to back, the others 1.2 to 2.2 s apart), were cut off with `403`, `X-Vercel-Mitigated: challenge`, `Retry-After: 30` and the "Vercel Security Checkpoint" page.
   - Each time it started right after the requests for `/.env*` and `/.git/*`, so the trigger looks like probing for secret files rather than plain speed.
   - Once triggered, **every** request from the IP was challenged, API calls and static files included. That held even for a real headless browser, which could no longer pass.
-  - Production, flagged at about 06:30 UTC, answered plain requests normally again when next tried at 07:17. Staging, flagged between 07:00 and 07:10, was still challenging at STAGING_CLEAR_TIME.
+  - Production, flagged at about 06:30 UTC, answered plain requests normally again when next tried at 07:17. Staging, flagged between 07:00 and 07:10, was still challenging at 07:21 and cleared at 07:24, after 15 to 20 minutes.
   - The challenge is good protection for the site. The problem is that a server cannot solve it.
 - What: Square delivers webhooks from a small set of IPs. If any rule (this one, Bot Protection, or Attack Challenge Mode during an incident) ever challenges those IPs, Square gets a 403. Donations would then not be recorded and receipts not sent, silently, until Square gives up retrying.
 - Fix: in the Vercel firewall, add a bypass (skip) rule for `/api/square-webhook`. The function checks its own HMAC signature, so it does not need the challenge. Then confirm in the Square developer dashboard that test deliveries get 200 or 401, not the checkpoint (ORCHESTRATOR TODO 4).
@@ -226,7 +226,7 @@ SQL notes:
 
 `.vercelignore` keeps `db/`, `docs/`, `tools/`, `emails/`, `images/logo/src/`, `*.md`, `*.sql`, `*.py`, `*.sh`, `.env*` and `package-lock.json` out of the upload. It does **not** list `tests/`, `qa-out/`, `vercel.json` or `.vercelignore` itself (M6, L1).
 
-**Paths requested** (redirects followed). Tested on production and bare with `tests/qa/exposure.mjs` at 07:17 to 07:25 UTC. The `.env` and `.git` rows on all three hosts, and staging generally, come from earlier curl and fetch runs (06:30 to 07:05), before the firewall started challenging this IP:
+**Paths requested** (redirects followed). Tested with `tests/qa/exposure.mjs`: production and bare at 07:17 to 07:25 UTC, staging at 07:24 to 07:30. The `.env` and `.git` rows come from earlier curl and fetch runs (06:30 to 07:05) on all three hosts. They are not repeated, because requesting them gets the IP challenged (M7):
 
 | Path | staging | www.lajdf.com | lajdf.com |
 |---|---|---|---|
@@ -280,7 +280,11 @@ SQL notes:
 | `GET /api/square-pay` | 405 | not POSTed on production, on purpose |
 | `GET /api/does-not-exist` | 404 | good |
 
-STAGING_API_PLACEHOLDER
+**Staging** (probed 07:24 to 07:30 UTC, after the firewall cleared):
+- **Paths and API:** every path above answers the same as production. The API answers match the production table.
+- **`/api/health`:** `database: true, email: true, staffAlerts: true, squarePayments: true, squareEnvironment: "sandbox", squareMonthly: true, squareWebhook: true`.
+- **Staging-only probe:** `POST /api/square-pay {}` gets **422** `invalid_fields` with the donor-safe message. The function is fully configured (sandbox) and validates before it calls Square, so nothing was charged or created.
+- **Newer function code:** `GET /api/square-pay` answers 404 `{"error":"not_found"}` rather than production's 405, so staging runs a newer `square-pay.js` than the audited commit (lane A's work). Not code-reviewed here.
 
 ---
 
