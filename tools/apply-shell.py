@@ -212,6 +212,5 @@ if __name__ == '__main__':
             if check:
                 bad += 1; print('would change', os.path.basename(f))
             else:
-                open(f, 'w', encoding='utf-8', newline='
-').write(new); print('updated', os.path.basename(f))
+                open(f, 'w', encoding='utf-8', newline='\n').write(new); print('updated', os.path.basename(f))
     sys.exit(1 if bad else 0)
