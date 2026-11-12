@@ -28,8 +28,8 @@ ok(/id="newsletter"/.test(idx) && /fetch\('\/api\/email-subscribe', \{ method: '
 // header actions
 const hd = idx.slice(idx.indexOf('<header'), idx.indexOf('</header>'));
 const right = hd.slice(hd.indexOf('class="nav-right"'), hd.indexOf('class="hamburger"'));
-ok((right.match(/<a /g) || []).length === 2 && /class="nav-911"[^>]*>911</.test(right) && /class="top-cta">Donate</.test(right), 'header right: only a plain 911 link and Donate');
-ok(!/Sign in/.test(right) && !/Report a Concern/.test(right), 'header right: no Sign in, no Report a Concern');
+ok((right.match(/<a /g) || []).length === 3 && /class="nav-911"[^>]*>911</.test(right) && /class="nav-signin"[^>]*>Sign in</.test(right) && /class="top-cta">Donate</.test(right), 'header right: 911, Sign in, Donate');
+ok(!/Report a Concern/.test(right), 'header right: no Report a Concern');
 const menu = hd.slice(hd.indexOf('class="main-nav"'), hd.indexOf('class="nav-right"'));
 const gi = menu.slice(menu.indexOf('Get Involved'), menu.indexOf('menu-4'));
 for (const [t, h] of [['Donate', 'donate.html'], ['Founders Club', 'founders.html'], ['Create an account', 'join.html'], ['Member sign in', 'account.html'], ['Newsletter', '#newsletter'], ['Merch', 'merch.html'], ['Volunteer', 'contact.html']]) ok(new RegExp(`href="[^"]*${h}[^"]*" class="dropdown-link"><span class="dropdown-title">${t}<`).test(gi), `Get Involved menu: ${t}`);
