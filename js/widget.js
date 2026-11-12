@@ -2,7 +2,7 @@
    JDF PUBLIC SAFETY: CHAT WIDGET
    The dispatcher's photo is the button. A small greeting bubble
    appears once per visit. Opening it shows a short message from
-   "the team", topic chips, name, phone, email and the message.
+   topic dropdown, name, message, then phone and email to reach them.
    It posts to /api/intake (type "contact", source "help-widget"),
    which stores the message (staff see it in Messages) and emails
    staff. If that fails, the widget offers an email link with the
@@ -21,28 +21,29 @@
   var root = document.createElement('div');
   root.className = 'w-root';
   root.innerHTML =
-    '<div class="w-teaser" hidden><button type="button" class="w-teaser-open"><img src="' + AVATAR + '" alt="" width="36" height="36"><span>Hi there, have a question? Message us here.</span></button><button type="button" class="w-teaser-x" aria-label="Dismiss">&times;</button></div>' +
+    '<div class="w-teaser" hidden><button type="button" class="w-teaser-open">Hi there, have a question? Message us here.</button><button type="button" class="w-teaser-x" aria-label="Dismiss">&times;</button></div>' +
     '<button class="w-fab" type="button" aria-expanded="false" aria-controls="w-panel" aria-label="Message JDF Public Safety">' +
       '<img src="' + AVATAR + '" alt="" width="60" height="60"><i aria-hidden="true"></i></button>' +
     '<section class="w-panel" id="w-panel" role="dialog" aria-label="Message JDF Public Safety" hidden>' +
-      '<header><img src="' + AVATAR + '" alt="" width="40" height="40"><b>Have a question?</b><button type="button" class="w-x" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></header>' +
+      '<header><img src="' + AVATAR + '" alt="" width="40" height="40"><div><b>Have a question?</b><small>Someone from our team will get right back to you.</small></div><button type="button" class="w-x" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></header>' +
       '<div class="w-body">' +
-        '<div class="w-say"><img src="' + AVATAR + '" alt="" width="32" height="32"><p>Send us a message and someone from our team will get right back to you.</p></div>' +
-        '<p class="w-911">Not for emergencies. In an emergency call <a href="tel:911">911</a> first, then our hotline <a href="tel:2132600061">(213) 260-0061</a>.</p>' +
         '<form novalidate>' +
-          '<fieldset class="w-topics"><legend>What is it about?</legend>' +
-            TOPICS.map(function (t, i) { return '<label><input type="radio" name="topic" value="' + esc(t) + '"' + (i === 0 ? ' checked' : '') + '><span>' + esc(t) + '</span></label>'; }).join('') +
-          '</fieldset>' +
-          '<input id="w-name" name="name" autocomplete="name" maxlength="120" placeholder="Name *" aria-label="Name" required>' +
-          '<input id="w-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="40" placeholder="Phone *" aria-label="Phone" required>' +
-          '<input id="w-email" name="email" type="email" inputmode="email" autocomplete="email" maxlength="160" placeholder="Email *" aria-label="Email" required>' +
-          '<textarea id="w-msg" name="message" rows="3" maxlength="2000" placeholder="How can we help?" aria-label="Your message" required></textarea>' +
+          '<label class="w-lbl" for="w-topic">What is it about?</label>' +
+          '<select id="w-topic" name="topic"><option value="">Click to choose a topic</option>' + TOPICS.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select>' +
+          '<label class="w-lbl" for="w-name">Your name</label>' +
+          '<input id="w-name" name="name" autocomplete="name" maxlength="120" placeholder="First and last name" required>' +
+          '<label class="w-lbl" for="w-msg">How can we help?</label>' +
+          '<textarea id="w-msg" name="message" rows="3" maxlength="2000" placeholder="Type your message" required></textarea>' +
+          '<div class="w-reach"><b>How should we reach you?</b><span>So we can get back to you, please add your phone and email.</span></div>' +
+          '<input id="w-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="40" placeholder="Phone" aria-label="Phone" required>' +
+          '<input id="w-email" name="email" type="email" inputmode="email" autocomplete="email" maxlength="160" placeholder="Email" aria-label="Email" required>' +
           '<input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="w-hp">' +
           '<label class="w-consent"><input type="checkbox" name="consent" required><span>I agree that JDF Public Safety may contact me by email or phone about my message.</span></label>' +
           '<button class="w-send" type="submit">Send <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-4 16-4-7-8-1Z"/></svg></button>' +
           '<p class="w-note" role="status" aria-live="polite"></p>' +
+          '<p class="w-911">Not for emergencies. In an emergency call <a href="tel:911">911</a> first, then our hotline <a href="tel:2132600061">(213) 260-0061</a>.</p>' +
         '</form>' +
-        '<div class="w-done" hidden><img src="' + AVATAR + '" alt="" width="56" height="56"><b>Message sent</b><p>Thank you. Someone from our team will get back to you soon.</p><button type="button" class="w-again">Send another</button></div>' +
+        '<div class="w-done" hidden><span class="w-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9"/></svg></span><b>Thank you!</b><p>We got your message. Someone from our team will reach out to you soon.</p><button type="button" class="w-again">Send another message</button></div>' +
       '</div>' +
     '</section>';
   document.body.appendChild(root);
@@ -93,7 +94,7 @@
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var f = form.elements, name = f.name.value.trim(), phone = f.phone.value.trim(), email = f.email.value.trim(), msg = f.message.value.trim();
-    var topic = (form.querySelector('input[name="topic"]:checked') || {}).value || TOPICS[0];
+    var topic = f.topic.value || 'General question';
     var bad = {
       name: !name,
       phone: phone.replace(/\D/g, '').length < 7,
@@ -102,7 +103,7 @@
       consent: !f.consent.checked
     };
     Object.keys(bad).forEach(function (k) { if (f[k].classList) f[k].classList.toggle('bad', bad[k]); });
-    var first = ['name', 'phone', 'email', 'message', 'consent'].filter(function (k) { return bad[k]; })[0];
+    var first = ['name', 'message', 'phone', 'email', 'consent'].filter(function (k) { return bad[k]; })[0];
     if (first) {
       note.className = 'w-note bad';
       note.textContent = { name: 'Please add your name.', phone: 'Please add a phone number.', email: 'Please add an email address.', message: 'Please type your message.', consent: 'Please tick the box so we can reply.' }[first];

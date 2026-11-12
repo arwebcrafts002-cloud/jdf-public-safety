@@ -75,3 +75,16 @@ body.has-sticky .w-root { bottom: 86px; }
   .w-teaser { max-width: 250px; }
 }
 @media (prefers-reduced-motion: reduce) { .w-fab, .w-root.is-away { transition: none; } }
+
+/* 13 Nov: simpler panel. Photo only on the button and the header; topic dropdown; contact details asked last. */
+.w-teaser-open { font-size: 14px; line-height: 1.4; }
+.w-panel header > div { flex: 1; display: flex; flex-direction: column; }
+.w-panel header small { font-size: 12.5px; color: #475569; }
+.w-lbl { font-size: 13px; font-weight: 700; color: #0b1329; margin-bottom: -4px; }
+.w-panel select { box-sizing: border-box; width: 100%; font: inherit; font-size: 16px; color: #0b1329; background: #fff; border: 1px solid #d6dbe6; border-radius: 10px; padding: 11px 12px; }
+.w-panel select:focus { outline: none; border-color: #e59a0e; box-shadow: 0 0 0 3px rgba(229, 154, 14, .2); }
+.w-reach { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; padding-top: 12px; border-top: 1px solid #e6e9f0; }
+.w-reach b { font-size: 14px; color: #0b1329; }
+.w-reach span { font-size: 13px; color: #475569; }
+.w-check { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: #ecfdf3; }
+.w-check svg { width: 30px; height: 30px; fill: none; stroke: #16a34a; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
