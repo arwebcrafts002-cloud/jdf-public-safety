@@ -11,7 +11,150 @@
   var RECENT = 10;   // a profile shows the 10 most recent gifts and emails, then "Show all" pages through the rest
 
   var STATUS_OPTIONS = [['', 'Any member status'], ['approved', 'Approved'], ['pending', 'Waiting for approval'], ['blocked', 'Blocked'], ['none', 'No account']];
-  var KEYS = ['q', 'tag', 'status', 'fund', 'amount_min', 'amount_max', 'from', 'to', 'first_from', 'sort', 'dir'];
+  var KEYS = ['q', 'status', 'fund', 'amount_min', 'amount_max', 'from', 'to', 'first_from', 'sort', 'dir'];   // tags and match are kept apart (lane X)
+  var low = function (v) { return String(v == null ? '' : v).trim().toLowerCase(); };
+  var fmt = function (n) { return Number(n || 0).toLocaleString('en-US'); };
+  var ppl = function (n) { return fmt(n) + (n === 1 ? ' person' : ' people'); };
+  // Rows picked for a bulk action, kept while the filters stay the same, so a visit to a profile and Back keeps them.
+  var memo = { key: null, sel: null };
+  var tagCache = null;   // staff tags seen in the last list, offered at once in the profile editor
+
+  /* ------------------------------------------------------------ the tag picker (lane X) */
+  // One multi-select for tags, used three ways: the People filter (a dropdown with a search box), the Add tags and
+  // Remove tags dialogs (always open), and the profile tag editor (a dropdown with Save). The choices are real
+  // checkboxes, so Space ticks one and a screen reader says "checked". Down and Up move through the list, Enter in
+  // the search box ticks the only match or makes the new tag, Escape closes the dropdown.
+  //   o: { id, options [{ value, count, auto }], selected [], allowNew, groups, inline, foot ('done' | 'save'),
+  //        label, placeholder, empty, buttonText(sel), onChange(sel), onSave(sel), onOpen(api) }
+  function tagPicker(o) {
+    var id = o.id, sel = u.tagList(o.selected), opts = [], query = '', isOpen = !!o.inline, saved = sel.slice();
+    var root = document.createElement('div');
+    root.className = 'tp' + (o.inline ? ' tp-inline' : '');
+    root.setAttribute('data-tp', '');
+    put(root, html`${o.inline ? '' : html`<button type="button" class="tp-btn" id="${id}-btn" aria-expanded="false" aria-controls="${id}-pop"${o.labelledBy ? raw(' aria-labelledby="' + o.labelledBy + ' ' + id + '-btn"') : ''}></button>`}
+      <div class="tp-pop" id="${id}-pop"${o.inline ? '' : raw(' hidden')}>
+        <input type="search" class="tp-q" id="${id}-q" placeholder="${o.placeholder || 'Search tags'}" aria-label="${o.placeholder || 'Search tags'}" aria-controls="${id}-list" autocomplete="off" spellcheck="false">
+        <div class="tp-list" id="${id}-list" role="group" aria-label="${o.label || 'Tags'}"></div>
+        ${o.foot === 'save' ? html`<div class="tp-foot"><button type="button" class="link" data-tp-cancel>Cancel</button><button type="button" class="btn sm primary" data-tp-save>Save tags</button></div>`
+          : o.foot === 'done' ? html`<div class="tp-foot"><button type="button" class="link" data-tp-clear>Clear</button><button type="button" class="btn sm primary" data-tp-done>Done</button></div>` : ''}
+      </div>`);
+    var btn = $('.tp-btn', root), pop = $('.tp-pop', root), q = $('.tp-q', root), list = $('.tp-list', root);
+    var isSel = function (v) { return sel.some(function (x) { return low(x) === low(v); }); };
+    var defaultText = function (s) { return !s.length ? 'Any tag' : s.length === 1 ? u.tagLabel(s[0]) : s.length + ' tags'; };
+
+    function drawBtn() {
+      if (!btn) return;
+      btn.classList.toggle('has', sel.length > 0);
+      put(btn, html`<span class="tp-bt">${(o.buttonText || defaultText)(sel)}</span><span class="tp-caret" aria-hidden="true"></span>`);
+    }
+    function item(op) {
+      var on = isSel(op.value);
+      return html`<label class="tp-opt${on ? ' on' : ''}"><input type="checkbox" value="${op.value}"${on ? raw(' checked') : ''}><span class="tp-t">${u.tagLabel(op.value)}</span>${op.fresh ? html` <span class="tp-n new">new</span>` : op.count == null ? '' : html` <span class="tp-n">${fmt(op.count)}<span class="sr-only"> ${op.count === 1 ? 'person' : 'people'}</span></span>`}</label>`;
+    }
+    function drawList() {
+      var r = u.pickerItems(opts, query, o.allowNew), out = [];
+      var auto = r.items.filter(function (x) { return x.auto; }), mine = r.items.filter(function (x) { return !x.auto; });
+      if (o.groups) {
+        if (auto.length) out.push(html`<p class="tp-h">Set from the data</p>`, auto.map(item));
+        if (mine.length) out.push(html`<p class="tp-h">Staff tags</p>`, mine.map(item));
+      } else out.push(r.items.map(item));
+      if (r.create) out.push(html`<button type="button" class="tp-new" data-tp-new="${r.create}">Add new tag <b>${r.create}</b></button>`);
+      if (r.automatic) out.push(html`<p class="tp-empty">${u.cleanTagText(query)} is set from the data, so it cannot be added by hand.</p>`);
+      if (!r.items.length && !r.create && !r.automatic) out.push(html`<p class="tp-empty">${query ? 'No tag matches "' + query + '".' : (o.empty || 'No tags yet.')}</p>`);
+      put(list, out);
+    }
+    function mark() {
+      $$('input[type="checkbox"]', list).forEach(function (c) { c.checked = isSel(c.value); c.closest('.tp-opt').classList.toggle('on', c.checked); });
+    }
+    function changed() { mark(); drawBtn(); if (o.onChange) o.onChange(sel.slice()); }
+    function toggle(v, on) {
+      sel = sel.filter(function (x) { return low(x) !== low(v); });
+      if (on) sel.push(v);
+      changed();
+    }
+    function addNew(text) {
+      var v = u.canonTag(u.cleanTagText(text), opts);
+      if (!v) return;
+      if (!opts.some(function (x) { return low(x.value) === low(v); })) opts.push({ value: v, count: null, auto: false, fresh: true });
+      query = ''; q.value = '';
+      if (!isSel(v)) sel.push(v);
+      drawList(); changed();
+      q.focus();
+    }
+    function openPop() {
+      if (o.inline || isOpen) return;
+      isOpen = true; saved = sel.slice();
+      pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
+      drawList();
+      if (o.onOpen) o.onOpen(api);
+      q.focus();
+      document.addEventListener('mousedown', outside, true);
+    }
+    function close(focusBtn) {
+      if (o.inline || !isOpen) return;
+      isOpen = false; query = ''; q.value = '';
+      pop.hidden = true; btn.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('mousedown', outside, true);
+      if (focusBtn) btn.focus();
+    }
+    // Leaving a dropdown that has Save is the same as Cancel: nothing changes until Save is pressed.
+    function cancel(focusBtn) { if (o.foot === 'save') { sel = saved.slice(); drawBtn(); } close(focusBtn); }
+    function outside(e) { if (!root.contains(e.target)) cancel(false); }
+
+    q.addEventListener('input', function () { query = q.value; drawList(); });
+    list.addEventListener('change', function (e) { var c = e.target; if (c.type === 'checkbox') toggle(c.value, c.checked); });
+    root.addEventListener('click', function (e) {
+      var t = e.target.closest('[data-tp-new],[data-tp-done],[data-tp-clear],[data-tp-cancel],[data-tp-save],.tp-btn');
+      if (!t) return;
+      if (t.hasAttribute('data-tp-new')) addNew(t.getAttribute('data-tp-new'));
+      else if (t.hasAttribute('data-tp-done')) close(true);
+      else if (t.hasAttribute('data-tp-clear')) { sel = []; changed(); q.focus(); }
+      else if (t.hasAttribute('data-tp-cancel')) cancel(true);
+      else if (t.hasAttribute('data-tp-save')) { if (o.onSave) o.onSave(sel.slice()); }
+      else if (isOpen) cancel(false); else openPop();
+    });
+    root.addEventListener('keydown', function (e) {
+      var items = $$('input[type="checkbox"], .tp-new', list), i = items.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (e.target === btn) { openPop(); return; }
+        if (items.length) items[Math.min(items.length - 1, i + 1)].focus();
+      } else if (e.key === 'ArrowUp') {
+        if (e.target === btn) return;
+        e.preventDefault();
+        if (i <= 0) q.focus(); else items[i - 1].focus();
+      } else if (e.key === 'Escape' && !o.inline && isOpen) {
+        e.preventDefault(); e.stopPropagation(); cancel(true);
+      } else if (e.key === 'Enter') {
+        if (e.target === q) {
+          e.preventDefault();
+          var r = u.pickerItems(opts, query, o.allowNew);
+          if (r.create) addNew(r.create);
+          else if (r.items.length === 1) toggle(r.items[0].value, !isSel(r.items[0].value));
+        } else if (e.target.type === 'checkbox') { e.preventDefault(); e.target.click(); }
+      }
+    });
+    // Moving the keyboard focus out of an open dropdown closes it.
+    root.addEventListener('focusout', function (e) { if (isOpen && e.relatedTarget && !root.contains(e.relatedTarget)) cancel(false); });
+
+    var api = {
+      el: root,
+      get: function () { return sel.slice(); },
+      set: function (v) { sel = u.tagList(v); saved = sel.slice(); mark(); drawBtn(); },
+      // New options keep every tag that is chosen now, even one no one carries yet (marked "new" where new tags are allowed).
+      setOptions: function (list_) {
+        opts = (list_ || []).slice();
+        sel.forEach(function (v) { if (!opts.some(function (x) { return low(x.value) === low(v); })) opts.push({ value: v, count: null, auto: u.isAutoTag(v), fresh: !!o.allowNew }); });
+        drawList();
+      },
+      options: function () { return opts.slice(); },
+      open: openPop, close: close,
+      focus: function () { (btn || q).focus(); },
+    };
+    api.setOptions(o.options);
+    drawBtn();
+    return api;
+  }
 
   function statusPill(s) {
     if (!s) return html`<span class="muted">No account</span>`;
@@ -28,17 +171,27 @@
   /* ------------------------------------------------------------ the list */
   S.register('people', function (ctx) {
     if (ctx.sub) return profile(ctx);
-    var el = ctx.el, q = ctx.q, pg = u.readPage(q);
-    var st = { page: pg.page, size: pg.size, sort: q.sort || '', dir: q.dir || 'desc' };
+    var el = ctx.el, q = ctx.q, pg = u.readPage(q), tq = u.readTags(q);
+    var st = { page: pg.page, size: pg.size, sort: q.sort || '', dir: q.dir || 'desc', tags: tq.tags, match: tq.match };
     KEYS.forEach(function (k) { if (k !== 'sort' && k !== 'dir') st[k] = q[k] || ''; });
-    var totalRows = 0, tagsFilled = false, seq = 0;
+    var totalRows = 0, optsLoaded = false, optsStale = false, seq = 0, options = [], pageEmails = [], lastPick = -1;
+    // The rows picked for a bulk action. Kept across pages and sorting; a change of filters starts again.
+    function filterKey() {
+      var f = u.buildFilters(st);
+      delete f.sort; delete f.dir;
+      if (f.tags) f.tags = f.tags.map(low).sort();
+      return JSON.stringify(f);
+    }
+    var sel = memo.key === filterKey() && memo.sel ? memo.sel : u.makeSelection();
+    memo.key = filterKey(); memo.sel = sel;
 
     put(el, html`
       <div class="head"><div><h1>People</h1><p class="sub" id="pp-total">Members, donors, subscribers, class attendees and people who wrote in</p></div>
         <div class="actions"><button type="button" class="btn" id="pp-csv">Download CSV</button></div></div>
       <form class="toolbar" id="pp-filters" autocomplete="off" role="search">
         <label class="f grow">Search<input type="search" name="q" placeholder="Name, email, phone or tag" value="${st.q}"></label>
-        <label class="f">Tag<select name="tag" id="pp-tag"><option value="">Any tag</option>${st.tag ? html`<option selected>${st.tag}</option>` : ''}</select></label>
+        <div class="f tp-f"><span id="pp-tag-l">Tags</span><div id="pp-tagpick"></div></div>
+        <select multiple id="pp-tag" class="sr-only" tabindex="-1" aria-hidden="true"></select>
         <label class="f">Member status<select name="status">${STATUS_OPTIONS.map(function (o) { return html`<option value="${o[0]}"${o[0] === st.status ? raw(' selected') : ''}>${o[1]}</option>`; })}</select></label>
         <label class="f">Fund<select name="fund" id="pp-fund"><option value="">Any fund</option></select></label>
         <label class="f">Gave at least ($)<input type="number" name="amount_min" min="0" step="1" inputmode="numeric" style="width:104px" value="${st.amount_min}"></label>
@@ -46,68 +199,254 @@
         <label class="f">Gift date from<input type="date" name="from" value="${st.from}"></label>
         <label class="f">to<input type="date" name="to" value="${st.to}"></label>
         <button type="button" class="link" id="pp-clear" style="align-self:center">Clear</button>
+        <div class="tp-chips" id="pp-chips" hidden></div>
       </form>
+      <div class="bulk" id="pp-bulk" hidden></div>
       <div class="tbl-wrap"><table class="tbl" id="pp-table"><thead id="pp-head"></thead><tbody id="pp-rows"></tbody></table></div>
       <div id="pp-pager"></div>`);
 
-    var form = $('#pp-filters'), head = $('#pp-head'), body = $('#pp-rows');
+    var form = $('#pp-filters'), head = $('#pp-head'), body = $('#pp-rows'), native = $('#pp-tag'), chips = $('#pp-chips'), bulk = $('#pp-bulk');
+
+    // The tag filter. Each tick reloads the list. `native` (a select multiple, out of sight) holds the same choice,
+    // so a script or a test can set the filter the standard way; a change there is read back here.
+    var picker = tagPicker({
+      id: 'pp-tp', labelledBy: 'pp-tag-l', options: st.tags.map(function (t) { return { value: t, count: null, auto: u.isAutoTag(t) }; }), selected: st.tags,
+      groups: true, foot: 'done', label: 'Tags to filter by', placeholder: 'Search tags', empty: 'No tags yet.',
+      onChange: function (v) { st.tags = v; syncNative(); apply(); },
+    });
+    $('#pp-tagpick').appendChild(picker.el);
+    function syncNative() {
+      var vals = picker.options().map(function (x) { return x.value; });
+      st.tags.forEach(function (t) { if (!vals.some(function (v) { return low(v) === low(t); })) vals.push(t); });
+      put(native, vals.map(function (v) { return html`<option value="${v}"${st.tags.some(function (t) { return low(t) === low(v); }) ? raw(' selected') : ''}>${u.tagLabel(v)}</option>`; }));
+    }
+    syncNative();
+
+    // Chosen tags as chips under the filters, each with a remove button, and Match any / Match all when there are two or more.
+    function drawChips() {
+      chips.hidden = !st.tags.length;
+      if (!st.tags.length) { put(chips, ''); return; }
+      var all = st.match === 'all';
+      put(chips, html`<span class="chips-l">Tags</span>${st.tags.map(function (t) {
+        return html`<span class="chip">${u.tagLabel(t)}<button type="button" data-chip="${t}" aria-label="Remove ${u.tagLabel(t)} from the filter">&times;</button></span>`;
+      })}${st.tags.length > 1 ? html`<span class="seg" role="radiogroup" aria-label="People who have">
+          <label class="${all ? '' : 'on'}"><input type="radio" name="pp-match" value="any"${all ? '' : raw(' checked')}>Match any</label>
+          <label class="${all ? 'on' : ''}"><input type="radio" name="pp-match" value="all"${all ? raw(' checked') : ''}>Match all</label></span>
+        <span class="small muted">${all ? 'People with every one of these tags' : 'People with at least one of these tags'}</span>` : ''}
+        <button type="button" class="link" data-chips-clear>Clear tags</button>`);
+    }
+    chips.addEventListener('click', function (e) {
+      var c = e.target.closest('[data-chip]'), clear = e.target.closest('[data-chips-clear]');
+      if (!c && !clear) return;
+      var i = c ? $$('[data-chip]', chips).indexOf(c) : 0;
+      st.tags = clear ? [] : st.tags.filter(function (t) { return t !== c.getAttribute('data-chip'); });
+      picker.set(st.tags); syncNative(); apply();
+      // Keep the keyboard in the chips: the next chip, or the tag filter when none are left.
+      var left = $$('[data-chip]', chips);
+      if (left.length) left[Math.min(i, left.length - 1)].focus(); else picker.focus();
+    });
 
     function head_(ranged) {
-      put(head, html`<tr>${u.th('Name', 'name', st, '')}${u.th('Email', 'email', st, 'hide-sm')}${u.th('Tags', 'tags', st, 'hide-sm')}${u.th(ranged ? 'Given in range' : 'Lifetime giving', ranged ? 'range' : 'lifetime', st, 'num')}${u.th('Last gift', 'last_gift', st, 'hide-sm')}${u.th('Member status', 'status', st, '')}</tr>`);
+      put(head, html`<tr><th class="sel"><input type="checkbox" id="pp-all" aria-label="Select everyone on this page"></th>${u.th('Name', 'name', st, '')}${u.th('Email', 'email', st, 'hide-sm')}${u.th('Tags', 'tags', st, 'hide-sm')}${u.th(ranged ? 'Given in range' : 'Lifetime giving', ranged ? 'range' : 'lifetime', st, 'num')}${u.th('Last gift', 'last_gift', st, 'hide-sm')}${u.th('Member status', 'status', st, '')}</tr>`);
+      paintRows();
     }
     function apply(resetPage) {
       if (resetPage !== false) st.page = 0;
       var f = u.readForm(form);
       KEYS.forEach(function (k) { if (f[k] !== undefined) st[k] = f[k]; });
+      var key = filterKey();
+      if (key !== memo.key) { sel.clear(); memo.key = key; lastPick = -1; }
       load();
     }
-    function hash(push) { u.syncHash('people', '', Object.assign({}, u.buildFilters(st), { tag: st.tag }, { tags: undefined }, u.pageHash(st)), push); }
+    function hash(push) { u.syncHash('people', '', Object.assign({}, u.buildFilters(st), u.tagsHash(st.tags, st.match), u.pageHash(st)), push); }
     // push: a new page (Previous, Next, rows per page) is a history entry; filters and sorting are not.
     function load(push) {
       var mine = ++seq;
       var filters = u.buildFilters(st);
       hash(push);
+      drawChips();
       head_(!!(st.from || st.to || st.fund));
-      put(body, u.skeleton(8, 6));
+      put(body, u.skeleton(8, 7));
       // Sorting, filters and search run on the server over every person; only this page comes back.
       S.people('list', Object.assign({}, filters, { limit: st.size, offset: st.page * st.size })).then(function (j) {
         if (mine !== seq) return;
         if (u.settlePage(st, j)) hash(false);
         totalRows = j.total;
+        if (sel.all) sel.total = j.total;
         fillTags(j);
         head_(j.ranged);
+        pageEmails = j.rows.map(function (p) { return p.email; });
         put(body, j.rows.length ? j.rows.map(function (p) {
-          var given = p.range_cents !== undefined ? p.range_cents : p.lifetime_cents;
-          return html`<tr data-href="#people/${enc(p.email)}"><td class="who-cell"><a href="#people/${enc(p.email)}">${p.name || p.email}</a>${p.name ? html`<span class="sub only-sm">${p.email}</span>` : ''}</td>
+          var given = p.range_cents !== undefined ? p.range_cents : p.lifetime_cents, on = sel.has(p.email);
+          return html`<tr data-href="#people/${enc(p.email)}"${on ? raw(' class="picked"') : ''}><td class="sel"><label class="pick"><input type="checkbox" data-pick="${p.email}"${on ? raw(' checked') : ''} aria-label="Select ${p.name || p.email}"></label></td><td class="who-cell"><a href="#people/${enc(p.email)}">${p.name || p.email}</a>${p.name ? html`<span class="sub only-sm">${p.email}</span>` : ''}</td>
             <td class="hide-sm">${p.email}</td><td class="hide-sm">${tagPills(p, 3)}</td><td class="num">${given ? u.money(given) : html`<span class="muted">$0.00</span>`}${p.active_monthly_cents ? html`<span class="sub">${u.money(p.active_monthly_cents)} a month</span>` : ''}</td>
             <td class="hide-sm nowrap">${p.last_gift_at ? u.day(p.last_gift_at) : html`<span class="muted">None</span>`}</td><td>${statusPill(p.member_status)}</td></tr>`;
-        }) : html`<tr><td colspan="6" class="empty">No one matches these filters.</td></tr>`);
+        }) : html`<tr><td colspan="7" class="empty">No one matches these filters.</td></tr>`);
         $('#pp-total').textContent = j.total.toLocaleString('en-US') + (j.total === 1 ? ' person' : ' people') + ' · ' + u.money0(j.ranged ? j.totals.range_cents : j.totals.lifetime_cents) + (j.ranged ? ' given in range' : ' given in all') +
           (j.totals.monthly_cents ? ' · ' + u.money0(j.totals.monthly_cents) + ' a month recurring' : '') + (st.first_from ? ' · first gift since ' + u.day(st.first_from + 'T12:00:00Z') : '');
         u.showPager($('#pp-pager'), st, j.total, 'People pages');
-      }, function (e) { if (mine === seq) { put(body, html`<tr><td colspan="6" class="empty">${S.errText(e)}</td></tr>`); put($('#pp-pager'), ''); } });
+        paintRows(); drawBulk();
+      }, function (e) { if (mine === seq) { put(body, html`<tr><td colspan="7" class="empty">${S.errText(e)}</td></tr>`); put($('#pp-pager'), ''); pageEmails = []; drawBulk(); } });
     }
+    // The tag choices, with how many people carry each. Filled once, and again after a bulk change adds or removes tags.
     function fillTags(j) {
-      if (tagsFilled) return;
-      tagsFilled = true;
-      var opts = (j.all_tags || []).concat(['Member: approved', 'Member: pending', 'Member: blocked'], j.staff_tags || []);
-      opts = opts.filter(function (v, i) { return opts.indexOf(v) === i; });
-      if (st.tag && opts.indexOf(st.tag) < 0) opts.push(st.tag);
-      put($('#pp-tag'), html`<option value="">Any tag</option>${opts.map(function (t) { return html`<option${t === st.tag ? raw(' selected') : ''}>${t}</option>`; })}`);
+      if (optsLoaded && !optsStale) return;
+      optsLoaded = true; optsStale = false;
+      options = j.tag_options || (j.all_tags || []).concat(['Member: approved', 'Member: pending', 'Member: blocked']).map(function (v) { return { value: v, count: null, auto: true }; })
+        .concat((j.staff_tags || []).map(function (v) { return { value: v, count: null, auto: false }; }));
+      tagCache = options.filter(function (x) { return !x.auto; });
+      // A tag from an older link ('Donor') becomes the server's word for it ('donor'); it matches the same people.
+      var canon = u.tagList(st.tags.map(function (t) { return u.canonTag(t, options); }));
+      var renamed = canon.join('\n') !== st.tags.join('\n');
+      st.tags = canon;
+      picker.setOptions(options); picker.set(st.tags); syncNative();
+      if (renamed) { memo.key = filterKey(); hash(false); drawChips(); }
     }
     S.ensureFunds().then(function (rows) {
       put($('#pp-fund'), html`<option value="">Any fund</option>${rows.map(function (f) { return html`<option value="${f.key}"${f.key === st.fund ? raw(' selected') : ''}>${f.label}</option>`; })}`);
     });
 
+    /* ---- picking rows: a box on each row, one in the header for the page, then "select all who match" ---- */
+    function paintRows() {
+      $$('input[data-pick]', body).forEach(function (c) { var on = sel.has(c.getAttribute('data-pick')); c.checked = on; c.closest('tr').classList.toggle('picked', on); });
+      var box = $('#pp-all'), s = sel.pageState(pageEmails);
+      if (box) { box.checked = s === 'all'; box.indeterminate = s === 'some'; box.disabled = !pageEmails.length; }
+    }
+    function drawBulk() {
+      var n = sel.count();
+      bulk.hidden = !n;
+      if (!n) { put(bulk, ''); return; }
+      var offer = !sel.all && pageEmails.length && sel.pageState(pageEmails) === 'all' && totalRows > pageEmails.length, left = sel.left().length;
+      put(bulk, html`<p class="bulk-n" tabindex="-1"><b>${fmt(n)}</b> selected${sel.all ? html`<span class="muted">: everyone who matches${left ? ', less ' + fmt(left) + ' unticked' : ''}</span>` : ''}</p>
+        <div class="bulk-a"><button type="button" class="btn sm" data-bulk="add">Add tags</button><button type="button" class="btn sm" data-bulk="remove">Remove tags</button><button type="button" class="btn sm" data-bulk="export">Export selected</button><button type="button" class="link" data-bulk="clear">Clear selection</button></div>
+        ${offer ? html`<p class="bulk-more">All ${fmt(pageEmails.length)} on this page are selected. <button type="button" class="link" data-bulk="all">Select all ${ppl(totalRows)} who match</button></p>` : ''}`);
+    }
+    body.addEventListener('click', function (e) {
+      var c = e.target.closest('input[data-pick]');
+      if (c) {
+        // Shift and click ticks or unticks every row between this one and the last one clicked.
+        var i = pageEmails.indexOf(c.getAttribute('data-pick'));
+        if (e.shiftKey && lastPick >= 0 && lastPick !== i && i >= 0) sel.setMany(pageEmails.slice(Math.min(lastPick, i), Math.max(lastPick, i) + 1), c.checked);
+        else sel.set(c.getAttribute('data-pick'), c.checked);
+        lastPick = i; paintRows(); drawBulk();
+        return;
+      }
+      if (e.target.closest('a, td.sel')) return;
+      var tr = e.target.closest('tr[data-href]'); if (tr) location.hash = tr.getAttribute('data-href');
+    });
+    head.addEventListener('click', function (e) {
+      if (e.target.id !== 'pp-all') return;
+      sel.setMany(pageEmails, e.target.checked); lastPick = -1; paintRows(); drawBulk();
+    });
+    bulk.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-bulk]');
+      if (!b) return;
+      var k = b.getAttribute('data-bulk');
+      if (k === 'clear') { sel.clear(); paintRows(); drawBulk(); $('#pp-all').focus(); }
+      else if (k === 'all') { sel.selectAll(totalRows); paintRows(); drawBulk(); $('.bulk-n', bulk).focus(); }
+      else if (k === 'export') exportSelected();
+      else bulkDialog(k, b);
+    });
+
+    // The addresses a bulk action covers. "Everyone who matches" is asked of the server when the action starts.
+    function targets() {
+      if (!sel.all) return Promise.resolve(sel.emails());
+      var left = sel.left();
+      return S.people('list', Object.assign({}, u.buildFilters(st), { format: 'emails' })).then(function (r) {
+        return r.emails.filter(function (x) { return left.indexOf(x) < 0; });
+      });
+    }
+    // Export selected: a CSV of exactly the people picked. Rows picked one by one are sent by address (with the
+    // date range and fund, so the "given in range" column matches the screen); "everyone who matches" is the filters.
+    function exportSelected() {
+      if (sel.all && !sel.left().length) { S.downloadCsv(function () { return S.people('list', Object.assign({}, u.buildFilters(st), { format: 'csv' }), true); }); return; }
+      S.downloadCsv(function () {
+        return targets().then(function (ids) {
+          var f = sel.all ? u.buildFilters(st) : u.buildFilters({ from: st.from, to: st.to, fund: st.fund, sort: st.sort, dir: st.dir });
+          return S.people('list', Object.assign({}, f, { emails: ids, format: 'csv' }), true);
+        });
+      });
+    }
+
+    // Add tags / Remove tags: a dialog with the tag picker. The change is sent 1,000 people at a time.
+    function bulkDialog(op, opener) {
+      var n = sel.count(), who = ppl(n), add = op === 'add';
+      var dlg = document.createElement('dialog');
+      dlg.className = 'dlg'; dlg.id = 'pp-dlg'; dlg.setAttribute('aria-labelledby', 'pp-dlg-h');
+      put(dlg, html`<div class="dlg-h"><h2 id="pp-dlg-h">${add ? 'Add tags to ' + who : 'Remove tags from ' + who}</h2></div>
+        <div class="dlg-b"><p class="small muted">${add ? 'Tick tags, or type a new one and press Enter. Donor, Member and the other tags set from the data cannot be added here.' : 'Tick the staff tags to take off. Tags set from the data cannot be removed here.'}</p><div class="dlg-pick"></div></div>
+        <div class="dlg-f"><p class="small dlg-msg" role="status" aria-live="polite"></p><button type="button" class="btn" data-dlg="cancel">Cancel</button><button type="button" class="btn primary" data-dlg="go" disabled></button></div>`);
+      el.appendChild(dlg);
+      var go = $('[data-dlg="go"]', dlg), msg = $('.dlg-msg', dlg), busy = false;
+      var pick = tagPicker({
+        id: 'pp-bp', inline: true, options: options.filter(function (x) { return !x.auto; }), allowNew: add, label: add ? 'Tags to add' : 'Tags to remove',
+        placeholder: add ? 'Search, or type a new tag' : 'Search tags', empty: add ? 'No staff tags yet. Type one to make it.' : 'No staff tags to remove yet.', onChange: label,
+      });
+      $('.dlg-pick', dlg).appendChild(pick.el);
+      function label(t) {
+        var many = t.length > u.BULK_TAGS_MAX;
+        go.disabled = busy || !t.length || many;
+        go.textContent = (add ? 'Add ' : 'Remove ') + (t.length ? t.length + (t.length === 1 ? ' tag' : ' tags') : 'tags') + (add ? ' to ' : ' from ') + who;
+        msg.textContent = many ? S.errText({ code: 'too_many_tags' }) : '';
+        msg.classList.toggle('msg-bad', many);
+      }
+      label([]);
+      dlg.addEventListener('close', function () { dlg.remove(); if (opener && opener.isConnected) opener.focus(); else if ($('#pp-all')) $('#pp-all').focus(); });
+      dlg.addEventListener('cancel', function (e) { if (busy) e.preventDefault(); });
+      dlg.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-dlg]');
+        if (!b || busy) return;
+        if (b.getAttribute('data-dlg') === 'cancel') { dlg.close(); return; }
+        run(pick.get());
+      });
+      function run(tags) {
+        busy = true; go.disabled = true; msg.classList.remove('msg-bad'); msg.textContent = 'Working…';
+        var done = 0, total = 0, sum = { op: op, tags: tags, people: 0, changed: 0, not_found: 0 };
+        targets().then(function (ids) {
+          if (!ids.length) throw Object.assign(new Error('no_people'), { code: 'no_people' });
+          total = ids.length;
+          var parts = u.chunks(ids, u.BULK_CHUNK), i = 0;
+          function next() {
+            if (i >= parts.length) return sum;
+            if (parts.length > 1) msg.textContent = 'Working: ' + fmt(done) + ' of ' + ppl(total) + ' done…';
+            return S.people('tags.bulk', { op: op, tags: tags, emails: parts[i++] }).then(function (r) {
+              done += r.people + r.not_found + (r.invalid || 0);
+              sum.tags = r.tags; sum.people += r.people; sum.changed += r.changed; sum.not_found += r.not_found + (r.invalid || 0);
+              return next();
+            });
+          }
+          return next();
+        }).then(function (s) {
+          busy = false; dlg.close();
+          S.toast(u.bulkSummary(s));
+          optsStale = true; load();
+        }, function (err) {
+          busy = false; label(pick.get());
+          msg.classList.add('msg-bad');
+          msg.textContent = (err && err.code === 'too_many_rows' ? 'More than 15,000 people match. Narrow the filters first.' : S.errText(err)) + (done ? ' ' + ppl(sum.changed) + ' were already changed before this.' : '');
+          if (done) { optsStale = true; load(); }
+        });
+      }
+      dlg.showModal();
+      pick.focus();
+    }
+
     form.addEventListener('submit', function (e) { e.preventDefault(); apply(); });
-    form.addEventListener('input', u.debounce(function (e) { if (e.target.type === 'search' || e.target.type === 'number') apply(); }, 350));
-    form.addEventListener('change', function (e) { if (e.target.type !== 'search' && e.target.type !== 'number') apply(); });
-    $('#pp-clear').addEventListener('click', function () { form.reset(); KEYS.forEach(function (k) { st[k] = ''; }); st.sort = ''; st.dir = 'desc'; $$('select', form).forEach(function (s) { s.value = ''; }); apply(); });
+    form.addEventListener('input', u.debounce(function (e) { if (e.target.closest('[data-tp]')) return; if (e.target.type === 'search' || e.target.type === 'number') apply(); }, 350));
+    form.addEventListener('change', function (e) {
+      if (e.target === native) { st.tags = $$('option', native).filter(function (x) { return x.selected; }).map(function (x) { return x.value; }); picker.set(st.tags); apply(); return; }
+      if (e.target.name === 'pp-match') { st.match = e.target.value === 'all' ? 'all' : 'any'; apply(); var r = $('input[name="pp-match"]:checked', chips); if (r) r.focus(); return; }
+      if (e.target.closest('[data-tp]')) return;
+      if (e.target.type !== 'search' && e.target.type !== 'number') apply();
+    });
+    $('#pp-clear').addEventListener('click', function () {
+      form.reset(); KEYS.forEach(function (k) { st[k] = ''; }); st.sort = ''; st.dir = 'desc'; st.tags = []; st.match = u.TAG_MATCH_DEFAULT;
+      $$('select:not([multiple])', form).forEach(function (s) { s.value = ''; }); picker.set([]); syncNative(); apply();
+    });
     // The CSV holds everyone who matches the filters, not just this page.
     $('#pp-csv').addEventListener('click', function () { S.downloadCsv(function () { return S.people('list', Object.assign({}, u.buildFilters(st), { format: 'csv' }), true); }); });
     u.bindSort(head, st, { name: 'asc', email: 'asc', tags: 'asc', status: 'asc', lifetime: 'desc', range: 'desc', last_gift: 'desc' }, load);
     u.bindPager($('#pp-pager'), st, load);
-    body.addEventListener('click', function (e) { if (e.target.closest('a')) return; var tr = e.target.closest('tr[data-href]'); if (tr) location.hash = tr.getAttribute('data-href'); });
     if (!st.sort) { st.sort = 'lifetime'; st.dir = 'desc'; }
     load();
   });
@@ -191,8 +530,9 @@
               <dl class="kv"><dt>Email</dt><dd><a href="mailto:${p.email}">${p.email}</a></dd><dt>Phone</dt><dd>${p.phone || d0.phone || html`<span class="muted">Not given</span>`}</dd>
                 <dt>Alerts</dt><dd>${p.alerts_opt_in ? 'Opted in' : html`<span class="muted">No</span>`}</dd><dt>Newsletter</dt><dd>${j.newsletter.length ? j.newsletter.map(function (n) { return n.status; }).join(', ') : html`<span class="muted">Not subscribed</span>`}</dd>
                 <dt>Member</dt><dd>${statusPill(ms)} ${memberActions}</dd></dl></section>
-            <section class="panel"><h2>Tags</h2><div class="panel-b"><div class="tags">${(p.staff_tags || []).length ? staffTags : html`<span class="muted">No tags of your own yet.</span>`}</div>
-              <form class="inline" id="tag-form"><input type="text" name="tag" maxlength="40" placeholder="Add a tag, for example Board contact" aria-label="New tag"><button class="btn sm primary" type="submit">Add</button></form></div></section>
+            <section class="panel" id="pf-tags-panel"><h2 id="pf-tags-h">Tags</h2><div class="panel-b"><div class="tags" id="pf-tags">${(p.staff_tags || []).length ? staffTags : html`<span class="muted">No tags of your own yet.</span>`}</div>
+              <div class="pf-tagpick" id="pf-tagpick"></div>
+              <p class="small muted" style="margin-top:8px;">Pick tags others use, or type a new one. Donor, Member and the other tags at the top are set from the data.</p></div></section>
             <section class="panel"><h2>Notes</h2><div class="panel-b"><form id="note-form"><textarea name="note" rows="5" maxlength="8000" aria-label="Note about this person">${p.note}</textarea>
               <div class="inline"><button class="btn sm primary" type="submit">Save note</button><span class="small muted">Only staff see this.</span></div></form></div></section>
             <section class="panel"><h2>Same person, different email?</h2><div class="panel-b">
@@ -201,6 +541,43 @@
               <form class="inline" id="merge-form"><input type="email" name="other" placeholder="other@example.com" aria-label="The other email address" required><button class="btn sm" type="submit">Join into this profile</button></form></div></section>
           </div>
         </div>`);
+      tagEditor(p);
+    }
+
+    /* ---- the tag editor (lane X): tick tags others use, untick to take one off, or type a new one, then Save ---- */
+    function tagEditor(p) {
+      var box = $('#pf-tagpick', el), mine = (p.staff_tags || []).slice();
+      if (!box) return;
+      var asOptions = function (list) { return list.map(function (t) { return { value: t, count: null, auto: false }; }); };
+      var pick = tagPicker({
+        id: 'pf-tp', options: tagCache || asOptions(mine), selected: mine, allowNew: true, foot: 'save', label: 'Staff tags for this person',
+        placeholder: 'Search, or type a new tag', empty: 'No staff tags yet. Type one to make it.', buttonText: function () { return mine.length ? 'Add or remove tags' : 'Add tags'; },
+        // The suggestions: every staff tag in use, fetched each time the list opens so a tag made elsewhere shows up.
+        onOpen: function (api) {
+          S.people('tags.list', {}).then(function (r) { tagCache = r.tags || []; if (box.isConnected) api.setOptions(tagCache); }, function () { /* keep what is there */ });
+        },
+        onSave: function (next) {
+          var has = function (list, t) { return list.some(function (x) { return low(x) === low(t); }); };
+          var add = next.filter(function (t) { return !has(mine, t); }), rm = mine.filter(function (t) { return !has(next, t); });
+          if (!add.length && !rm.length) { pick.close(true); return; }
+          if (add.length > u.BULK_TAGS_MAX || rm.length > u.BULK_TAGS_MAX) { say(S.errText({ code: 'too_many_tags' }), true); return; }
+          $$('[data-tp-save],[data-tp-cancel]', box).forEach(function (b) { b.disabled = true; });
+          var one = function (op, tags) { return tags.length ? S.people('tags.bulk', { op: op, tags: tags, emails: [email] }) : null; };
+          Promise.resolve(one('add', add)).then(function () { return one('remove', rm); }).then(function () {
+            tagCache = null;
+            pick.close(false);
+            var words = [];
+            if (add.length) words.push('added ' + add.map(u.tagLabel).join(', '));
+            if (rm.length) words.push('removed ' + rm.map(u.tagLabel).join(', '));
+            say('Tags saved: ' + words.join('; ') + '.');
+            return again().then(function () { var b = $('#pf-tp-btn', el); if (b) b.focus(); });
+          }, function (err) {
+            say(S.errText(err), true);
+            $$('[data-tp-save],[data-tp-cancel]', box).forEach(function (b) { b.disabled = false; });
+          });
+        },
+      });
+      box.appendChild(pick.el);
     }
 
     /* ---- gifts and emails: the 10 most recent, then "Show all" a page at a time ---- */
@@ -300,10 +677,7 @@
     el.addEventListener('submit', function (e) {
       e.preventDefault();
       var f = e.target;
-      if (f.id === 'tag-form') {
-        var tag = f.elements.tag.value.trim(); if (!tag) return;
-        S.people('tag.add', { email: email, tag: tag }).then(again, function (err) { say(S.errText(err), true); });
-      } else if (f.id === 'note-form') {
+      if (f.id === 'note-form') {
         S.people('note.save', { email: email, note: f.elements.note.value }).then(function () { say('Note saved.'); }, function (err) { say(S.errText(err), true); });
       } else if (f.id === 'merge-form') {
         var other = f.elements.other.value.trim();

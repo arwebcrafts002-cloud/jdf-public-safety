@@ -41,14 +41,100 @@
     return parts.join(' ');
   }
 
-  // Form fields to the request the People list expects: blank fields are left out, a tag filter becomes a list.
+  /* ---------- tags (lane X): multi-select filter, bulk tagging, the profile tag editor ---------- */
+  // With two or more tags chosen, the list shows people with ANY of them unless staff switch to ALL.
+  var TAG_MATCH_DEFAULT = 'any';
+  var BULK_CHUNK = 1000;   // people per bulk call; the server refuses more
+  var BULK_TAGS_MAX = 10;  // tags per bulk call, the same limit as the server
+  // The tags set from the data. The server names them in lower case ('donor'); these are the words staff see.
+  var AUTO_TAGS = ['donor', 'monthly donor', 'founders club', 'member', 'class attendee', 'newsletter', 'alerts opt-in'];
+  var TAG_LABELS = { donor: 'Donor', 'monthly donor': 'Monthly donor', 'founders club': 'Founders Club', member: 'Member (any status)', 'class attendee': 'Class attendee', newsletter: 'Newsletter', 'alerts opt-in': 'Alerts opt-in' };
+  var tagLabel = function (v) { return TAG_LABELS[String(v)] || String(v); };
+  var low = function (v) { return String(v == null ? '' : v).trim().toLowerCase(); };
+  // A tag list from an array or from 'a,b' (the address-bar form): trimmed, no blanks, one of each (letter case ignored).
+  function tagList(v) {
+    var a = Array.isArray(v) ? v : (v == null || v === '' ? [] : String(v).split(','));
+    var seen = {}, out = [];
+    a.forEach(function (t) { t = String(t == null ? '' : t).trim(); if (t && !seen[low(t)]) { seen[low(t)] = 1; out.push(t); } });
+    return out;
+  }
+  // The tag filter from the address bar: tags=a,b and match=all, plus the older single tag=Donor (Dashboard links, bookmarks).
+  function readTags(q) {
+    q = q || {};
+    var m = q.match === 'all' || q.match === 'any' ? q.match : TAG_MATCH_DEFAULT;
+    return { tags: tagList(tagList(q.tags).concat(tagList(q.tag))), match: m };
+  }
+  // ...and back: defaults are left out so the address stays short.
+  function tagsHash(tags, match) {
+    var t = tagList(tags);
+    return { tag: '', tags: t.join(','), match: t.length && match && match !== TAG_MATCH_DEFAULT ? match : '' };
+  }
+  // The same cleaning the server does (api/admin-people.js cleanTag), so the picker shows what will be saved.
+  function cleanTagText(v) {
+    return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>"\\,()]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+  }
+  // Tags made from the data (Donor, Member: approved, Founders Club #3) cannot be added by hand.
+  function isAutoTag(v) { return AUTO_TAGS.indexOf(low(v).split(':')[0].replace(/ #.*$/, '')) >= 0; }
+  // What the tag picker lists for a search: options whose words contain the search, and (when new tags are allowed)
+  // a "new tag" choice when the cleaned search is not already a tag. options: [{ value, count, auto }].
+  function pickerItems(options, query, allowNew) {
+    var qq = low(query), items = (options || []).filter(function (o) { return !qq || low(tagLabel(o.value)).indexOf(qq) >= 0 || low(o.value).indexOf(qq) >= 0; });
+    var make = allowNew ? cleanTagText(query) : '';
+    var exists = make && (options || []).some(function (o) { return low(o.value) === low(make) || low(tagLabel(o.value)) === low(make); });
+    return { items: items, create: make && !exists && !isAutoTag(make) ? make : '', automatic: !!(make && !exists && isAutoTag(make)) };
+  }
+  // Use the spelling of a tag that already exists ("board contact" becomes "Board contact").
+  function canonTag(v, options) {
+    var hit = (options || []).filter(function (o) { return low(o.value) === low(v) || low(tagLabel(o.value)) === low(v); })[0];
+    return hit ? hit.value : v;
+  }
+  function chunks(list, n) { var out = []; for (var i = 0; i < list.length; i += n) out.push(list.slice(i, i + n)); return out; }
+
+  // Rows picked for a bulk action. Either single rows (on any page), or "every person that matches the filters"
+  // (all: true, with `except` holding rows unticked since). total is the number that matched when chosen.
+  function makeSelection() {
+    var s = { all: false, total: 0, picked: {}, except: {} };
+    s.has = function (e) { return s.all ? !s.except[e] : !!s.picked[e]; };
+    s.set = function (e, on) {
+      if (s.all) { if (on) delete s.except[e]; else s.except[e] = 1; }
+      else if (on) s.picked[e] = 1; else delete s.picked[e];
+    };
+    s.setMany = function (list, on) { list.forEach(function (e) { s.set(e, on); }); };
+    s.selectAll = function (total) { s.all = true; s.total = Math.max(0, Number(total) || 0); s.picked = {}; s.except = {}; };
+    s.clear = function () { s.all = false; s.total = 0; s.picked = {}; s.except = {}; };
+    s.count = function () { return s.all ? Math.max(0, s.total - Object.keys(s.except).length) : Object.keys(s.picked).length; };
+    s.emails = function () { return Object.keys(s.all ? {} : s.picked); };
+    s.left = function () { return Object.keys(s.except); };
+    // The box in the header: 'all' when every row on the page is picked, 'some', or 'none'.
+    s.pageState = function (list) {
+      var n = list.filter(s.has).length;
+      return !list.length || !n ? 'none' : n === list.length ? 'all' : 'some';
+    };
+    return s;
+  }
+  // What a finished bulk change says. r adds up the answers of every call: { op, tags, people, changed, not_found }.
+  function bulkSummary(r) {
+    var n = function (x) { return Number(x || 0).toLocaleString('en-US'); }, ppl = function (x) { return n(x) + (x === 1 ? ' person' : ' people'); };
+    var names = r.tags.map(tagLabel), list = names.length < 3 ? names.join(' and ') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+    var them = names.length === 1 ? 'it' : 'them', rest = Math.max(0, (r.people || 0) - (r.changed || 0));
+    var text = r.op === 'add'
+      ? 'Added ' + list + ' to ' + ppl(r.changed) + '.' + (rest ? ' ' + ppl(rest) + ' already had ' + them + '.' : '')
+      : 'Removed ' + list + ' from ' + ppl(r.changed) + '.' + (rest ? ' ' + ppl(rest) + ' did not have ' + them + '.' : '');
+    if (r.not_found) text += ' ' + ppl(r.not_found) + ' could not be found. Reload the list.';
+    return text;
+  }
+
+  // Form fields to the request the People list expects: blank fields are left out, the tag filter becomes a list
+  // (tags, or the older single tag), and with two or more tags the match ('any' or 'all') is always sent.
   function buildFilters(fields) {
     var out = {};
     ['q', 'fund', 'status', 'amount_min', 'amount_max', 'from', 'to', 'first_from', 'sort', 'dir'].forEach(function (k) {
       var v = fields[k] == null ? '' : String(fields[k]).trim();
       if (v !== '') out[k] = v;
     });
-    if (fields.tag) out.tags = [String(fields.tag)];
+    var tags = tagList(tagList(fields.tags).concat(tagList(fields.tag)));
+    if (tags.length) out.tags = tags;
+    if (tags.length > 1) out.match = fields.match === 'all' || fields.match === 'any' ? fields.match : TAG_MATCH_DEFAULT;
     return out;
   }
 
@@ -175,8 +261,10 @@
     return true;
   }
 
-  var util = { rangeFor: rangeFor, emailSummary: emailSummary, buildFilters: buildFilters, tagKind: tagKind, parseHash: parseHash, buildHash: buildHash, nextSort: nextSort, niceMax: niceMax, chartLayout: chartLayout, compactMoney: compactMoney,
-    PAGE_SIZES: PAGE_SIZES, PAGE_SIZE: PAGE_SIZE, readPage: readPage, pageHash: pageHash, pageInfo: pageInfo, resizePage: resizePage, pageEvent: pageEvent, settlePage: settlePage };
+  var tagsU = { TAG_MATCH_DEFAULT: TAG_MATCH_DEFAULT, BULK_CHUNK: BULK_CHUNK, BULK_TAGS_MAX: BULK_TAGS_MAX, AUTO_TAGS: AUTO_TAGS, tagLabel: tagLabel, tagList: tagList, readTags: readTags, tagsHash: tagsHash, cleanTagText: cleanTagText,
+    isAutoTag: isAutoTag, pickerItems: pickerItems, canonTag: canonTag, chunks: chunks, makeSelection: makeSelection, bulkSummary: bulkSummary };
+  var util = Object.assign({ rangeFor: rangeFor, emailSummary: emailSummary, buildFilters: buildFilters, tagKind: tagKind, parseHash: parseHash, buildHash: buildHash, nextSort: nextSort, niceMax: niceMax, chartLayout: chartLayout, compactMoney: compactMoney,
+    PAGE_SIZES: PAGE_SIZES, PAGE_SIZE: PAGE_SIZE, readPage: readPage, pageHash: pageHash, pageInfo: pageInfo, resizePage: resizePage, pageEvent: pageEvent, settlePage: settlePage }, tagsU);
   if (typeof module === 'object' && module.exports) { module.exports = util; return; }
 
   /* ---------- page setup ---------- */
@@ -261,6 +349,8 @@
     email_not_configured: 'Email is not set up on the server, so nothing was sent.', bad_email: 'That is not a valid email address.', same_person: 'Those are the same person already.',
     bad_tag: 'Type a tag of up to 40 characters.', tag_is_automatic: 'That tag is set automatically from the data. Choose a different name.', bad_hours: 'Enter a whole number of hours from 1 to 336.',
     square_not_configured: 'The server has no Square access token set.',
+    too_many_tags: 'Choose up to 10 tags at a time.', no_people: 'Select at least one person first.',
+    too_many_people: 'A bulk change can cover up to 1,000 people at a time. Reload the page and try again.',
   };
   var FIELD = {
     type: 'class type', date: 'date and start time', length: 'length', capacity: 'seats (1 to 500)', price: 'price',
@@ -530,12 +620,12 @@
     register: register, registerTab: registerTab, tabFn: function (route, sub) { return tabsFn[route + '/' + sub]; },
     call: call, people: people, post: post, getMe: function () { return S.me; }, setRevealHours: function (h) { if (S.me) S.me.reveal_hours = h; }, errText: errText, toast: toast, downloadCsv: downloadCsv, refreshBadges: refreshBadges, loadStats: loadStats,
     ensureFunds: ensureFunds, fundName: fundName, fundLabels: fundLabels, openEmailPreview: openEmailPreview, demo: DEMO,
-    u: {
+    u: Object.assign({
       esc: esc, raw: raw, html: html, put: put, $: $, $$: $$, enc: enc, day: day, when: when, shortDay: shortDay, money: money, money0: money0, laToday: laToday, pill: pill, personLink: personLink,
       th: th, bindSort: bindSort, tabsBar: tabsBar, pager: pager, showPager: showPager, bindPager: bindPager, skeleton: skeleton, syncHash: syncHash, debounce: debounce, readForm: readForm,
       rangeFor: rangeFor, emailSummary: emailSummary, buildFilters: buildFilters, tagKind: tagKind, nextSort: nextSort, ERR: ERR,
       PAGE_SIZES: PAGE_SIZES, PAGE_SIZE: PAGE_SIZE, readPage: readPage, pageHash: pageHash, pageInfo: pageInfo, pageEvent: pageEvent, settlePage: settlePage,
-    },
+    }, tagsU),
   };
 
   function start() {
