@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Lane P: write the shared public header, footer and head links once, apply to every public page.
+Public pages = every *.html in the repo root except admin*.html, account.html, trainings.html.
+Idempotent. Run from the repo root:  python3 tools/apply-shell.py [--check]
+"""
+import glob, os, re, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SKIP = ('account.html', 'trainings.html')
+
+def chev():
+    return '<svg class="dropdown-chevron" width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+
+MENU = [
+    ('link', 'Home', 'index.html'),
+    ('drop', 'About', [
+        ('About', 'about.html', 'Who we are and who we serve'),
+        ('911 Comes First', 'operational-procedures.html', 'How JDF escalates to 911 and LAPD'),
+        ('Operational Models', 'operational-models.html', 'How community response is organized'),
+        ('Advisory Board', 'advisory-board.html', 'Professional guidance and oversight'),
+        ('Technology', 'technology.html', 'Dispatch, intel and early warning'),
+    ]),
+    ('drop', 'Programs', [
+        ('Programs', 'programs.html', 'Everything JDF runs for the community'),
+        ('Classes &amp; Training', 'training.html', 'Preparedness and self-defense classes'),
+        ('Community &amp; Partners', 'community-network.html', 'Synagogues, schools and partners'),
+    ]),
+    ('drop', 'Get Involved', [
+        ('Donate', 'donate.html', 'Fund patrols, training and equipment'),
+        ('Founders Club', 'founders.html', 'Twenty founding seats'),
+        ('Merch', 'merch.html', 'Supporter shirts, hats and more'),
+        ('Report a Concern', 'report-concern.html', 'Tell us what you saw'),
+    ]),
+    ('link', 'Contact', 'contact.html'),
+]
+
+def header(p):
+    out = []
+    out.append(f'''<a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container">
+      <div class="navbar">
+        <a href="{p}index.html" class="brand" aria-label="JDF Public Safety, home">
+          <img src="{p}images/icon-shield.png" alt="JDF Public Safety" class="brand-logo" width="72" height="72">
+        </a>
+
+        <nav class="main-nav" aria-label="Main navigation">''')
+    for i, m in enumerate(MENU):
+        if m[0] == 'link':
+            out.append(f'          <a href="{p}{m[2]}" class="nav-item">{m[1]}</a>')
+        else:
+            out.append(f'''          <div class="nav-dropdown">
+            <button class="dropdown-toggle" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="menu-{i}">
+              <span>{m[1]}</span>
+              {chev()}
+            </button>
+            <div class="dropdown-menu" id="menu-{i}">''')
+            for t, h, d in m[2]:
+                out.append(f'''              <a href="{p}{h}" class="dropdown-link"><span class="dropdown-title">{t}</span><span class="dropdown-desc">{d}</span></a>''')
+            out.append('            </div>\n          </div>')
+    out.append(f'''        </nav>
+
+        <div class="nav-right">
+          <a href="tel:911" class="nav-911" aria-label="Emergency? Call 911"><b>911</b><span>Emergency? Call 911</span></a>
+          <a href="{p}account.html" class="nav-signin">Sign in</a>
+          <a href="{p}donate.html" class="top-cta">Donate</a>
+        </div>
+
+        <button class="hamburger" type="button" aria-label="Toggle menu" aria-expanded="false" aria-controls="mobile-nav">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+
+    <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation">
+      <a href="tel:911" class="mobile-911">Emergency: Call 911</a>
+      <div class="mobile-nav-group">
+        <a href="{p}index.html">Home</a>
+        <a href="{p}contact.html">Contact</a>
+      </div>''')
+    for m in MENU:
+        if m[0] == 'drop':
+            out.append(f'      <div class="mobile-nav-category">{m[1]}</div>\n      <div class="mobile-nav-group">')
+            for t, h, d in m[2]:
+                out.append(f'        <a href="{p}{h}">{t}</a>')
+            out.append('      </div>')
+    out.append(f'''      <div class="mobile-nav-cta">
+        <a href="{p}donate.html" class="top-cta">Donate</a>
+        <a href="{p}account.html" class="mobile-signin">Sign in or create account</a>
+      </div>
+    </nav>
+  </header>
+''')
+    return '\n'.join(out)
+
+def footer(p):
+    return f'''<footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <div class="footer-brand">
+          <a href="{p}index.html" aria-label="JDF Public Safety, home"><img src="{p}images/icon-shield.png" alt="JDF Public Safety" class="footer-logo" width="72" height="72" loading="lazy"></a>
+          <div class="footer-brand-text">
+            <strong>JDF Public Safety</strong>
+            <p>A public safety nonprofit serving Pico-Robertson and Beverlywood, Los Angeles.</p>
+            <p><a href="tel:2132600061">(213) 260-0061</a> &middot; <a href="mailto:info@lajdf.com">info@lajdf.com</a></p>
+          </div>
+        </div>
+        <nav class="footer-cols" aria-label="Footer">
+          <div class="footer-col">
+            <h4>About</h4>
+            <a href="{p}about.html">About</a>
+            <a href="{p}operational-procedures.html">911 Comes First</a>
+            <a href="{p}operational-models.html">Operational Models</a>
+            <a href="{p}advisory-board.html">Advisory Board</a>
+            <a href="{p}technology.html">Technology</a>
+          </div>
+          <div class="footer-col">
+            <h4>Programs</h4>
+            <a href="{p}programs.html">Programs</a>
+            <a href="{p}training.html">Classes &amp; Training</a>
+            <a href="{p}community-network.html">Community &amp; Partners</a>
+            <a href="{p}report-concern.html">Report a Concern</a>
+          </div>
+          <div class="footer-col">
+            <h4>Get involved</h4>
+            <a href="{p}donate.html">Donate</a>
+            <a href="{p}founders.html">Founders Club</a>
+            <a href="{p}merch.html">Merch</a>
+            <a href="{p}contact.html">Contact</a>
+            <a href="{p}account.html">Sign in</a>
+          </div>
+        </nav>
+      </div>
+      <div class="smallprint">
+        <span>In an emergency, call <a href="tel:911">911</a> first.</span>
+        <span>Armed response by KD Security, PPO# 120677</span>
+        <span>&copy; 2026 JDF Public Safety</span>
+      </div>
+    </div>
+  </footer>'''
+
+def public_pages():
+    for f in sorted(glob.glob(os.path.join(ROOT, '*.html'))):
+        b = os.path.basename(f)
+        if b.startswith('admin') or b in SKIP:
+            continue
+        yield f
+
+def apply(f):
+    b = os.path.basename(f)
+    p = '/' if b == '404.html' else ''
+    h = open(f, encoding='utf-8').read()
+    # head: shell stylesheet last among head stylesheets, after the other css links
+    h = re.sub(r'[ \t]*<link rel="stylesheet" href="/?css/site-shell\.css[^"]*">\n', '', h)
+    head_end = h.index('</head>')
+    head = h[:head_end]
+    last = list(re.finditer(r'[ \t]*<link rel="stylesheet" href="[^"]+">\n', head))[-1]
+    h = h[:last.end()] + f'  <link rel="stylesheet" href="{p}css/site-shell.css?v=1">\n' + h[last.end():]
+    # header
+    s = h.index('<a class="skip-link"')
+    e = h.index('</header>') + len('</header>')
+    h = h[:s] + header(p).rstrip() + h[e:]
+    # footer
+    s = h.index('<footer class="site-footer">')
+    e = h.index('</footer>') + len('</footer>')
+    h = h[:s] + footer(p) + h[e:]
+    # ticker (moving bar) removed from page bodies
+    h = re.sub(r'[ \t]*<!-- =+ TICKER =+ -->\n', '', h)
+    h = re.sub(r'[ \t]*<div class="x-ticker"[^>]*>\s*<div class="x-ticker-track">.*?</div>\s*</div>\n\n?', '', h, flags=re.S)
+    return h
+
+if __name__ == '__main__':
+    check = '--check' in sys.argv
+    bad = 0
+    for f in public_pages():
+        new = apply(f)
+        old = open(f, encoding='utf-8').read()
+        if new != old:
+            if check:
+                bad += 1; print('would change', os.path.basename(f))
+            else:
+                open(f, 'w', encoding='utf-8').write(new); print('updated', os.path.basename(f))
+    sys.exit(1 if bad else 0)
