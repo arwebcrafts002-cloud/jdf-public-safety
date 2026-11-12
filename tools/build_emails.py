@@ -7,7 +7,7 @@ os.makedirs(OUT, exist_ok=True)
 
 NAVY, GOLD, INK, MUTE, BG, LINE, CREAM = "#0b1329", "#d97706", "#1e293b", "#5b6577", "#eef1f6", "#e2e8f0", "#fff7ea"
 FONT = "Arial, Helvetica, sans-serif"
-LOGO = "https://jdf-safety.vercel.app/images/jdf-official-badge.png"
+LOGO = "https://www.lajdf.com/images/logo.png"
 HOTLINE = "(213) 260-0061"
 MAIL = "info@lajdf.com"
 
