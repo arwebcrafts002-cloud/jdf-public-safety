@@ -7,7 +7,6 @@
   'use strict';
   if (typeof window === 'undefined' || !window.JDFStaff) return;
   var S = window.JDFStaff, u = S.u, html = u.html, raw = u.raw, put = u.put, $ = u.$, $$ = u.$$, enc = u.enc;
-  var PAGE = 100;
   var TABS = [['', 'All gifts'], ['founders', 'Founders seats'], ['statements', 'Year-end statements']];
   var KEYS = ['from', 'to', 'fund', 'frequency', 'status', 'source', 'q'];
   var STATUS = [['all', 'Any status'], ['counted', 'Counted (completed)'], ['refunded', 'Refunded (any part)'], ['failed', 'Failed'], ['pending', 'Pending'], ['canceled', 'Canceled']];
@@ -21,8 +20,8 @@
       if (fn) fn($('#tab-body'), ctx);
       return;
     }
-    var q = ctx.q;
-    var st = { page: 0, sort: q.sort || 'paid_at', dir: q.dir || 'desc' };
+    var q = ctx.q, pg = u.readPage(q);
+    var st = { page: pg.page, size: pg.size, sort: q.sort || 'paid_at', dir: q.dir || 'desc' };
     KEYS.forEach(function (k) { st[k] = q[k] || ''; });
     if (!st.status) st.status = 'all';
     var seq = 0;
@@ -67,13 +66,19 @@
       o.sort = st.sort; o.dir = st.dir;
       return o;
     }
-    function load() {
+    function hash(push) {
+      var plain = st.sort === 'paid_at' && st.dir === 'desc';
+      u.syncHash('donations', '', Object.assign({}, params(), { status: st.status === 'all' ? '' : st.status, sort: plain ? '' : st.sort, dir: plain ? '' : st.dir }, u.pageHash(st)), push);
+    }
+    // push: a new page is a history entry. Sorting, filters and totals run on the server over every gift.
+    function load(push) {
       var mine = ++seq;
-      u.syncHash('donations', '', Object.assign({}, params(), { status: st.status === 'all' ? '' : st.status, sort: st.sort === 'paid_at' && st.dir === 'desc' ? '' : st.sort, dir: st.sort === 'paid_at' && st.dir === 'desc' ? '' : st.dir }));
+      hash(push);
       head_(); markQuick();
       put(body, u.skeleton(8, 7));
-      S.call('donations.list', Object.assign(params(), { limit: PAGE, offset: st.page * PAGE })).then(function (r) {
+      S.call('donations.list', Object.assign(params(), { limit: st.size, offset: st.page * st.size })).then(function (r) {
         if (mine !== seq) return;
+        if (u.settlePage(st, r)) hash(false);
         var t = r.totals;
         put($('#dn-totals'), [['Gifts counted', t.count.toLocaleString('en-US'), ''], ['Gross', u.money(t.gross_cents), ''], ['Refunded', u.money(t.refunded_cents), ''], ['Net', u.money(t.net_cents), '']]
           .map(function (x) { return html`<div class="stat"><div class="k">${x[0]}</div><div class="v">${x[1]}</div></div>`; }));
@@ -97,8 +102,8 @@
         var note = 'Totals count completed payments only and subtract refunds. Dates are Los Angeles time.';
         if ((r.missing_columns || []).indexOf('fund') >= 0) note += ' Gifts do not record a fund yet, so every gift shows as "Not recorded" until the donation database update is applied.';
         $('#dn-note').textContent = note;
-        put($('#dn-pager'), u.pager(st, r.total, PAGE));
-      }, function (e) { if (mine === seq) { put(body, html`<tr><td colspan="7" class="empty">${S.errText(e)}</td></tr>`); put($('#dn-totals'), ''); } });
+        u.showPager($('#dn-pager'), st, r.total, 'Donation pages');
+      }, function (e) { if (mine === seq) { put(body, html`<tr><td colspan="7" class="empty">${S.errText(e)}</td></tr>`); put($('#dn-totals'), ''); put($('#dn-pager'), ''); } });
     }
     function apply() { st.page = 0; var f = u.readForm(form); KEYS.forEach(function (k) { if (f[k] !== undefined) st[k] = f[k]; }); load(); }
 
@@ -108,6 +113,7 @@
     $$('[data-range]', form).forEach(function (b) {
       b.addEventListener('click', function () { var r = u.rangeFor(b.getAttribute('data-range'), u.laToday()); form.elements.namedItem('from').value = r.from; form.elements.namedItem('to').value = r.to; apply(); });
     });
+    // The CSV holds every gift that matches the filters, not just this page.
     $('#dn-csv').addEventListener('click', function () { S.downloadCsv(function () { return S.call('donations.list', Object.assign(params(), { format: 'csv' }), true); }); });
     u.bindSort(head, st, { paid_at: 'desc', amount: 'desc', donor: 'asc', fund: 'asc', frequency: 'asc', status: 'asc', source: 'asc' }, load);
     u.bindPager($('#dn-pager'), st, load);
@@ -116,22 +122,38 @@
   });
 
   /* ------------------------------------------------------------ Founders seats to review */
-  S.registerTab('donations', 'founders', function (box) {
+  S.registerTab('donations', 'founders', function (box, ctx) {
+    var q = (ctx && ctx.q) || {}, pg = u.readPage(q), seq = 0;
+    var st = { page: pg.page, size: pg.size, sort: q.sort || 'seat', dir: q.dir || (q.sort ? 'desc' : 'asc') };
     put(box, html`<div class="panel"><h2>Founders seats to review <span class="small muted" style="font-weight:400" id="fs-total"></span></h2>
       <p class="small muted" style="padding:10px 14px 0;">A refund does not free a Founders seat on its own. These seats belong to gifts that were fully refunded. Release one only when you have decided it should go back to the open pool.</p>
-      <div class="tbl-wrap" style="border:0"><table class="tbl"><thead><tr><th>Seat</th><th>Donor</th><th class="num">Amount</th><th>Refunded on</th><th></th></tr></thead><tbody id="fs-rows"></tbody></table></div></div>`);
-    var body = $('#fs-rows');
-    function load() {
+      <div class="tbl-wrap" style="border:0"><table class="tbl"><thead id="fs-head"></thead><tbody id="fs-rows"></tbody></table></div><div id="fs-pager"></div></div>`);
+    var body = $('#fs-rows'), head = $('#fs-head');
+    function hash(push) {
+      var plain = st.sort === 'seat' && st.dir === 'asc';
+      u.syncHash('donations', 'founders', Object.assign({ sort: plain ? '' : st.sort, dir: plain ? '' : st.dir }, u.pageHash(st)), push);
+    }
+    // Sorted and paged on the server over every seat waiting for review.
+    function load(push) {
+      var mine = ++seq;
+      hash(push);
+      put(head, html`<tr>${u.th('Seat', 'seat', st, '')}${u.th('Donor', 'donor', st, '')}${u.th('Amount', 'amount', st, 'num')}${u.th('Refunded on', 'refunded_at', st, '')}<th></th></tr>`);
       put(body, u.skeleton(3, 5));
-      S.call('founders.review').then(function (r) {
-        $('#fs-total').textContent = r.seats.length + (r.seats.length === 1 ? ' seat' : ' seats');
+      S.call('founders.review', { sort: st.sort, dir: st.dir, limit: st.size, offset: st.page * st.size }).then(function (r) {
+        if (mine !== seq) return;
+        if (u.settlePage(st, r)) hash(false);
+        var total = typeof r.total === 'number' ? r.total : r.seats.length;
+        $('#fs-total').textContent = total + (total === 1 ? ' seat' : ' seats');
+        u.showPager($('#fs-pager'), st, total, 'Founders seat pages');
         put(body, r.seats.length ? r.seats.map(function (x) {
           return html`<tr><td><b>No. ${x.founder_number}</b></td><td class="who-cell">${u.personLink(x.donor_email, x.donor_name || x.donor_email)}<span class="sub">${x.donor_name ? x.donor_email : ''}</span></td>
             <td class="num">${u.money(x.amount_cents)}<span class="sub">refunded ${u.money(x.refunded_cents)}</span></td><td>${x.refunded_at ? u.day(x.refunded_at) : html`<span class="muted">Not recorded</span>`}</td>
             <td data-seat-act="${x.donation_id}" data-seat-no="${x.founder_number}"><button type="button" class="btn sm" data-seat-ask="${x.donation_id}">Release this seat</button></td></tr>`;
         }) : html`<tr><td colspan="5" class="empty">No Founders seats are waiting for review.</td></tr>`);
-      }, function (e) { put(body, html`<tr><td colspan="5" class="empty">${S.errText(e)}</td></tr>`); });
+      }, function (e) { if (mine === seq) { put(body, html`<tr><td colspan="5" class="empty">${S.errText(e)}</td></tr>`); put($('#fs-pager'), ''); } });
     }
+    u.bindSort(head, st, { seat: 'asc', donor: 'asc', amount: 'desc', refunded_at: 'desc' }, load);
+    u.bindPager($('#fs-pager'), st, load);
     body.addEventListener('click', function (e) {
       var cell = e.target.closest('[data-seat-act]');
       if (!cell) return;

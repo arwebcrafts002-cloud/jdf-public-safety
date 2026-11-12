@@ -80,7 +80,36 @@
 
   /* ---------- list ---------- */
   function when(c) { var d = c.status === 'sent' ? c.sent_at : c.scheduled_at; return d ? new Date(d).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '-'; }
+  // Paging (lane R): 25 campaigns per page (25, 50 or 100), the page kept in the address bar (#email?page=2).
+  // The server sends the newest 100 campaigns (api/email-campaign.js), so these pages are cut here in the browser.
+  var paging = { page: 0, size: 25 }, lastList = [], pagerBox = null;
+  function pagerTools() { return window.JDFStaff && window.JDFStaff.u; }
+  function ensurePager() {
+    var U = pagerTools();
+    if (pagerBox || !U) return pagerBox;
+    var wrap = $('#e-list').closest('.tbl-wrap');
+    pagerBox = document.createElement('div');
+    wrap.parentNode.insertBefore(pagerBox, wrap.nextSibling);
+    function on(e) {
+      if (!U.pageEvent(e, paging)) return;
+      var q = U.pageHash(paging), qs = Object.keys(q).filter(function (k) { return q[k]; }).map(function (k) { return k + '=' + q[k]; }).join('&');
+      var next = '#email' + (qs ? '?' + qs : '');
+      if (location.hash !== next) history.pushState(null, '', next);   // a new history entry: Back returns to the page before
+      renderList(lastList);
+    }
+    pagerBox.addEventListener('click', on);
+    pagerBox.addEventListener('change', on);
+    return pagerBox;
+  }
   function renderList(list) {
+    var U = pagerTools();
+    lastList = list || [];
+    if (U) {
+      var info = U.pageInfo(paging.page, paging.size, lastList.length);
+      paging.page = info.page;
+      list = lastList.slice(paging.page * paging.size, (paging.page + 1) * paging.size);
+      if (ensurePager()) U.showPager(pagerBox, paging, lastList.length, 'Campaign pages');
+    }
     $('#e-list').innerHTML = (list.length ? list : []).map(function (c) {
       return '<tr><td>' + esc(c.name || c.subject) + '<br><span class="small muted">' + esc(c.subject) + '</span></td><td><span class="e-pill ' + esc(c.status) + '">' + esc(c.status) + '</span></td><td>' + esc(when(c)) + '</td><td>' +
         (c.status === 'sent' || c.status === 'sending' ? esc(c.sent_count) + (c.failed_count ? ' (' + esc(c.failed_count) + ' failed)' : '') : '-') + '</td><td><button class="link" type="button" data-open="' + esc(c.id) + '">' + (c.status === 'draft' ? 'Edit' : 'View') + '</button></td></tr>';
@@ -209,6 +238,8 @@
     // Called each time #email is opened. The first call wires the page up; later calls just refresh the list.
     show: function (h) {
       host = h;
+      var U = pagerTools();
+      if (U) paging = U.readPage((h && h.q) || {});   // #email?page=2&size=50 (Back and bookmarks)
       if (!started) start(); else refresh();
     },
   };

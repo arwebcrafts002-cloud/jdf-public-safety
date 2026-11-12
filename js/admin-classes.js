@@ -30,8 +30,15 @@
   };
 
   /* ============================================================ Classes */
+  var SCOPES = ['upcoming', 'drafts', 'past', 'cancelled', 'all'];
+
   S.register('classes', function (ctx) {
-    var el = ctx.el, cache = [];
+    var el = ctx.el, cache = [], q = ctx.q || {}, pg = u.readPage(q), seq = 0, attSeq = {};
+    // Sessions a page at a time; `open` is the session whose attendee list was opened or paged last, so Back
+    // from an attendee's profile shows it open again on the same attendee page (apage, asize).
+    var st = { scope: SCOPES.indexOf(q.scope) >= 0 ? q.scope : 'upcoming', page: pg.page, size: pg.size, open: q.open || '' };
+    var att = {};   // session id -> { page, size } of its attendee list
+    if (st.open) att[st.open] = u.readPage(q, 'a');
     put(el, html`
       <div class="head"><div><h1>Classes</h1><p class="sub">Sessions, who is registered, and when the address becomes visible</p></div>
         <div class="actions"><label class="f" style="flex-direction:row;align-items:center;gap:8px;">Show<select id="cl-scope"><option value="upcoming">Upcoming</option><option value="drafts">Drafts</option><option value="past">Past</option><option value="cancelled">Cancelled</option><option value="all">All</option></select></label>
@@ -60,7 +67,9 @@
           <div class="full row"><button class="btn primary" type="submit" id="f-submit">Add session</button><button type="button" class="link" id="f-close">Close without saving</button><span class="small" id="f-msg" role="status" aria-live="polite"></span></div>
         </form>
       </section>
-      <section class="panel" id="cl-list"><p class="empty">Loading the sessions…</p></section>`);
+      <section class="panel" id="cl-list"><p class="empty">Loading the sessions…</p></section>
+      <div id="cl-pager"></div>`);
+    $('#cl-scope').value = st.scope;
 
     S.revealForm($('#cl-reveal'));
     if (S.getMe() && S.getMe().email_configured === false) $('#cl-email-off').hidden = false;
@@ -69,23 +78,56 @@
       put($('#f-track'), r.tracks.map(function (t) { return html`<option value="${t.id}">${t.name}${t.audience ? ' (' + t.audience + ')' : ''}</option>`; }));
     }, function (e) { S.toast(S.errText(e), true); });
 
-    function loadSessions() {
-      var box = $('#cl-list');
+    function hash(push) {
+      var a = st.open && att[st.open] ? u.pageHash(att[st.open], 'a') : {};
+      u.syncHash('classes', '', Object.assign({ scope: st.scope === 'upcoming' ? '' : st.scope, open: st.open }, u.pageHash(st), a), push);
+    }
+    var isDefault = function (a) { return !a || (a.page === 0 && a.size === u.PAGE_SIZE); };
+
+    // push: a new page of sessions is a history entry. Each session carries its first 25 attendees; a list that
+    // was on a later page (or showed more rows) is fetched again at that page.
+    function loadSessions(push) {
+      var box = $('#cl-list'), mine = ++seq;
       var open = $$('details[open][data-session]', box).map(function (d) { return d.getAttribute('data-session'); });
-      return S.call('sessions.list', { scope: $('#cl-scope').value }).then(function (r) {
+      if (st.open && open.indexOf(st.open) < 0) open.push(st.open);
+      hash(push);
+      return S.call('sessions.list', { scope: st.scope, limit: st.size, offset: st.page * st.size, attendees_limit: u.PAGE_SIZE }).then(function (r) {
+        if (mine !== seq) return;
+        if (u.settlePage(st, r)) hash(false);
         cache = r.sessions;
         put(box, r.sessions.length ? r.sessions.map(function (s) { return sessionHtml(s, open.indexOf(s.id) >= 0); }) : html`<p class="empty">No sessions here. Use "Add a session" to create one.</p>`);
-      }, function (e) { put(box, html`<p class="empty">${S.errText(e)}</p>`); });
+        u.showPager($('#cl-pager'), st, typeof r.total === 'number' ? r.total : r.sessions.length, 'Session pages');
+        r.sessions.forEach(function (s) { if (!isDefault(att[s.id])) loadAttendees(s.id); });
+      }, function (e) { if (mine === seq) { put(box, html`<p class="empty">${S.errText(e)}</p>`); put($('#cl-pager'), ''); } });
+    }
+
+    function regRow(s, x) {
+      var notes = [x.promoted ? 'from the waitlist' : '', x.emailed ? 'confirmation sent' : '', x.reminded ? 'reminder sent' : '', x.member_status && x.member_status !== 'approved' ? 'account ' + x.member_status : ''].filter(Boolean).join(', ');
+      return html`<tr><td class="who-cell">${x.email ? u.personLink(x.email, x.full_name || x.email) : html`<b>${x.full_name || 'No name given'}</b>`}<span class="sub">${x.full_name ? x.email : ''}${x.phone ? ' · ' + x.phone : ''}</span></td>
+        <td>${x.status === 'confirmed' ? u.pill('confirmed', 'ok') : u.pill('waitlist', 'wait')}${notes ? html`<span class="sub">${notes}</span>` : ''}</td>
+        <td class="num">${s.status !== 'cancelled' && !s.past ? html`<button type="button" class="link bad" data-act="remove" data-id="${s.id}" data-reg="${x.id}" data-who="${x.full_name || x.email}">Remove seat</button>` : ''}</td></tr>`;
+    }
+    function attTable(s, rows, total, loading) {
+      if (!total) return html`<p class="empty">No registrations yet.</p>`;
+      return html`<table class="tbl"><thead><tr><th>Member</th><th>Seat</th><th></th></tr></thead><tbody>${loading ? u.skeleton(Math.min(5, total), 3) : rows.map(function (x) { return regRow(s, x); })}</tbody></table>`;
+    }
+    // One page of one session's attendees, from the server (confirmed seats first, then the waitlist).
+    function loadAttendees(id) {
+      var s = cache.filter(function (x) { return x.id === id; })[0], box = $('#cl-list');
+      var wrap = $('[data-att="' + id + '"]', box), pgBox = $('[data-att-pager="' + id + '"]', box);
+      if (!s || !wrap || !pgBox) return;
+      var a = att[id] || (att[id] = { page: 0, size: u.PAGE_SIZE }), mine = attSeq[id] = (attSeq[id] || 0) + 1;
+      S.call('sessions.attendees', { id: id, limit: a.size, offset: a.page * a.size }).then(function (r) {
+        if (attSeq[id] !== mine || !wrap.isConnected) return;
+        if (u.settlePage(a, r) && st.open === id) hash(false);
+        put(wrap, attTable(s, r.rows, r.total));
+        u.showPager(pgBox, a, r.total, 'Attendee pages');
+      }, function (e) { if (attSeq[id] === mine) S.toast(S.errText(e), true); });
     }
 
     function sessionHtml(s, isOpen) {
       var st = s.status === 'scheduled' ? (s.past ? u.pill('held', 'muted') : u.pill('scheduled', 'ok')) : s.status === 'draft' ? u.pill('draft', 'wait') : u.pill('cancelled', 'bad');
-      var regs = s.registrations.map(function (x) {
-        var notes = [x.promoted ? 'from the waitlist' : '', x.emailed ? 'confirmation sent' : '', x.reminded ? 'reminder sent' : '', x.member_status && x.member_status !== 'approved' ? 'account ' + x.member_status : ''].filter(Boolean).join(', ');
-        return html`<tr><td class="who-cell">${x.email ? u.personLink(x.email, x.full_name || x.email) : html`<b>${x.full_name || 'No name given'}</b>`}<span class="sub">${x.full_name ? x.email : ''}${x.phone ? ' · ' + x.phone : ''}</span></td>
-          <td>${x.status === 'confirmed' ? u.pill('confirmed', 'ok') : u.pill('waitlist', 'wait')}${notes ? html`<span class="sub">${notes}</span>` : ''}</td>
-          <td class="num">${s.status !== 'cancelled' && !s.past ? html`<button type="button" class="link bad" data-act="remove" data-id="${s.id}" data-reg="${x.id}" data-who="${x.full_name || x.email}">Remove seat</button>` : ''}</td></tr>`;
-      });
+      var a = att[s.id] || { page: 0, size: u.PAGE_SIZE }, total = typeof s.registrations_total === 'number' ? s.registrations_total : s.registrations.length;
       var acts = [];
       if (s.status !== 'cancelled') acts.push(html`<button type="button" class="btn sm" data-act="edit" data-id="${s.id}">Edit</button>`);
       acts.push(html`<button type="button" class="btn sm" data-act="csv" data-id="${s.id}">Download attendee list (CSV)</button>`);
@@ -97,7 +139,8 @@
           <div><dt>Price</dt><dd>${s.price_cents ? u.money(s.price_cents) : 'Free'}</dd></div><div><dt>Area (all members)</dt><dd>${s.area || 'None'}</dd></div>
           <div><dt>Address visible from</dt><dd>${s.reveal_text || 'Unknown: update the database'}${s.revealed && s.status === 'scheduled' ? html` ${u.pill('visible now', 'info')}` : ''}</dd></div></dl>
           <p class="small"><b>${s.venue || 'No venue set'}</b> ${s.address}${s.arrival_notes ? html`<br>${s.arrival_notes}` : ''}</p>
-          <div class="tbl-wrap" style="margin-top:8px">${s.registrations.length ? html`<table class="tbl"><thead><tr><th>Member</th><th>Seat</th><th></th></tr></thead><tbody>${regs}</tbody></table>` : html`<p class="empty">No registrations yet.</p>`}</div>
+          <div class="tbl-wrap att" style="margin-top:8px" data-att="${s.id}">${attTable(s, s.registrations, total, !isDefault(a))}</div>
+          <div data-att-pager="${s.id}">${isDefault(a) ? u.pager(a, total, 'Attendee pages') : ''}</div>
           <div class="row">${acts}</div></div></details>`;
     }
 
@@ -126,7 +169,28 @@
       E.namedItem('track_id').focus({ preventScroll: true });
     }
 
-    $('#cl-scope').addEventListener('change', loadSessions);
+    $('#cl-scope').addEventListener('change', function () { st.scope = this.value; st.page = 0; st.open = ''; loadSessions(); });
+    u.bindPager($('#cl-pager'), st, function (push) { st.open = ''; loadSessions(push); });
+    // Opening or closing a session, and paging its attendees, is remembered in the address bar.
+    $('#cl-list').addEventListener('click', function (e) {
+      var sm = e.target.closest('summary'), d = sm && sm.parentNode, id = d && d.getAttribute('data-session');
+      if (!id) return;
+      if (!d.open) st.open = id; else if (st.open === id) st.open = '';   // the click runs before the details opens or closes
+      hash(false);
+    });
+    function attPage(e) {
+      var box = e.target.closest('[data-att-pager]');
+      if (!box) return;
+      var id = box.getAttribute('data-att-pager'), a = att[id] || (att[id] = { page: 0, size: u.PAGE_SIZE });
+      if (!u.pageEvent(e, a)) return;
+      st.open = id;
+      hash(true);
+      loadAttendees(id);
+      var d = box.closest('details');
+      if (d && d.getBoundingClientRect().top < 0) d.scrollIntoView({ block: 'start' });
+    }
+    $('#cl-list').addEventListener('click', attPage);
+    $('#cl-list').addEventListener('change', attPage);
     $('#cl-add').addEventListener('click', function () { openForm(null); });
     $('#f-close').addEventListener('click', function () { $('#cl-form-card').hidden = true; });
     $('#cl-remind').addEventListener('click', function (e) {
@@ -184,9 +248,9 @@
   var STATUS_TABS = [['pending', 'Waiting for approval'], ['approved', 'Approved'], ['blocked', 'Blocked'], ['all', 'Everyone']];
 
   S.register('approvals', function (ctx) {
-    var el = ctx.el, q = ctx.q;
-    var st = { page: 0, status: q.status || 'pending', ready: q.ready || '', q: q.q || '', from: q.from || '', to: q.to || '', sort: q.sort || 'created_at', dir: q.dir || (q.sort ? 'asc' : 'desc') };
-    var all = [], counts = null, seq = 0, PAGE = 100;
+    var el = ctx.el, q = ctx.q, pg = u.readPage(q);
+    var st = { page: pg.page, size: pg.size, status: q.status || 'pending', ready: q.ready || '', q: q.q || '', from: q.from || '', to: q.to || '', sort: q.sort || 'created_at', dir: q.dir || (q.sort ? 'asc' : 'desc') };
+    var counts = null, seq = 0;
 
     put(el, html`
       <div class="head"><div><h1>Approvals</h1><p class="sub" id="ap-sub">People who asked to register for classes. Approve them and they are emailed.</p></div></div>
@@ -212,18 +276,6 @@
         return html`<a href="#approvals?status=${t[0]}" data-status="${t[0]}"${st.status === t[0] ? raw(' aria-current="page"') : ''}>${t[1]}${n !== '' ? html`<span class="count" style="${t[0] === 'pending' && n ? '' : 'background:#e3e6eb;color:#334155'}">${n}</span>` : ''}</a>`;
       }));
     }
-    var SORTS = {
-      name: function (m) { return (m.full_name || m.email).toLowerCase(); }, created_at: function (m) { return m.created_at; }, confirmed: function (m) { return m.email_confirmed ? 1 : 0; },
-      status: function (m) { return m.status; }, seats: function (m) { return m.upcoming_seats || 0; },
-    };
-    function render() {
-      var key = SORTS[st.sort] || SORTS.created_at, dir = st.dir === 'asc' ? 1 : -1;
-      var list = all.slice().sort(function (a, b) { var x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * dir; });
-      var page = list.slice(st.page * PAGE, st.page * PAGE + PAGE);
-      head_(); tabs();
-      put(body, page.length ? page.map(memberRow) : html`<tr><td colspan="7" class="empty">${st.status === 'pending' ? 'Nobody is waiting for approval.' : 'No accounts match these filters.'}</td></tr>`);
-      put($('#ap-pager'), u.pager(st, list.length, PAGE));
-    }
     function memberRow(m) {
       var name = m.full_name || 'No name given';
       var set = function (status, label, cls) { return html`<button type="button" class="btn sm${cls ? ' ' + cls : ''}" data-set="${status}" data-id="${m.id}" data-who="${name}">${label}</button>`; };
@@ -246,26 +298,38 @@
       var f = u.readForm(form), o = {};
       if (st.status !== 'all') o.status = st.status;
       if (f.q) o.q = f.q; if (f.confirmed && f.confirmed !== 'any') o.confirmed = f.confirmed; if (f.from) o.from = f.from; if (f.to) o.to = f.to;
-      if (f.ready) o.ready = true;
+      // A checkbox's value is "1" whether or not it is ticked: read whether it is ticked.
+      if (form.elements.namedItem('ready').checked) o.ready = true;
       return o;
     }
-    function load() {
-      var mine = ++seq, p = params();
-      u.syncHash('approvals', '', Object.assign({}, p, { ready: p.ready ? '1' : '', status: st.status, sort: st.sort === 'created_at' && st.dir === 'desc' ? '' : st.sort, dir: st.sort === 'created_at' && st.dir === 'desc' ? '' : st.dir }));
-      put(body, u.skeleton(6, 7)); head_(); tabs();
-      S.call('members.list', p).then(function (r) {
-        if (mine !== seq) return;
-        all = r.members; counts = r.counts; st.page = 0;
-        $('#ap-sub').textContent = counts.total + ' accounts · ' + (counts.pending || 0) + ' waiting (' + counts.ready + ' ready to approve) · ' + (counts.approved || 0) + ' approved · ' + (counts.blocked || 0) + ' blocked';
-        render();
-      }, function (e) { if (mine === seq) put(body, html`<tr><td colspan="7" class="empty">${S.errText(e)}</td></tr>`); });
+    function hash(push, p) {
+      var plain = st.sort === 'created_at' && st.dir === 'desc';
+      p = p || params();
+      u.syncHash('approvals', '', Object.assign({}, p, { ready: p.ready ? '1' : '', status: st.status, sort: plain ? '' : st.sort, dir: plain ? '' : st.dir }, u.pageHash(st)), push);
     }
-    form.addEventListener('submit', function (e) { e.preventDefault(); load(); });
-    form.addEventListener('input', u.debounce(function (e) { if (e.target.type === 'search') load(); }, 350));
-    form.addEventListener('change', function (e) { if (e.target.type !== 'search') load(); });
-    $('#ap-tabs').addEventListener('click', function (e) { var a = e.target.closest('a[data-status]'); if (!a) return; e.preventDefault(); st.status = a.getAttribute('data-status'); load(); });
-    u.bindSort(head, st, { created_at: 'desc', name: 'asc', status: 'asc', confirmed: 'desc', seats: 'desc' }, render);
-    u.bindPager($('#ap-pager'), st, render);
+    // push: a new page is a history entry. Status, filters, search and sort run on the server over every account.
+    function load(push) {
+      var mine = ++seq, p = params();
+      hash(push, p);
+      put(body, u.skeleton(6, 7)); head_(); tabs();
+      S.call('members.list', Object.assign({}, p, { sort: st.sort, dir: st.dir, limit: st.size, offset: st.page * st.size })).then(function (r) {
+        if (mine !== seq) return;
+        if (u.settlePage(st, r)) hash(false, p);
+        counts = r.counts;
+        var total = typeof r.total === 'number' ? r.total : r.members.length;
+        $('#ap-sub').textContent = counts.total + ' accounts · ' + (counts.pending || 0) + ' waiting (' + counts.ready + ' ready to approve) · ' + (counts.approved || 0) + ' approved · ' + (counts.blocked || 0) + ' blocked';
+        head_(); tabs();
+        put(body, r.members.length ? r.members.map(memberRow) : html`<tr><td colspan="7" class="empty">${st.status === 'pending' ? 'Nobody is waiting for approval.' : 'No accounts match these filters.'}</td></tr>`);
+        u.showPager($('#ap-pager'), st, total, 'Account pages');
+      }, function (e) { if (mine === seq) { put(body, html`<tr><td colspan="7" class="empty">${S.errText(e)}</td></tr>`); put($('#ap-pager'), ''); } });
+    }
+    function apply() { st.page = 0; load(); }
+    form.addEventListener('submit', function (e) { e.preventDefault(); apply(); });
+    form.addEventListener('input', u.debounce(function (e) { if (e.target.type === 'search') apply(); }, 350));
+    form.addEventListener('change', function (e) { if (e.target.type !== 'search') apply(); });
+    $('#ap-tabs').addEventListener('click', function (e) { var a = e.target.closest('a[data-status]'); if (!a) return; e.preventDefault(); st.status = a.getAttribute('data-status'); apply(); });
+    u.bindSort(head, st, { created_at: 'desc', name: 'asc', status: 'asc', confirmed: 'desc', seats: 'desc' }, load);
+    u.bindPager($('#ap-pager'), st, load);
     body.addEventListener('click', function (e) {
       var b = e.target.closest('button');
       if (!b) return;

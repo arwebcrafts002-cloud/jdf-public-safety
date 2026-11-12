@@ -10,11 +10,14 @@
  *      email address. Anything else is refused (403). Nothing from the browser is trusted for this.
  * Only then does the action run, with the server's secret key, which never leaves this function.
  *
- * Actions (see ACTIONS at the bottom): me, tracks.list, sessions.list, sessions.save, sessions.cancel,
+ * Actions (see ACTIONS at the bottom): me, tracks.list, sessions.list, sessions.attendees, sessions.save, sessions.cancel,
  * registrations.remove, reminders.run, members.list, members.set_status, members.note, reports.list,
  * reports.set_status, messages.list, subscribers.list, donations.list, donors.list, settings.get,
  * settings.save_funds, settings.save_levels, settings.save_link, founders.review, founders.release, statements.run.
  * Every *.list action accepts format: 'csv' and then answers with a CSV file instead of JSON.
+ * Paging (lane R): donations.list, inbox.list, members.list, sessions.list (+ attendees_limit), sessions.attendees and
+ * founders.review take limit and offset (and sort, dir where the table sorts) and answer one page plus `total`, after
+ * filtering and sorting every matching row. A CSV ignores limit and offset and holds every matching row.
  *
  * Never logged: addresses, names, emails, message text. Errors log only the action and a short code.
  * Staff actions are written to staff_audit (db/admin.sql) without addresses or message bodies.
@@ -123,6 +126,34 @@ function filterMembers(list, f) {
     (!f.ready || (m.status === 'pending' && m.email_confirmed)) &&
     inRange(m.created_at, r) &&
     matches(f.q, m.full_name, m.email, m.phone));
+}
+
+/* Paging (lane R). The staff app shows 25 rows per page by default (25, 50 or 100). Every list action
+   filters and sorts ALL matching rows first, then answers one page plus the total, so sorting, filters
+   and search never apply to one page only. CSV exports run before paging and hold every matching row. */
+const PAGE_DEFAULT = 25;
+
+// A list action pages only when the caller asks (limit given); older callers still get every row.
+const wantsPage = (b) => !!b && b.limit !== undefined && b.limit !== null && b.limit !== '';
+
+// One page of rows that are already filtered and sorted: { rows, total, offset, limit }. limit is capped at
+// opts.max; an offset past the end moves to the last page, so a stale bookmark still shows rows.
+function pageOf(rows, b, opts) {
+  opts = opts || {};
+  const total = rows.length, want = parseInt(b && b.limit, 10);
+  const limit = Math.min(opts.max || 100, want > 0 ? want : opts.def || PAGE_DEFAULT);
+  let offset = Math.max(0, parseInt(b && b.offset, 10) || 0);
+  if (offset >= total) offset = total ? Math.floor((total - 1) / limit) * limit : 0;
+  return { rows: rows.slice(offset, offset + limit), total, offset, limit };
+}
+
+// Sort a copy of `rows` by b.sort (a key of `sorts`) and b.dir; an unknown or missing sort uses `fallback`
+// in `fallbackDir`. `tie` breaks ties so the order (and so every page) is stable.
+function sortBy(rows, sorts, b, fallback, fallbackDir, tie) {
+  const known = !!(b && b.sort && Object.prototype.hasOwnProperty.call(sorts, b.sort));
+  const key = known ? sorts[b.sort] : sorts[fallback];
+  const dir = (known ? b.dir : fallbackDir) === 'asc' ? 1 : -1;
+  return rows.slice().sort((a, c) => { const x = key(a), y = key(c); return (x < y ? -1 : x > y ? 1 : 0) * dir || (tie ? tie(a, c) : 0); });
 }
 
 function checkoutUrlOk(u) {
@@ -244,7 +275,24 @@ async function sessionsList(ctx, b) {
   }
   const scope = Object.prototype.hasOwnProperty.call(SCOPES, b.scope) ? b.scope : 'upcoming';
   const rows = await ctx.db.restAll('training_sessions?select=' + ADMIN_SESSION_SELECT + SCOPES[scope](now), 2000);
-  return { sessions: rows.map((s) => sessionView(s, now)), scope };
+  const all = rows.map((s) => sessionView(s, now));
+  const out = { sessions: all, scope };
+  if (wantsPage(b)) { const p = pageOf(all, b, { max: 100 }); Object.assign(out, { sessions: p.rows, total: p.total, offset: p.offset, limit: p.limit }); }
+  // attendees_limit: each session carries only its first attendees (confirmed first); the counts and
+  // registrations_total still cover everyone. The next pages come from sessions.attendees.
+  const per = parseInt(b.attendees_limit, 10);
+  if (per > 0) out.sessions = out.sessions.map((s) => Object.assign({}, s, { registrations: s.registrations.slice(0, Math.min(100, per)), registrations_total: s.registrations.length }));
+  return out;
+}
+
+// One page of one session's attendees (confirmed seats first, then the waitlist, each oldest first).
+async function sessionsAttendees(ctx, b) {
+  if (!T.UUID.test(String(b.id || ''))) throw new Refuse(400, 'bad_id');
+  const one = await ctx.db.rest('training_sessions?select=' + ADMIN_SESSION_SELECT + '&id=eq.' + b.id);
+  if (!one[0]) throw new Refuse(404, 'not_found');
+  const s = sessionView(one[0], ctx.now());
+  const p = pageOf(s.registrations, b, { max: 100 });
+  return { id: s.id, rows: p.rows, total: p.total, offset: p.offset, limit: p.limit, confirmed: s.confirmed, waitlist: s.waitlist };
 }
 
 async function tracksList(ctx) {
@@ -363,7 +411,21 @@ async function membersList(ctx, b) {
     if (m.status === 'pending' && m.email_confirmed) counts.ready++;
     if (m.role === 'staff') counts.staff++;
   }
-  return { members: filterMembers(all, b), counts };
+  let rows = filterMembers(all, b);
+  if (!wantsPage(b) && !b.sort) return { members: rows, counts };   // older callers: every row, newest account first
+  rows = sortMembers(rows, b);
+  if (!wantsPage(b)) return { members: rows, counts };
+  const p = pageOf(rows, b, { max: 100 });
+  return { members: p.rows, total: p.total, offset: p.offset, limit: p.limit, counts };
+}
+
+const MEMBER_SORTS = {
+  created_at: (m) => m.created_at || '', name: (m) => lower(m.full_name || m.email), email: (m) => lower(m.email),
+  confirmed: (m) => (m.email_confirmed ? 1 : 0), status: (m) => m.status || '', seats: (m) => m.upcoming_seats || 0,
+};
+// Approvals table order: any column, newest account first when nothing is chosen.
+function sortMembers(rows, b) {
+  return sortBy(rows, MEMBER_SORTS, b, 'created_at', 'desc', (a, c) => (a.created_at < c.created_at ? 1 : a.created_at > c.created_at ? -1 : a.id < c.id ? -1 : 1));
 }
 
 async function sendApproved(ctx, id, m, approvedAt) {
@@ -549,8 +611,8 @@ async function donationsList(ctx, b) {
       ['status', 'Status'], ['source', 'Source'], ['tier', 'Level'], ['founder_number', 'Founder seat'], [(d) => (d.is_anonymous ? 'yes' : ''), 'Anonymous'],
       ['dedication', 'Dedication'], ['square_payment_id', 'Square payment']], rows);
   }
-  const limit = Math.min(500, Math.max(1, parseInt(b.limit, 10) || 100)), offset = Math.max(0, parseInt(b.offset, 10) || 0);
-  return { rows: rows.slice(offset, offset + limit), total: rows.length, offset, limit, totals, funds, sources, missing_columns: missing };
+  const p = pageOf(rows, b, { def: 100, max: 500 });
+  return { rows: p.rows, total: p.total, offset: p.offset, limit: p.limit, totals, funds, sources, missing_columns: missing };
 }
 
 async function donorsList(ctx, b) {
@@ -695,15 +757,21 @@ async function settingsSaveLink(ctx, b) {
 // same conditions, and writes an audit row. The release only touches a gift that is still fully refunded.
 const nameOf = (d) => [d && d.first_name, d && d.last_name].filter(Boolean).join(' ');
 
-async function foundersReview(ctx) {
+const SEAT_SORTS = {
+  seat: (x) => Number(x.founder_number) || 0, donor: (x) => lower(x.donor_name || x.donor_email), amount: (x) => Number(x.amount_cents) || 0, refunded_at: (x) => x.refunded_at || '',
+};
+
+async function foundersReview(ctx, b) {
+  b = b || {};
   const rows = await ctx.db.restAll('donations?select=id,founder_number,amount_cents,refunded_cents,donor_email,refunded_at,donors(first_name,last_name,email)&status=eq.refunded&founder_number=not.is.null&order=founder_number.asc');
-  return {
-    seats: rows.map((d) => {
-      const donor = T.one(d.donors) || {};
-      return { donation_id: d.id, founder_number: d.founder_number, amount_cents: d.amount_cents, refunded_cents: d.refunded_cents || 0,
-        donor_name: nameOf(donor), donor_email: donor.email || d.donor_email || '', refunded_at: d.refunded_at || null };
-    }).sort((a, c) => a.founder_number - c.founder_number),
-  };
+  const seats = sortBy(rows.map((d) => {
+    const donor = T.one(d.donors) || {};
+    return { donation_id: d.id, founder_number: d.founder_number, amount_cents: d.amount_cents, refunded_cents: d.refunded_cents || 0,
+      donor_name: nameOf(donor), donor_email: donor.email || d.donor_email || '', refunded_at: d.refunded_at || null };
+  }), SEAT_SORTS, b, 'seat', 'asc', (a, c) => a.founder_number - c.founder_number);
+  if (!wantsPage(b)) return { seats };
+  const p = pageOf(seats, b, { max: 100 });
+  return { seats: p.rows, total: p.total, offset: p.offset, limit: p.limit };
 }
 
 async function foundersRelease(ctx, b) {
@@ -935,10 +1003,10 @@ async function inboxList(ctx, b) {
     return csvReply('messages', [['created_at', 'Received'], ['kind', 'Type'], ['topic', 'Topic'], ['name', 'Name'], ['email', 'Email'], ['phone', 'Phone'], ['body', 'Message'],
       ['location', 'Where'], ['incident', 'When'], ['status', 'Report status'], [(x) => (x.read ? 'read' : 'unread'), 'Read'], ['page', 'Page']], rows);
   }
-  const limit = Math.min(300, Math.max(1, parseInt(b.limit, 10) || 100)), offset = Math.max(0, parseInt(b.offset, 10) || 0);
+  const p = pageOf(rows, b, { def: 100, max: 300 });
   const count = (fn) => all.rows.filter(fn).length;
   return {
-    rows: rows.slice(offset, offset + limit), total: rows.length, offset, limit, read_tracking: all.readTracking,
+    rows: p.rows, total: p.total, offset: p.offset, limit: p.limit, read_tracking: all.readTracking,
     counts: { all: all.rows.length, unread: count((x) => !x.read), concern: count((x) => x.kind === 'concern'), contact: count((x) => x.kind === 'contact'), widget: count((x) => x.kind === 'widget') },
   };
 }
@@ -982,6 +1050,7 @@ const ACTIONS = {
   me,
   'tracks.list': tracksList,
   'sessions.list': sessionsList,
+  'sessions.attendees': sessionsAttendees,
   'sessions.save': sessionsSave,
   'sessions.cancel': sessionsCancel,
   'registrations.remove': registrationsRemove,
@@ -1049,4 +1118,5 @@ module.exports.lib = {
   ACTIONS, FUND_COLS, LEVEL_COLS, SETTINGS_COLS, dateRange, inRange, matches, csvCell, toCsv, donationTotals, filterMembers,
   checkoutUrlOk, detect, verifyStaff, sessionView, messageView, donationView, counted,
   buildDashboard, filterInbox, lastMonths, filterDonations, sortDonations,
+  PAGE_DEFAULT, wantsPage, pageOf, sortBy, sortMembers, SEAT_SORTS,
 };

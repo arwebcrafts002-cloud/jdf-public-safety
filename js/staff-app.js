@@ -123,7 +123,60 @@
     };
   }
 
-  var util = { rangeFor: rangeFor, emailSummary: emailSummary, buildFilters: buildFilters, tagKind: tagKind, parseHash: parseHash, buildHash: buildHash, nextSort: nextSort, niceMax: niceMax, chartLayout: chartLayout, compactMoney: compactMoney };
+  /* ---------- paging (lane R): 25 rows per page by default, 25, 50 or 100 to choose ---------- */
+  var PAGE_SIZES = [25, 50, 100], PAGE_SIZE = 25;
+  // Page state from the address bar. There the page is 1-based ('page=2'); in code it is 0-based. A size that is
+  // not on offer falls back to 25. `prefix` keeps two lists on one screen apart ('g' reads gpage and gsize).
+  function readPage(q, prefix) {
+    var p = prefix || '', size = Number((q || {})[p + 'size']), page = parseInt((q || {})[p + 'page'], 10);
+    return { page: page > 1 ? page - 1 : 0, size: PAGE_SIZES.indexOf(size) >= 0 ? size : PAGE_SIZE };
+  }
+  // The address-bar form of a page state. Defaults are left out so a first page keeps a short address.
+  function pageHash(st, prefix) {
+    var p = prefix || '', o = {};
+    o[p + 'page'] = st.page > 0 ? String(st.page + 1) : '';
+    o[p + 'size'] = st.size && st.size !== PAGE_SIZE ? String(st.size) : '';
+    return o;
+  }
+  // Where a page sits in the whole list: "Showing 26 to 50 of 312", and whether Previous and Next can move.
+  function pageInfo(page, size, total) {
+    total = Math.max(0, Number(total) || 0);
+    var pages = Math.max(1, Math.ceil(total / size)), n = function (x) { return x.toLocaleString('en-US'); };
+    page = Math.min(Math.max(0, page || 0), pages - 1);
+    var from = total ? page * size + 1 : 0, to = Math.min(total, (page + 1) * size);
+    return { page: page, pages: pages, from: from, to: to, total: total, prev: page > 0, next: to < total, text: total ? 'Showing ' + n(from) + ' to ' + n(to) + ' of ' + n(total) : '' };
+  }
+  // After a change of rows per page, stay on the page that holds the first row that was on screen.
+  function resizePage(page, oldSize, newSize) { return Math.floor((page || 0) * oldSize / newSize); }
+  // A click on Previous or Next, or a new rows-per-page choice, applied to `st`. True when the page changed.
+  function pageEvent(e, st) {
+    var t = e && e.target && e.target.closest ? e.target : null;
+    var b = t && e.type === 'click' && t.closest('button[data-page]');
+    if (b) {
+      if (b.disabled) return false;
+      st.page = Math.max(0, st.page + Number(b.getAttribute('data-page')));
+      return true;
+    }
+    var s = t && e.type === 'change' && t.closest('select[data-size]');
+    if (s) {
+      var n = Number(s.value);
+      if (PAGE_SIZES.indexOf(n) < 0 || n === st.size) return false;
+      st.page = resizePage(st.page, st.size, n); st.size = n;
+      return true;
+    }
+    return false;
+  }
+  // The server moves a page that is past the end back to the last page; follow it. True when the page moved.
+  function settlePage(st, r) {
+    if (!r || typeof r.offset !== 'number' || !st.size) return false;
+    var p = Math.floor(r.offset / st.size);
+    if (p === st.page) return false;
+    st.page = p;
+    return true;
+  }
+
+  var util = { rangeFor: rangeFor, emailSummary: emailSummary, buildFilters: buildFilters, tagKind: tagKind, parseHash: parseHash, buildHash: buildHash, nextSort: nextSort, niceMax: niceMax, chartLayout: chartLayout, compactMoney: compactMoney,
+    PAGE_SIZES: PAGE_SIZES, PAGE_SIZE: PAGE_SIZE, readPage: readPage, pageHash: pageHash, pageInfo: pageInfo, resizePage: resizePage, pageEvent: pageEvent, settlePage: settlePage };
   if (typeof module === 'object' && module.exports) { module.exports = util; return; }
 
   /* ---------- page setup ---------- */
@@ -268,28 +321,52 @@
       return html`<a href="#${route}${t[0] ? '/' + t[0] : ''}"${(t[0] || '') === (current || '') ? raw(' aria-current="page"') : ''}>${t[1]}</a>`;
     })}</nav>`;
   }
-  function pager(state, total, size) {
-    var a = state.page * size;
-    return html`<div class="pager"><span>${total ? 'Showing ' + (a + 1) + ' to ' + Math.min(a + size, total) + ' of ' + total.toLocaleString('en-US') : ''}</span>
-      <span class="btns"><button type="button" class="btn sm" data-page="-1"${state.page === 0 ? raw(' disabled') : ''}>Previous</button><button type="button" class="btn sm" data-page="1"${a + size >= total ? raw(' disabled') : ''}>Next</button></span></div>`;
+  // The bar under a long list: "Showing 26 to 50 of 312", rows per page, Previous and Next. `st` holds page
+  // (0-based) and size. A list that fits on one page of 25 shows only the count.
+  function pager(st, total, label) {
+    var i = pageInfo(st.page, st.size, total);
+    if (!i.total) return html``;
+    var ctl = i.total > PAGE_SIZES[0] ? html`<div class="pg-ctl">
+        <label class="pg-size">Rows per page <select data-size>${PAGE_SIZES.map(function (n) { return html`<option value="${n}"${n === st.size ? raw(' selected') : ''}>${n}</option>`; })}</select></label>
+        <span class="pg-of">Page ${i.page + 1} of ${i.pages}</span>
+        <button type="button" class="btn sm" data-page="-1"${i.prev ? '' : raw(' disabled')}><span aria-hidden="true">&larr;</span> Previous</button>
+        <button type="button" class="btn sm" data-page="1"${i.next ? '' : raw(' disabled')}>Next <span aria-hidden="true">&rarr;</span></button></div>` : '';
+    return html`<nav class="pager" aria-label="${label || 'Pages'}"><p class="pg-info">${i.text}</p>${ctl}</nav>`;
   }
-  function bindPager(root, state, reload) {
-    root.addEventListener('click', function (e) {
-      var b = e.target.closest('button[data-page]');
-      if (!b || b.disabled) return;
-      state.page = Math.max(0, state.page + Number(b.getAttribute('data-page')));
-      reload(); window.scrollTo({ top: 0 });
-    });
+  // Draw the pager into `box`. If a pager control had the focus, the same control keeps it (or the other arrow
+  // when this one is now at the end), so paging by keyboard does not lose its place.
+  function showPager(box, st, total, label) {
+    var a = document.activeElement, had = a && box.contains(a) ? (a.getAttribute('data-page') || (a.hasAttribute('data-size') ? 'size' : '')) : '';
+    put(box, pager(st, total, label));
+    if (!had) return;
+    var to = had === 'size' ? $('select[data-size]', box) : $('button[data-page="' + had + '"]:not([disabled])', box) || $('button[data-page]:not([disabled])', box);
+    if (to) to.focus({ preventScroll: true });
+  }
+  // Previous, Next and rows per page on `root` change `st` and call reload(true): a page change is a new
+  // history entry, so Back returns to the page before. `top` (an element, optional) is scrolled into view
+  // instead of the top of the window, for a list in the middle of a screen.
+  function bindPager(root, st, reload, top) {
+    function on(e) {
+      if (!pageEvent(e, st)) return;
+      reload(true);
+      if (!top) { window.scrollTo({ top: 0 }); return; }
+      if (top.getBoundingClientRect().top < 0) top.scrollIntoView({ block: 'start' });
+    }
+    root.addEventListener('click', on);
+    root.addEventListener('change', on);
   }
   var skeleton = function (rows, cols) {
     var r = [];
     for (var i = 0; i < rows; i++) { var c = []; for (var j = 0; j < cols; j++) c.push('<td><span class="skel" style="width:' + (40 + ((i * 7 + j * 13) % 50)) + '%"></span></td>'); r.push('<tr>' + c.join('') + '</tr>'); }
     return raw(r.join(''));
   };
-  // Keep the address bar in step with a list's filters without adding history entries.
-  function syncHash(route, sub, q) {
+  // Keep the address bar in step with a list's filters and page. Filters and sorting replace the current
+  // history entry; `push` (a new page) adds one, so Back goes to the page before, and Back from a profile
+  // returns to the same page with the same filters.
+  function syncHash(route, sub, q, push) {
     var h = buildHash(route, sub, q);
-    if (location.hash !== h) history.replaceState(null, '', h);
+    if (location.hash === h) return;
+    if (push) history.pushState(null, '', h); else history.replaceState(null, '', h);
   }
   function debounce(fn, ms) { var t; return function () { var a = arguments, self = this; clearTimeout(t); t = setTimeout(function () { fn.apply(self, a); }, ms); }; }
   // Read a filter bar's inputs (named controls) into a plain object.
@@ -344,7 +421,7 @@
     toast('');
     if (p.route === 'email') {
       view.hidden = true; mail.hidden = false;
-      if (window.JDFStaffEmail) window.JDFStaffEmail.show({ token: token, onDenied: function () { showGate('denied'); } });
+      if (window.JDFStaffEmail) window.JDFStaffEmail.show({ token: token, onDenied: function () { showGate('denied'); }, q: p.q });
       window.scrollTo({ top: 0 });
       return;
     }
@@ -455,8 +532,9 @@
     ensureFunds: ensureFunds, fundName: fundName, fundLabels: fundLabels, openEmailPreview: openEmailPreview, demo: DEMO,
     u: {
       esc: esc, raw: raw, html: html, put: put, $: $, $$: $$, enc: enc, day: day, when: when, shortDay: shortDay, money: money, money0: money0, laToday: laToday, pill: pill, personLink: personLink,
-      th: th, bindSort: bindSort, tabsBar: tabsBar, pager: pager, bindPager: bindPager, skeleton: skeleton, syncHash: syncHash, debounce: debounce, readForm: readForm,
+      th: th, bindSort: bindSort, tabsBar: tabsBar, pager: pager, showPager: showPager, bindPager: bindPager, skeleton: skeleton, syncHash: syncHash, debounce: debounce, readForm: readForm,
       rangeFor: rangeFor, emailSummary: emailSummary, buildFilters: buildFilters, tagKind: tagKind, nextSort: nextSort, ERR: ERR,
+      PAGE_SIZES: PAGE_SIZES, PAGE_SIZE: PAGE_SIZE, readPage: readPage, pageHash: pageHash, pageInfo: pageInfo, pageEvent: pageEvent, settlePage: settlePage,
     },
   };
 

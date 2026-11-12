@@ -11,9 +11,11 @@
  *
  * Actions
  *   list         filters: q, tags[], amount_min, amount_max (dollars), from, to (Los Angeles days), fund,
- *                sort, dir, limit, offset. format: 'csv' answers with a CSV of the whole filtered list.
+ *                sort, dir, limit, offset. Answers one page of the filtered, sorted list plus `total`.
+ *                format: 'csv' answers with a CSV of the whole filtered list (limit and offset are ignored).
  *                When a date range or fund is given, amounts and "has given" are measured inside that range.
- *   emails       { email }  every email_sends row sent to this person (date, template, subject, status)
+ *   emails       { email, limit?, offset? }  email_sends rows sent to this person, newest first (date, template,
+ *                subject, status) plus `total`; with limit, one page of them
  *   email.get    { id }     one sent email: saved html, or rebuilt from saved data, or "preview not available"
  *   get          { email }  the whole profile: gifts, subscriptions, classes, messages, concern reports, note.
  *   tag.add      { email, tag }      a free staff tag
@@ -197,12 +199,12 @@ async function list(ctx, b) {
     await audit(ctx, 'people.export', null, { count: rows.length, filtered: !!(f.q || f.status || f.first_from || f.tags.length || f.from || f.to || f.fund || f.amount_min || f.amount_max) });
     return { csv: AT.toCsv(CSV_COLUMNS, rows), filename: 'jdf-people-' + new Date().toISOString().slice(0, 10) + '.csv', count: rows.length };
   }
-  const limit = Math.min(PAGE_MAX, Math.max(1, parseInt(b.limit, 10) || 100));
-  const offset = Math.max(0, parseInt(b.offset, 10) || 0);
+  // One page of the filtered, sorted list (an offset past the end moves to the last page); totals cover every match.
+  const page = AT.pageOf(rows, b, { def: 100, max: PAGE_MAX });
   const sum = (fn) => rows.reduce((s, p) => s + fn(p), 0);
   return {
-    rows: rows.slice(offset, offset + limit).map((p) => Object.assign({}, p, { note: undefined, has_note: !!p.note })),
-    total: rows.length, offset, limit,
+    rows: page.rows.map((p) => Object.assign({}, p, { note: undefined, has_note: !!p.note })),
+    total: page.total, offset: page.offset, limit: page.limit,
     totals: { people: rows.length, lifetime_cents: sum((p) => p.lifetime_cents), range_cents: rng ? sum((p) => p.range_cents) : null, monthly_cents: sum((p) => p.active_monthly_cents) },
     ranged: !!rng,
     all_tags: DERIVED.slice(),
@@ -274,12 +276,14 @@ async function emailsList(ctx, b) {
     if (e.code !== '42703') throw e;
     rows = await q('id,created_at,template,to_email,subject,status,error,is_test');   // db/staff-app.sql not applied yet
   }
-  return {
-    emails: rows.filter((r) => sentTo(r.to_email, emails)).map((r) => ({
-      id: r.id, at: r.created_at, template: r.template, subject: r.subject || '', status: r.status, error: r.error || '', test: !!r.is_test,
-      saved: typeof r.html === 'string' && r.html.length > 0,
-    })),
-  };
+  const all = rows.filter((r) => sentTo(r.to_email, emails)).map((r) => ({
+    id: r.id, at: r.created_at, template: r.template, subject: r.subject || '', status: r.status, error: r.error || '', test: !!r.is_test,
+    saved: typeof r.html === 'string' && r.html.length > 0,
+  }));
+  // limit/offset: the profile asks for the 10 most recent first, then pages through "Show all".
+  if (!AT.wantsPage(b)) return { emails: all, total: all.length };
+  const page = AT.pageOf(all, b, { max: 100 });
+  return { emails: page.rows, total: page.total, offset: page.offset, limit: page.limit };
 }
 
 /** One sent email, as it went out. Older rows: re-render from the saved merge data; with neither, say so. */
