@@ -111,6 +111,11 @@
     unknown_action: 'This screen is newer than the server. Reload the page.',
     bad_response: 'The server sent an unexpected answer. Try again.',
     failed: 'Something went wrong on the server. Try again.',
+    seat_not_releasable: 'That seat is no longer waiting for review (already released, or the gift is not fully refunded). Reload the list.',
+    confirm_required: 'Confirm the release first.',
+    bad_year: 'Enter a year between 2000 and 2100.',
+    count_mismatch: 'The count you typed does not match the donors found. Run the check again.',
+    email_not_configured: 'Email is not set up on the server, so nothing was sent.',
   };
   var FIELD = {
     type: 'class type', date: 'date and start time', length: 'length', capacity: 'seats (1 to 500)', price: 'price',
@@ -504,7 +509,78 @@
   var fundLabels = {};
 
   function donationsPage() {
-    tabs('donations', { donations: donations, donors: donors, settings: settings });
+    tabs('donations', { donations: donations, donors: donors, settings: settings, founders: founders, statements: statements });
+  }
+
+  /* ---------- Founders seats to review ---------- */
+  function founders() {
+    var body = $('[data-rows="founders"]');
+    body.innerHTML = empty(5, 'Loading…');
+    call('founders.review').then(function (r) {
+      setTotal('founders', r.seats.length + (r.seats.length === 1 ? ' seat' : ' seats') + ' to review');
+      body.innerHTML = r.seats.map(function (x) {
+        return '<tr data-seat-row="' + esc(x.donation_id) + '"><td><b>No. ' + esc(x.founder_number) + '</b></td><td>' + contact(x.donor_name, x.donor_email, '') + '</td>' +
+          '<td>' + esc(money(x.amount_cents)) + '<br><span class="a-small">refunded ' + esc(money(x.refunded_cents)) + '</span></td><td>' + esc(x.refunded_at ? day(x.refunded_at) : 'Not recorded') + '</td>' +
+          '<td data-seat-act="' + esc(x.donation_id) + '" data-seat-no="' + esc(x.founder_number) + '"><button type="button" class="p-link" data-seat-ask="' + esc(x.donation_id) + '">Release this seat</button></td></tr>';
+      }).join('') || empty(5, 'No Founders seats are waiting for review.');
+    }, function (e) { body.innerHTML = empty(5, errText(e)); });
+    if (body.getAttribute('data-bound')) return;
+    body.setAttribute('data-bound', '1');
+    body.addEventListener('click', function (e) {
+      var ask = e.target.getAttribute('data-seat-ask'), yes = e.target.getAttribute('data-seat-yes'), no = e.target.getAttribute('data-seat-no-btn');
+      var cell = e.target.closest ? e.target.closest('[data-seat-act]') : null;
+      if (!cell) return;
+      var id = cell.getAttribute('data-seat-act'), seat = cell.getAttribute('data-seat-no');
+      if (ask) {
+        cell.innerHTML = '<span class="a-small">Release seat No. ' + esc(seat) + ' back to the open pool?</span> <button type="button" class="btn gold a-btn" data-seat-yes="' + esc(id) + '">Yes, release it</button> <button type="button" class="p-link" data-seat-no-btn="' + esc(id) + '">Keep it</button>';
+      } else if (no) {
+        cell.innerHTML = '<button type="button" class="p-link" data-seat-ask="' + esc(id) + '">Release this seat</button>';
+      } else if (yes) {
+        e.target.disabled = true;
+        call('founders.release', { donation_id: id, confirm: true }).then(function () {
+          say(msg, 'Seat No. ' + seat + ' is open again.');
+          founders();
+        }, function (err) { say(msg, errText(err), true); e.target.disabled = false; });
+      }
+    });
+  }
+
+  /* ---------- Year-end statements ---------- */
+  function statements() {
+    var form = $('#st-form'), year = $('#st-year'), out = $('#st-result'), send = $('#st-send'), confirmBox = $('#st-confirm'), go = $('#st-go'), prog = $('#st-progress');
+    var found = null, running = false;
+    year.value = new Date().getFullYear() - 1;
+    function reset() { found = null; send.hidden = true; confirmBox.value = ''; go.disabled = true; }
+    year.addEventListener('input', function () { reset(); out.textContent = ''; prog.textContent = ''; });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault(); reset(); prog.textContent = ''; out.textContent = 'Checking…';
+      var y = Number(year.value);
+      call('statements.run', { year: y, mode: 'dry' }).then(function (r) {
+        found = { year: r.year, donors: r.donors };
+        if (!r.donors) { out.textContent = 'No donors have a completed gift with an email address in ' + r.year + '. Nothing to send.'; return; }
+        out.textContent = r.donors + (r.donors === 1 ? ' donor' : ' donors') + ' would get a statement for ' + r.year + '. Nothing has been sent.' + (r.email_configured ? '' : ' Email is not set up on the server yet.');
+        send.hidden = false;
+      }, function (err) { out.textContent = ''; say(msg, errText(err), true); });
+    });
+    confirmBox.addEventListener('input', function () { go.disabled = running || !found || confirmBox.value.trim() !== String(found.donors); });
+    send.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!found || running || confirmBox.value.trim() !== String(found.donors)) return;
+      running = true; go.disabled = true; year.disabled = true;
+      var totals = { sent: 0, failed: 0 };
+      function step(offset) {
+        call('statements.run', { year: found.year, mode: 'send', confirm_count: Number(confirmBox.value.trim()), offset: offset }).then(function (r) {
+          totals.sent += r.sent; totals.failed += r.failed;
+          if (!r.done) { prog.textContent = 'Sent ' + totals.sent + ' of ' + r.total + '. Working…'; return step(r.next); }
+          prog.textContent = 'Finished. ' + totals.sent + ' sent' + (totals.failed ? ', ' + totals.failed + ' failed. Press Send again to retry the failed ones; donors who already got theirs are skipped.' : '.');
+          running = false; year.disabled = false; go.disabled = !totals.failed;
+        }, function (err) {
+          prog.textContent = 'Stopped after ' + totals.sent + ' sent. ' + errText(err) + ' Press Send again to continue; donors who already got theirs are skipped.';
+          running = false; year.disabled = false; go.disabled = false;
+        });
+      }
+      step(0);
+    });
   }
 
   function fundName(slug) { return slug ? (fundLabels[slug] || slug) : 'Not recorded'; }

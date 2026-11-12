@@ -13,7 +13,7 @@
  * Actions (see ACTIONS at the bottom): me, tracks.list, sessions.list, sessions.save, sessions.cancel,
  * registrations.remove, reminders.run, members.list, members.set_status, members.note, reports.list,
  * reports.set_status, messages.list, subscribers.list, donations.list, donors.list, settings.get,
- * settings.save_funds, settings.save_levels, settings.save_link.
+ * settings.save_funds, settings.save_levels, settings.save_link, founders.review, founders.release, statements.run.
  * Every *.list action accepts format: 'csv' and then answers with a CSV file instead of JSON.
  *
  * Never logged: addresses, names, emails, message text. Errors log only the action and a short code.
@@ -366,11 +366,23 @@ async function membersList(ctx, b) {
   return { members: filterMembers(all, b), counts };
 }
 
+async function sendApproved(ctx, id, m, approvedAt) {
+  if (!m.email) return 'no_address';
+  const first = String(m.full_name || '').trim().split(/\s+/)[0] || 'there';
+  try {
+    const r = await ctx.send({
+      template: 'member-approved', to: m.email, idempotencyKey: 'approved:' + id + ':' + approvedAt,
+      data: { first_name: first, schedule_url: T.siteUrl(ctx.env) + '/trainings.html' },
+    });
+    return r && r.ok ? 'sent' : 'not_sent';
+  } catch (e) { return 'not_sent'; }
+}
+
 async function membersSetStatus(ctx, b) {
   const status = ['approved', 'blocked', 'pending'].includes(b.status) ? b.status : null;
   if (!status || !T.UUID.test(String(b.id))) throw new Refuse(400, 'bad_request');
   if (b.id === ctx.staff.id) throw new Refuse(409, 'self');
-  const rows = await ctx.db.rest('profiles?select=id,status,role&id=eq.' + b.id);
+  const rows = await ctx.db.rest('profiles?select=id,status,role,email,full_name&id=eq.' + b.id);
   const m = rows[0];
   if (!m) throw new Refuse(404, 'not_found');
   if (m.role === 'staff' && status !== 'approved') throw new Refuse(409, 'staff_account');
@@ -379,11 +391,14 @@ async function membersSetStatus(ctx, b) {
     if (!u || !u.email_confirmed_at) throw new Refuse(409, 'email_not_confirmed');
   }
   if (m.status === status) return { unchanged: true };
+  const approvedAt = ctx.now().toISOString();
   await ctx.db.rest('profiles?id=eq.' + b.id, {
     method: 'PATCH', prefer: 'return=minimal',
-    body: { status, approved_at: status === 'approved' ? ctx.now().toISOString() : null },
+    body: { status, approved_at: status === 'approved' ? approvedAt : null },
   });
   const out = {};
+  // Approving: tell the member, once. The key carries approved_at, so a re-approval later (a new timestamp) can send again, a repeat of this one cannot.
+  if (status === 'approved') out.email = await sendApproved(ctx, b.id, m, approvedAt);
   // Blocking cancels the member's seats in the database, which moves waitlisted members up. Tell them.
   if (status === 'blocked') out.emails = { promotions: await T.flushPromotions(ctx) };
   await audit(ctx, 'members.set_status', 'profiles', b.id, { from: m.status, to: status });
@@ -654,6 +669,100 @@ async function settingsSaveLink(ctx, b) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Founders seats to review (security lane L7, db/founders.sql)        */
+/* ------------------------------------------------------------------ */
+// The database functions founder_seats_to_review() and release_founder_seat() check is_staff(), which needs the
+// staff member's own login. This endpoint uses the server key, so it does the same two steps itself, with the
+// same conditions, and writes an audit row. The release only touches a gift that is still fully refunded.
+const nameOf = (d) => [d && d.first_name, d && d.last_name].filter(Boolean).join(' ');
+
+async function foundersReview(ctx) {
+  const rows = await ctx.db.restAll('donations?select=id,founder_number,amount_cents,refunded_cents,donor_email,refunded_at,donors(first_name,last_name,email)&status=eq.refunded&founder_number=not.is.null&order=founder_number.asc');
+  return {
+    seats: rows.map((d) => {
+      const donor = T.one(d.donors) || {};
+      return { donation_id: d.id, founder_number: d.founder_number, amount_cents: d.amount_cents, refunded_cents: d.refunded_cents || 0,
+        donor_name: nameOf(donor), donor_email: donor.email || d.donor_email || '', refunded_at: d.refunded_at || null };
+    }).sort((a, c) => a.founder_number - c.founder_number),
+  };
+}
+
+async function foundersRelease(ctx, b) {
+  if (!T.UUID.test(String(b.donation_id))) throw new Refuse(400, 'bad_id');
+  if (b.confirm !== true) throw new Refuse(400, 'confirm_required');
+  const q = '&status=eq.refunded&founder_number=not.is.null';
+  const before = (await ctx.db.rest('donations?select=id,founder_number&id=eq.' + b.donation_id + q))[0];
+  if (!before) throw new Refuse(409, 'seat_not_releasable');
+  const hit = await ctx.db.rest('donations?id=eq.' + b.donation_id + q, {
+    method: 'PATCH', prefer: 'return=representation', body: { founder_number: null, fulfilment_status: 'none' },
+  });
+  if (!hit || !hit.length) throw new Refuse(409, 'seat_not_releasable');
+  await audit(ctx, 'founders.release', 'donations', b.donation_id, { seat: before.founder_number });
+  return { released: true };
+}
+
+/* ------------------------------------------------------------------ */
+/* Year-end giving statements                                          */
+/* ------------------------------------------------------------------ */
+const STATEMENT_BATCH = 25;          // emails per call
+const STATEMENT_BUDGET_MS = 7000;    // stop starting new sends after this long; the page calls again from `next`
+const STMT_REQUIRED = ['id', 'paid_at', 'amount_cents', 'status', 'donor_id'];
+const STMT_OPTIONAL = ['fund', 'frequency', 'tier', 'merch_opt_out', 'refunded_cents', 'donor_email', 'donors(first_name,last_name,email)'];
+
+function statementYear(v) {
+  const y = Number(v);
+  if (!Number.isInteger(y) || y < 2000 || y > 2100) throw new Refuse(400, 'bad_year');
+  return y;
+}
+
+// One entry per donor email with at least one counted gift in `year`, in a fixed order (so `next` is stable).
+async function statementPlan(ctx, year) {
+  const S = require('./_lib/statement.js');
+  const rest = '&paid_at=gte.' + (year - 1) + '-12-31T00:00:00Z&paid_at=lt.' + (year + 1) + '-01-02T00:00:00Z&order=paid_at.asc';
+  const { rows } = await selectFlexible(ctx, 'donations', STMT_REQUIRED, STMT_OPTIONAL, rest, 50000);
+  const by = {};
+  for (const r of rows) {
+    const donor = T.one(r.donors) || {};
+    const email = lower(donor.email || r.donor_email).trim();
+    if (!email || !email.includes('@')) continue;
+    (by[email] = by[email] || { email, donor: { email, first_name: donor.first_name || '', last_name: donor.last_name || '' }, rows: [] }).rows.push(r);
+  }
+  let levels = {}, funds = {};
+  for (const cols of ['slug,items,fmv_cents', 'slug,items']) {
+    try { (await ctx.db.restAll('giving_levels?select=' + cols + '&order=slug.asc')).forEach((l) => { levels[l.slug] = l; }); break; } catch (e) { levels = {}; }
+  }
+  try { (await ctx.db.restAll('funds?select=slug,label&order=slug.asc')).forEach((f) => { funds[f.slug] = f.label; }); } catch (e) { funds = {}; }
+  const list = [];
+  for (const k of Object.keys(by).sort()) {
+    const st = S.buildStatement(by[k].rows, { year, donor: by[k].donor, levels, funds, now: ctx.now().toISOString() });
+    if (st.gifts.length) list.push({ email: k, statement: st });
+  }
+  return list;
+}
+
+async function statementsRun(ctx, b) {
+  const year = statementYear(b.year);
+  const plan = await statementPlan(ctx, year);
+  if (b.mode !== 'send') return { year, donors: plan.length, dry_run: true, email_configured: T.emailConfigured(ctx.env) };
+  // Real sends need the number typed by staff to match what the dry run counts right now.
+  if (Number(b.confirm_count) !== plan.length || !plan.length) throw new Refuse(409, 'count_mismatch', { donors: plan.length });
+  if (!T.emailConfigured(ctx.env)) throw new Refuse(503, 'email_not_configured');
+  const start = Math.max(0, Math.min(plan.length, Number.parseInt(b.offset, 10) || 0));
+  const t0 = Date.now();
+  let i = start, sent = 0, failed = 0;
+  while (i < plan.length && i - start < STATEMENT_BATCH && (i === start || Date.now() - t0 < STATEMENT_BUDGET_MS)) {
+    const { email, statement } = plan[i];
+    let r;
+    try { r = await ctx.send({ template: 'annual-giving-statement', to: email, data: statement.data, idempotencyKey: 'statement:' + year + ':' + email }); } catch (e) { r = { ok: false }; }
+    if (r && r.ok) sent++; else failed++;
+    i++;
+  }
+  const done = i >= plan.length;
+  await audit(ctx, 'statements.send', 'donations', null, { year, from: start, to: i, total: plan.length, sent, failed });
+  return { year, total: plan.length, sent, failed, next: done ? null : i, done };
+}
+
+/* ------------------------------------------------------------------ */
 /* Endpoint                                                           */
 /* ------------------------------------------------------------------ */
 async function me(ctx) {
@@ -683,6 +792,9 @@ const ACTIONS = {
   'settings.save_funds': settingsSaveFunds,
   'settings.save_levels': settingsSaveLevels,
   'settings.save_link': settingsSaveLink,
+  'founders.review': foundersReview,
+  'founders.release': foundersRelease,
+  'statements.run': statementsRun,
 };
 
 async function handler(req, res, opts) {

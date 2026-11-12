@@ -32,6 +32,7 @@ const SAMPLE = {
   // training emails (lane C tags; lane H templates)
   session_type: 'Self-defense for women', session_length: '2 hours', area: 'Pico-Robertson', schedule_url: 'https://www.lajdf.com/trainings.html',
   arrival_notes: 'Use the side door. Sample notes only.', hours_before: '48', seat_status: 'Your seat is still confirmed.',
+  founder_number: '7',
   changes: 'New date and time: Sunday, December 13, 2026 at 10:00 AM (Pacific).\nNew length: 2 hours.', reason: 'The instructor is unwell.',
 };
 
