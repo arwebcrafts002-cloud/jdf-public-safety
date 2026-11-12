@@ -23,7 +23,7 @@ test('account.html has every element js/portal.js and js/member-app.js look up b
 test('signed in, the public shell is gone: no shared header, footer, sticky bar or help widget on the page', () => {
   assert.ok(!/class="site-header"|class="site-footer"/.test(html), 'no public header or footer markup');
   assert.ok(!/js\/(main|motion|widget)\.js/.test(html), 'the scripts that draw the public menu, sticky bar and help widget are not loaded');
-  const order = ['js/vendor/supabase.js', 'js/config.js', 'js/member-app.js', 'js/portal.js'].map((s) => html.indexOf('<script src="' + s + '"></script>'));
+  const order = ['js/vendor/supabase.js', 'js/config.js', 'js/member-app.js', 'js/portal.js'].map((s) => html.indexOf('<script src="' + s + '" defer></script>'));
   assert.ok(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1])), 'Supabase, config, member-app, then portal');
   assert.match(html, /css\/member-app\.css/);
 });

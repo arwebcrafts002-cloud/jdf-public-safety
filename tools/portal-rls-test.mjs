@@ -11,6 +11,8 @@
 // Checks marked [A] need lane A's db/funds.sql and are skipped (not failed) when those tables do not exist.
 // Checks marked [G] need lane G's db/crm.sql and the reveal-hours setting in db/training.sql; each is skipped (not failed) until
 // that SQL is applied. They prove: nobody but staff sees people, tags, notes or merges; a member sees only their own giving.
+// Checks marked [W] need lane W's db/calendar.sql (audience, category, publish_at) and are skipped until it is applied.
+// They prove: a member cannot see, count or book a draft or a session before its publish time; staff can see both.
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 
@@ -37,7 +39,7 @@ const H = 3600e3;
 const results = { pass: 0, fail: 0, skip: 0 };
 const check = (name, ok, extra = '') => { results[ok ? 'pass' : 'fail']++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (extra ? '   ' + extra : '')); };
 const skip = (name, why) => { results.skip++; console.log('SKIP  ' + name + '   (' + why + ')'); };
-let laneC = false, adminSql = false, crmSql = false, settingsSql = false;
+let laneC = false, adminSql = false, crmSql = false, settingsSql = false, calSql = false;
 const checkC = (name, ok, extra) => (laneC ? check('[C] ' + name, ok, extra) : skip('[C] ' + name, 'db/training.sql not re-applied yet'));
 const checkG = (name, ok, extra) => (crmSql ? check('[G] ' + name, ok, extra) : skip('[G] ' + name, 'db/crm.sql not applied yet'));
 const checkS = (name, ok, extra) => (settingsSql ? check('[G] ' + name, ok, extra) : skip('[G] ' + name, 'training_settings (db/training.sql) not applied yet'));
@@ -91,7 +93,8 @@ try {
   adminSql = (await svc('/rest/v1/staff_audit?select=id&limit=1')).status === 200;
   crmSql = (await svc('/rest/v1/people_tags?select=email&limit=1')).status === 200 && (await svc('/rest/v1/people?select=email&limit=1')).status === 200;
   settingsSql = (await svc('/rest/v1/training_settings?select=address_reveal_hours&limit=1')).status === 200;
-  console.log('lane C training SQL applied: ' + (laneC ? 'yes' : 'NO') + '   db/admin.sql applied: ' + (adminSql ? 'yes' : 'NO') + '\n');
+  calSql = (await svc('/rest/v1/training_sessions?select=audience,category,publish_at&limit=1')).status === 200;
+  console.log('lane C training SQL applied: ' + (laneC ? 'yes' : 'NO') + '   db/admin.sql applied: ' + (adminSql ? 'yes' : 'NO') + '   db/calendar.sql applied: ' + (calSql ? 'yes' : 'NO') + '\n');
 
   await makeUser('approved', true);
   await makeUser('pending', false);
@@ -148,6 +151,40 @@ try {
   const r2 = await reg('approved', near);
   check('approved member registers for the class two hours away', r2.json === 'confirmed', 'got ' + JSON.stringify(r2.json));
   check('inside the window, the confirmed member CAN read the location', await seesLoc('approved', near));
+
+  // ---------------- lane W: drafts and sessions scheduled to publish later ----------------
+  {
+    const seesRow = async (who, id) => { const r = await api('/rest/v1/training_sessions?select=id&id=eq.' + id, { bearer: users[who].token }); return Array.isArray(r.json) && r.json.length === 1; };
+    const draft = await makeSession('draft', 4 * 24, 5);
+    await svc('/rest/v1/training_sessions?id=eq.' + draft, { method: 'PATCH', prefer: 'return=minimal', body: { status: 'draft' } });
+    check('[W] an approved member cannot see a draft session', !(await seesRow('approved', draft)));
+    check('[W] staff can see a draft session', await seesRow('staff', draft));
+    const dReg = await reg('other', draft);
+    check('[W] a member cannot register for a draft session', dReg.status >= 400 && /session_unavailable/.test(dReg.text), dReg.text.slice(0, 80));
+    if (calSql) {
+      const later = await makeSession('later', 6 * 24, 5);
+      const setLater = await svc('/rest/v1/training_sessions?id=eq.' + later, { method: 'PATCH', prefer: 'return=minimal', body: { publish_at: new Date(Date.now() + 2 * 24 * H).toISOString(), audience: 'women', category: 'self-defense' } });
+      check('[W] staff (server key) can set a publish time, audience and category', setLater.status < 300, 'HTTP ' + setLater.status);
+      check('[W] an approved member cannot see a session before its publish time', !(await seesRow('approved', later)));
+      check('[W] staff can see a session before its publish time', await seesRow('staff', later));
+      const lReg = await reg('other', later);
+      check('[W] a member cannot register before the publish time', lReg.status >= 400 && /session_unavailable/.test(lReg.text), lReg.text.slice(0, 80));
+      const av = await api('/rest/v1/rpc/session_availability', { method: 'POST', bearer: users.approved.token, body: {} });
+      check('[W] seat counts never reveal a draft or an unpublished session', av.status === 200 && Array.isArray(av.json) && !av.json.some((x) => x.session_id === later || x.session_id === draft), 'HTTP ' + av.status);
+      check('[W] a member cannot move a publish time', deniedWrite(await api('/rest/v1/training_sessions?id=eq.' + later, { method: 'PATCH', bearer: users.approved.token, prefer: 'return=representation', body: { publish_at: null } })));
+      const posted = await makeSession('posted', 6 * 24, 5);
+      await svc('/rest/v1/training_sessions?id=eq.' + posted, { method: 'PATCH', prefer: 'return=minimal', body: { publish_at: new Date(Date.now() - H).toISOString() } });
+      check('[W] once the publish time has passed, an approved member sees the session', await seesRow('approved', posted));
+      const cols = await api('/rest/v1/training_sessions?select=audience,category,publish_at&id=eq.' + posted, { bearer: users.approved.token });
+      check('[W] a member can read audience, category and publish_at of a published session', cols.status === 200 && Array.isArray(cols.json) && cols.json.length === 1, 'HTTP ' + cols.status);
+      const pReg = await reg('waiter', posted);
+      check('[W] a member can register for a session whose publish time has passed', pReg.status === 200 && pReg.json === 'confirmed', pReg.text.slice(0, 80));
+      const bad = await svc('/rest/v1/training_sessions?id=eq.' + posted, { method: 'PATCH', prefer: 'return=minimal', body: { audience: 'nobody' } });
+      check('[W] the database refuses an unknown audience', bad.status >= 400, 'HTTP ' + bad.status);
+    } else {
+      skip('[W] publish time: members cannot see or book a session before it', 'db/calendar.sql not applied yet');
+    }
+  }
 
   // ---------------- another approved member, waitlist ----------------
   check('a different approved member cannot read that location', !(await seesLoc('other', near)));
@@ -344,6 +381,12 @@ try {
     const mem = await post('/api/admin-tools', users.staff.token, { action: 'members.list', q: tag });
     check('API: staff member list includes the test accounts', mem.status === 200 && mem.json.members.length >= 4, 'HTTP ' + mem.status);
     check('API: training-notify refuses a bad request', (await post('/api/training-notify', null, {})).status >= 400);
+    const day = (ms) => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+    const range = { action: 'sessions.calendar', from: day(Date.now()), to: day(Date.now() + 30 * 24 * H) };
+    const calStaff = await post('/api/admin-tools', users.staff.token, range);
+    check('[W] API: the staff calendar lists drafts and sessions not yet published', calStaff.status === 200 && Array.isArray(calStaff.json.sessions) &&
+      calStaff.json.sessions.some((s) => s.title === tag + '-draft' && s.status === 'draft') && (!calSql || calStaff.json.sessions.some((s) => s.title === tag + '-later' && s.published === false)), 'HTTP ' + calStaff.status);
+    check('[W] API: a member cannot read the staff calendar', (await post('/api/admin-tools', users.other.token, range)).status === 403);
   } else {
     skip('API checks', 'set JDF_API_BASE to a deployed preview to include them');
   }

@@ -318,9 +318,11 @@
 
     // reveal_at (when the address becomes visible) comes from the database: db/training.sql,
     // address_reveal_hours(). If that update is not in place yet, load the schedule without it.
-    function sessionsQuery(withReveal) {
-      return db.from('training_sessions').select(COLS + (withReveal ? ',reveal_at' : '')).eq('status', 'scheduled').gt('starts_at', new Date().toISOString()).order('starts_at')
-        .then(function (r) { return r.error && withReveal ? sessionsQuery(false) : r; });
+    // The calendar columns (db/calendar.sql: who it is for, what kind, when it is published) the same way.
+    var CAL_COLS = ',audience,category,publish_at';
+    function sessionsQuery(withReveal, withCal) {
+      return db.from('training_sessions').select(COLS + (withCal ? CAL_COLS : '') + (withReveal ? ',reveal_at' : '')).eq('status', 'scheduled').gt('starts_at', new Date().toISOString()).order('starts_at')
+        .then(function (r) { return r.error && withCal ? sessionsQuery(withReveal, false) : r.error && withReveal ? sessionsQuery(false, false) : r; });
     }
 
     // Tell the server something happened, so it can send the right email. It re-checks everything itself.
@@ -361,12 +363,15 @@
 
     function load() {
       Promise.all([
-        sessionsQuery(true),
+        sessionsQuery(true, true),
         db.rpc('session_availability'),
         db.from('registrations').select('session_id,status,payment_status').eq('user_id', uid).neq('status', 'cancelled'),
         db.from('session_locations').select('session_id,venue,address,arrival_notes')
       ]).then(function (r) {
         var sessions = r[0].data || [], taken = {}, reg = {}, loc = {};
+        // Only published sessions (the database enforces this too: db/calendar.sql).
+        sessions = sessions.filter(function (s) { return !s.publish_at || new Date(s.publish_at) <= new Date(); });
+        calSeen = { taken: taken, reg: reg, loc: loc };
         byId = {};
         sessions.forEach(function (s) { byId[s.id] = s; });
         (r[1].data || []).forEach(function (a) { taken[a.session_id] = a.taken; });
@@ -397,6 +402,8 @@
             '<div class="p-what"><h3>' + esc(title(s)) + '</h3>' + facts(s) + where + '</div>' +
             '<div class="p-act"><span class="p-seats">' + (left ? left + ' of ' + s.capacity + ' seats open' : 'Full') + ' · ' + money(s.price_cents) + '</span>' + action + '</div></article>';
         }).join('');
+
+        if (cal) cal.setEvents(sessions.map(function (s) { return window.JDFCalendar.fromMember(s, { taken: taken[s.id], reg: reg[s.id], loc: loc[s.id] }); }));
 
         var nx = upcoming[0], sg = sessions[0];
         app.update('classes', {
@@ -444,6 +451,32 @@
     $('#p-status').hidden = approved;
     $('#p-status').textContent = me.status === 'blocked' ? 'This account cannot register for training. Call (213) 260-0061 with questions.' : 'Your account is waiting for approval. JDF confirms every new member before sharing class locations. Check back here, or call (213) 260-0061 with questions.';
     if (me.role === 'staff') $('#p-admin-link').hidden = false;
+
+    // The calendar (js/calendar.js), for approved members. Its Register and Cancel buttons carry data-register and
+    // data-cancel, so the click handler above does the work; the location block is locationHtml(), unchanged.
+    var calSeen = { taken: {}, reg: {}, loc: {} };
+    var regError = function (e) { return /not_approved/.test(e.message) ? 'Your account is still waiting for approval.' : /too_many_attempts/.test(e.message) ? 'Please contact JDF to join this class.' : 'That session is no longer available.'; };
+    var cal = approved && window.JDFCalendar && $('#p-cal') ? window.JDFCalendar.create($('#p-cal'), {
+      mode: 'member', viewer: uid, headingLevel: 3, mirror: msg, url: location.origin + location.pathname + '#classes',
+      panel: function (s) {
+        var mr = calSeen.reg[s.id], open = s.capacity - (calSeen.taken[s.id] || 0) > 0, started = new Date(s.starts_at) <= new Date();
+        return locationHtml(s, mr || null, calSeen.loc[s.id] || null) + (started ? '' : mr ? cancelBtn(s, mr)
+          : '<button type="button" class="m-btn" data-register="' + esc(s.id) + '">' + (open ? 'Register' : 'Join waitlist') + '</button>');
+      },
+      // "Select several": one register call per session, in date order, then one reload.
+      registerMany: function (ids) {
+        var out = [];
+        return ids.reduce(function (p, id) {
+          return p.then(function () {
+            return db.rpc('register_for_session', { p_session: id }).then(function (res) {
+              if (res.error) out.push({ id: id, ok: false, text: regError(res.error) });
+              else { out.push({ id: id, ok: true, status: res.data }); notify(id); }
+            }, function () { out.push({ id: id, ok: false, text: 'That did not work. Please try again.' }); });
+          });
+        }, Promise.resolve()).then(function () { load(); return out; });
+      },
+    }) : null;
+    if ($('#p-cal-wrap')) $('#p-cal-wrap').hidden = !cal;
     load();
   }
 

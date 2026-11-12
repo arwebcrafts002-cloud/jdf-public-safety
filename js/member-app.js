@@ -202,16 +202,21 @@
       women: { name: 'Self-defense for women', audience: 'Women' }, awareness: { name: 'Awareness', audience: 'Everyone' },
       adults: { name: 'Self-defense', audience: 'Adults' }, firearms: { name: 'Firearms safety', audience: 'Adults' }, kids: { name: 'Self-defense for kids', audience: 'Kids' },
     };
+    // s6 (a draft) and s7 (scheduled to post in five days) exist only for staff: like db/calendar.sql, members never get them.
     var sessions = [
-      { id: 's1', track: 'women', title: null, start: laAt(1, 18, 30), mins: 90, capacity: 12, others: 8, area: 'Pico-Robertson' },
-      { id: 's2', track: 'awareness', title: null, start: laAt(5, 10, 0), mins: 120, capacity: 16, others: 16, area: 'Beverlywood' },
-      { id: 's3', track: 'adults', title: null, start: laAt(8, 18, 30), mins: 90, capacity: 12, others: 7, area: 'Pico-Robertson' },
-      { id: 's4', track: 'firearms', title: null, start: laAt(12, 10, 0), mins: 120, capacity: 8, others: 2, area: '' },
-      { id: 's5', track: 'kids', title: null, start: laAt(15, 16, 0), mins: 60, capacity: 10, others: 4, area: 'Beverlywood' },
+      { id: 's1', track: 'women', title: null, start: laAt(1, 18, 30), mins: 90, capacity: 12, others: 8, area: 'Pico-Robertson', aud: 'women', cat: 'self-defense' },
+      { id: 's2', track: 'awareness', title: null, start: laAt(5, 10, 0), mins: 120, capacity: 16, others: 16, area: 'Beverlywood', aud: 'everyone', cat: 'situational-awareness' },
+      { id: 's3', track: 'adults', title: null, start: laAt(8, 18, 30), mins: 90, capacity: 12, others: 7, area: 'Pico-Robertson', aud: 'everyone', cat: 'self-defense' },
+      { id: 's4', track: 'firearms', title: null, start: laAt(12, 10, 0), mins: 120, capacity: 8, others: 2, area: '', aud: 'everyone', cat: 'firearms-safety' },
+      { id: 's5', track: 'kids', title: null, start: laAt(15, 16, 0), mins: 60, capacity: 10, others: 4, area: 'Beverlywood', aud: 'kids', cat: 'self-defense' },
+      { id: 's6', track: 'awareness', title: 'Neighborhood safety night', start: laAt(9, 19, 0), mins: 90, capacity: 40, others: 0, area: 'Pico-Robertson', aud: 'everyone', cat: 'community-event', status: 'draft' },
+      { id: 's7', track: 'kids', title: 'Teen martial arts', start: laAt(19, 16, 0), mins: 60, capacity: 12, others: 0, area: 'Beverlywood', aud: 'teens', cat: 'martial-arts', publish: now + 5 * D },
     ].map(function (s) {
       return { id: s.id, title: s.title, starts_at: iso(s.start), ends_at: iso(s.start + s.mins * 60000), capacity: s.capacity, price_cents: 0, area: s.area || null,
-        status: 'scheduled', reveal_at: iso(s.start - REVEAL_H * H), training_tracks: tracks[s.track], _others: s.others };
+        status: s.status || 'scheduled', reveal_at: iso(s.start - REVEAL_H * H), training_tracks: tracks[s.track], _others: s.others,
+        audience: s.aud, category: s.cat, publish_at: s.publish ? iso(s.publish) : null };
     });
+    var listed = function (s) { return s.status === 'scheduled' && (!s.publish_at || Date.parse(s.publish_at) <= now); };
     var byId = {};
     sessions.forEach(function (s) { byId[s.id] = s; });
     var locs = sessions.map(function (s) { return { session_id: s.id, venue: 'Sample Community Hall', address: '1234 Sample Street, Los Angeles', arrival_notes: 'Demo data. Check in at the front desk.' }; });
@@ -222,7 +227,7 @@
 
     function rows(table) {
       if (table === 'profiles') return [profile];
-      if (table === 'training_sessions') return approved() ? sessions.filter(function (s) { return Date.parse(s.starts_at) > now - D; }) : [];
+      if (table === 'training_sessions') return approved() ? sessions.filter(function (s) { return listed(s) && Date.parse(s.starts_at) > now - D; }) : [];
       if (table === 'registrations') return regs;
       if (table === 'session_locations') {
         return locs.filter(function (l) {
@@ -248,11 +253,11 @@
       return q;
     }
     function rpc(name, a) {
-      if (name === 'session_availability') return { data: approved() ? sessions.map(function (s) { return { session_id: s.id, taken: taken(s) }; }) : [], error: null };
+      if (name === 'session_availability') return { data: approved() ? sessions.filter(listed).map(function (s) { return { session_id: s.id, taken: taken(s) }; }) : [], error: null };
       if (name === 'register_for_session') {
         if (!approved()) return { data: null, error: { message: 'not_approved' } };
         var s = byId[a.p_session];
-        if (!s || Date.parse(s.starts_at) <= now) return { data: null, error: { message: 'session_unavailable' } };
+        if (!s || !listed(s) || Date.parse(s.starts_at) <= now) return { data: null, error: { message: 'session_unavailable' } };
         var r = regOf(s.id);
         if (r && r.status === 'confirmed') return { data: 'confirmed', error: null };
         var st = taken(s) < s.capacity ? 'confirmed' : 'waitlist';
