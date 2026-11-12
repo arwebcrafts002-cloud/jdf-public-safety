@@ -63,17 +63,16 @@ function downloadUrl(donationId, key) {
 /* ---------------------------------------------------------------- shared drawing */
 function startDoc(title, subject) {
   const doc = new PDF({ title, author: 'JDF Public Safety', subject });
-  const logo = doc.addImage(LOGO.png, { background: [11, 19, 41] })   // the header band is navy;
+  const logo = doc.addImage(LOGO.png, { background: [255, 255, 255] })   // the header is white;
   return { doc, logo };
 }
 
-/** Navy band with the shield, the name and the tagline. Returns the y below it. */
+/** White header with the shield, the name and the tagline, over a thin gold rule. Returns the y below it. */
 function header(page, logo) {
-  page.rect(0, 0, PAGE_W, 84, { fill: NAVY });
-  page.rect(0, 84, PAGE_W, 3, { fill: GOLD });
+  page.rect(0, 84, PAGE_W, 2, { fill: GOLD });
   page.image(logo, M, 15, 54, 54);
-  page.text(M + 70, 39, 'JDF PUBLIC SAFETY', { size: 17, bold: true, color: '#ffffff', charSpace: 1.6 });
-  page.text(M + 70, 58, 'PREPARED. VIGILANT. UNITED.', { size: 8.5, color: '#e59a0e', charSpace: 1.8 });
+  page.text(M + 70, 39, 'JDF PUBLIC SAFETY', { size: 17, bold: true, color: NAVY, charSpace: 1.6 });
+  page.text(M + 70, 58, 'PREPARED. VIGILANT. UNITED.', { size: 8.5, color: GOLD_TEXT, charSpace: 1.8 });
   return 87;
 }
 function footer(page, extra) {
