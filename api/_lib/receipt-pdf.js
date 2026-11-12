@@ -16,6 +16,7 @@
 const crypto = require('node:crypto');
 const { PDF, PAGE_W, wrapText } = require('./pdf.js');
 const LOGO = require('./receipt-logo.js');
+const SIG = require('./signature.js');   // a drawn-style signature for the signer (Brandon, 13 Nov)
 const S = require('./statement.js');
 
 const NAVY = '#0b1329', GOLD = '#d97706', GOLD_TEXT = '#a85a04', INK = '#0b1329', BODY = '#2a3550', MUTE = '#5b6680', RULE = '#dde2eb', PANEL = '#f4f6f9';
@@ -64,6 +65,7 @@ function downloadUrl(donationId, key) {
 function startDoc(title, subject) {
   const doc = new PDF({ title, author: 'JDF Public Safety', subject });
   const logo = doc.addImage(LOGO.png, { background: [255, 255, 255] })   // the header is white;
+  doc._sig = doc.addImage(SIG.png, { background: [255, 255, 255] });
   return { doc, logo };
 }
 
@@ -71,7 +73,7 @@ function startDoc(title, subject) {
 function header(page, logo) {
   page.rect(0, 84, PAGE_W, 2, { fill: GOLD });
   page.image(logo, M, 15, 54, 54);
-  page.text(M + 70, 39, 'JDF PUBLIC SAFETY', { size: 17, bold: true, color: NAVY, charSpace: 1.6 });
+  page.text(M + 70, 39, 'JEWISH DEFENSE FEDERATION', { size: 17, bold: true, color: NAVY, charSpace: 1.4 });
   page.text(M + 70, 58, 'PREPARED. VIGILANT. UNITED.', { size: 8.5, color: GOLD_TEXT, charSpace: 1.8 });
   return 87;
 }
@@ -115,6 +117,7 @@ function issuerPanel(page, y, width) {
 /** Signature line with the signer's name and title, in the box (x, y, w). */
 function signature(page, x, y, w, closing) {
   if (closing) y = page.paragraph(x, y, w, closing, { size: 9, color: BODY, lineHeight: 12 }) + 4;
+  if (page.doc && page.doc._sig) page.image(page.doc._sig, x, y + 2, 130, 25);
   page.line(x, y + 30, x + Math.min(w, 190), y + 30, { width: 0.75, color: MUTE });
   page.text(x, y + 44, S.SIGNER.name, { size: 10, bold: true, color: INK });
   page.text(x, y + 57, S.SIGNER.title + ', JDF Public Safety', { size: 9, color: MUTE });

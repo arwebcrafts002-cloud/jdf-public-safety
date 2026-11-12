@@ -92,7 +92,7 @@ const DATA = { receipt_id: 'JDF-AAAAAAAA', receipt_date: 'November 13, 2026', da
 test('receipt PDF: one page, valid, every required fact and the legal block word for word', () => {
   const buf = R.buildReceiptPdf(DATA);
   const x = parsePdf(buf);
-  assert.deepEqual(x.errors, []); assert.equal(x.pages.length, 1); assert.equal(x.images.length, 1);
+  assert.deepEqual(x.errors, []); assert.equal(x.pages.length, 1); assert.equal(x.images.length, 2);   // the shield and the signature
   const t = allText(x);
   for (const s of ['OFFICIAL DONATION RECEIPT', 'JDF-AAAAAAAA', 'November 13, 2026', 'November 12, 2026', '$360.00', 'K-9 explosive detection', 'One-time gift', 'Visa ending 4242', 'In honor of Rivka Cohen',
     'Dana Cohen', 'dana@example.org', '(310) 555-0100', '123 Sample Street, Los Angeles, CA 90035',

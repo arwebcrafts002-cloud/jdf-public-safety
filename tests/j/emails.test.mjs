@@ -63,7 +63,7 @@ test('28 templates, built into templates.js, with the same subjects and merge ta
 test('logo: the new JDF shield only, never squashed, with alt text', () => {
   for (const n of NAMES) {
     const h = src(n);
-    const imgs = all(/<img\b[^>]*>/g, h).map((m) => m[0]);
+    const imgs = all(/<img\b[^>]*>/g, h).map((m) => m[0]).filter((t) => !/signature-david\.png/.test(t));   // plus the signer's signature where there is one
     assert.equal(imgs.length, 1, n + ': one image, the shield');
     const img = imgs[0];
     assert.ok(img.includes('src="' + BADGE + '"'), n + ': new shield url');
