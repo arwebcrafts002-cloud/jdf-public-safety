@@ -10,7 +10,7 @@
  *      email address. Anything else is refused (403). Nothing from the browser is trusted for this.
  * Only then does the action run, with the server's secret key, which never leaves this function.
  *
- * Actions (see ACTIONS at the bottom): me, tracks.list, sessions.list, sessions.save, sessions.cancel,
+ * Actions (see ACTIONS at the bottom): me, tracks.list, sessions.list, sessions.save, sessions.cancel, sessions.calendar,
  * registrations.remove, reminders.run, members.list, members.set_status, members.note, reports.list,
  * reports.set_status, messages.list, subscribers.list, donations.list, donors.list, settings.get,
  * settings.save_funds, settings.save_levels, settings.save_link, founders.review, founders.release, statements.run.
@@ -197,6 +197,78 @@ const dollars = (c) => (Number(c) || 0) / 100;
 const ADMIN_SESSION_SELECT = T.SESSION_SELECT +
   ',registrations(id,user_id,status,created_at,promoted_at,notified_at,reminder_sent_at,profiles(full_name,email,phone,status))';
 
+/* ---------- Calendar (lane W, db/calendar.sql): who it is for, what kind, when members first see it ---------- */
+const AUDIENCE_LABELS = { everyone: 'Everyone', women: 'Women', men: 'Men', kids: 'Kids', teens: 'Teens', seniors: 'Seniors' };
+const CATEGORY_KEYS = ['self-defense', 'situational-awareness', 'firearms-safety', 'martial-arts', 'community-event', 'other'];
+const CAL_COLS = ',audience,category,publish_at';
+const colMissing = (e) => !!e && ['42703', 'PGRST204'].includes(e.code);
+const calKey = (v, keys) => { const k = String(v).trim().toLowerCase().replace(/[\s_]+/g, '-'); return keys.includes(k) ? k : null; };
+const laShort = (iso) => new Date(iso).toLocaleDateString('en-US', { timeZone: T.TZ, month: 'short', day: 'numeric' });
+
+// The three calendar fields of a save. A field that is not sent is left as it is. publish_at: '' or null means
+// "members see it as soon as it is scheduled"; 'YYYY-MM-DDTHH:MM' is Los Angeles time (what the staff form sends);
+// a full ISO time with a zone is taken as is. It must be before the class starts.
+function parseCalendarInput(b, startsAt) {
+  const errors = [], fields = {};
+  for (const [name, keys] of [['audience', Object.keys(AUDIENCE_LABELS)], ['category', CATEGORY_KEYS]]) {
+    if (b[name] === undefined) continue;
+    if (b[name] === null || b[name] === '') { fields[name] = null; continue; }
+    const k = calKey(b[name], keys);   // the key ('women', 'self-defense') or its label ('Women', 'Self-defense')
+    if (k) fields[name] = k; else errors.push(name);
+  }
+  if (b.publish_at !== undefined) {
+    const v = b.publish_at == null ? '' : String(b.publish_at).trim();
+    if (!v) fields.publish_at = null;
+    else {
+      const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2}(\.\d+)?)?$/.exec(v);
+      let d = m ? T.laToUtc(m[1], m[2]) : null;
+      if (!m && /(Z|[+-]\d{2}:?\d{2})$/i.test(v) && !isNaN(Date.parse(v))) d = new Date(v);
+      if (!d || isNaN(d.getTime()) || d.getUTCFullYear() < 2024 || d.getUTCFullYear() > 2100 || (startsAt && d.getTime() >= new Date(startsAt).getTime())) errors.push('publish');
+      else fields.publish_at = d.toISOString();
+    }
+  }
+  return { errors, fields };
+}
+
+// Sessions with the calendar columns; if db/calendar.sql is not applied yet, without them (ctx.calMissing says so).
+async function sessionRows(ctx, suffix, limit) {
+  try { return await ctx.db.restAll('training_sessions?select=' + ADMIN_SESSION_SELECT + CAL_COLS + suffix, limit); } catch (e) {
+    if (!colMissing(e)) throw e;
+    ctx.calMissing = true;
+    return ctx.db.restAll('training_sessions?select=' + ADMIN_SESSION_SELECT + suffix, limit);
+  }
+}
+
+// Write a session row with the calendar fields. Without the columns, the rest is still saved, EXCEPT a future publish
+// time: dropping that would show the session to members now, so that save is refused instead.
+async function writeSession(ctx, path, opts, extra) {
+  if (!Object.keys(extra).length) return ctx.db.rest(path, opts);
+  try { return await ctx.db.rest(path, Object.assign({}, opts, { body: Object.assign({}, opts.body, extra) })); } catch (e) {
+    if (!colMissing(e)) throw e;
+    if (extra.publish_at && new Date(extra.publish_at) > ctx.now()) throw new Refuse(409, 'column_missing', { column: 'publish_at' });
+    ctx.calMissing = true;
+    return ctx.db.rest(path, opts);
+  }
+}
+
+async function sessionPublishAt(ctx, id) {
+  try { const r = await ctx.db.rest('training_sessions?select=publish_at&id=eq.' + id); return r[0] ? r[0].publish_at || null : null; } catch (e) {
+    if (colMissing(e)) return null;
+    throw e;
+  }
+}
+
+// Staff calendar: every session (draft, scheduled, scheduled to post later, cancelled) that starts between two
+// Los Angeles days, both included, at most about three months at a time. No attendee names: counts only.
+async function sessionsCalendar(ctx, b) {
+  const now = ctx.now();
+  if (!YMD.test(String(b.from || '')) || !YMD.test(String(b.to || ''))) throw new Refuse(400, 'bad_request');
+  const from = T.laToUtc(b.from, '00:00'), to = T.laToUtc(T.nextDay(b.to), '00:00');
+  if (!from || !to || to <= from || to - from > 100 * 24 * T.HOUR) throw new Refuse(400, 'bad_request');
+  const rows = await sessionRows(ctx, '&starts_at=gte.' + from.toISOString() + '&starts_at=lt.' + to.toISOString() + '&order=starts_at', 1000);
+  return { sessions: rows.map((s) => Object.assign(sessionView(s, now), { registrations: [] })), from: b.from, to: b.to, calendar_fields: !ctx.calMissing };
+}
+
 function sessionView(s, now) {
   const regs = (s.registrations || []).filter((r) => r.status !== 'cancelled');
   regs.sort((a, b) => (a.status === b.status ? new Date(a.created_at) - new Date(b.created_at) : a.status === 'confirmed' ? -1 : 1));
@@ -204,8 +276,14 @@ function sessionView(s, now) {
   const loc = T.one(s.session_locations) || {};
   const track = T.one(s.training_tracks) || {};
   const r = T.revealAt(s);
+  const pub = s.publish_at ? T.laWall(s.publish_at) : null;
   return {
-    id: s.id, title: s.title, name: T.sessionName(s), track_id: s.track_id, track_name: track.name || '', audience: track.audience || '',
+    id: s.id, title: s.title, name: T.sessionName(s), track_id: s.track_id, track_name: track.name || '',
+    // audience: the label shown to staff (the session's own, else its class type's). audience_key and category are the
+    // calendar values (null until set, or until db/calendar.sql is applied). published: members can see it now.
+    audience: AUDIENCE_LABELS[s.audience] || track.audience || '', audience_key: s.audience || null, category: s.category || null,
+    publish_at: s.publish_at || null, publish_local: pub ? pub.date + 'T' + pub.time : '', publish_text: s.publish_at ? T.fmtStamp(s.publish_at) : '',
+    publish_short: s.publish_at ? laShort(s.publish_at) : '', published: s.status === 'scheduled' && (!s.publish_at || new Date(s.publish_at) <= now),
     status: s.status, starts_at: s.starts_at, ends_at: s.ends_at, capacity: s.capacity, price_cents: s.price_cents, area: s.area,
     date: wall.date, start: wall.time, length_minutes: T.lengthMinutes(s),
     date_text: T.fmtDate(s.starts_at), time_text: T.fmtTime(s.starts_at) + (s.ends_at ? ' to ' + T.fmtTime(s.ends_at) : ''),
@@ -243,7 +321,7 @@ async function sessionsList(ctx, b) {
     return csvReply('attendees', [['full_name', 'Name'], ['email', 'Email'], ['phone', 'Phone'], ['status', 'Seat'], [(r) => (r.promoted ? 'yes' : ''), 'From waitlist'], ['created_at', 'Registered']], s.registrations);
   }
   const scope = Object.prototype.hasOwnProperty.call(SCOPES, b.scope) ? b.scope : 'upcoming';
-  const rows = await ctx.db.restAll('training_sessions?select=' + ADMIN_SESSION_SELECT + SCOPES[scope](now), 2000);
+  const rows = await sessionRows(ctx, SCOPES[scope](now), 2000);
   return { sessions: rows.map((s) => sessionView(s, now)), scope };
 }
 
@@ -261,15 +339,16 @@ async function sessionsSave(ctx, b) {
   const now = ctx.now();
   if (!b.id) {
     const p = T.parseSessionInput(b, now);
-    if (p.errors.length) throw new Refuse(422, 'invalid', { fields: p.errors });
-    const made = await ctx.db.rest('training_sessions', { method: 'POST', prefer: 'return=representation', body: p.session });
+    const cal = parseCalendarInput(b, p.session.starts_at);
+    if (p.errors.length || cal.errors.length) throw new Refuse(422, 'invalid', { fields: p.errors.concat(cal.errors) });
+    const made = await writeSession(ctx, 'training_sessions', { method: 'POST', prefer: 'return=representation', body: p.session }, cal.fields);
     const id = made[0].id;
     try { await saveLocation(ctx, id, p.location); } catch (e) {
       await ctx.db.rest('training_sessions?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' }).catch(() => {});
       throw e;
     }
-    await audit(ctx, 'sessions.create', 'training_sessions', id, { starts_at: p.session.starts_at, status: p.session.status, capacity: p.session.capacity });
-    return { id, created: true };
+    await audit(ctx, 'sessions.create', 'training_sessions', id, { starts_at: p.session.starts_at, status: p.session.status, capacity: p.session.capacity, publish_at: cal.fields.publish_at || null });
+    return Object.assign({ id, created: true }, ctx.calMissing ? { calendar_saved: false } : {});
   }
 
   if (!T.UUID.test(String(b.id))) throw new Refuse(400, 'bad_id');
@@ -277,15 +356,24 @@ async function sessionsSave(ctx, b) {
   if (!before) throw new Refuse(404, 'not_found');
   if (before.status === 'cancelled') throw new Refuse(409, 'session_cancelled');
   const p = T.parseSessionInput(b, now, { existingStartsAt: before.starts_at });
-  if (p.errors.length) throw new Refuse(422, 'invalid', { fields: p.errors });
+  const cal = parseCalendarInput(b, p.session.starts_at);
+  if (p.errors.length || cal.errors.length) throw new Refuse(422, 'invalid', { fields: p.errors.concat(cal.errors) });
   if (before.status === 'scheduled' && p.session.status === 'draft') {
     const active = await ctx.db.rest('registrations?select=id&session_id=eq.' + b.id + '&status=in.(confirmed,waitlist)&limit=1');
     if (active.length) throw new Refuse(409, 'has_registrations');
   }
+  // Moving the publish time into the future hides a session members can see now. Not once anyone holds a seat in it.
+  if (before.status === 'scheduled' && cal.fields.publish_at && new Date(cal.fields.publish_at) > now) {
+    const was = await sessionPublishAt(ctx, b.id);
+    if (!was || new Date(was) <= now) {
+      const active = await ctx.db.rest('registrations?select=id&session_id=eq.' + b.id + '&status=in.(confirmed,waitlist)&limit=1');
+      if (active.length) throw new Refuse(409, 'already_visible');
+    }
+  }
 
   // Always write the session row, even when only the location changed, so updated_at moves on and the
   // change email gets a fresh idempotency key.
-  await ctx.db.rest('training_sessions?id=eq.' + b.id, { method: 'PATCH', prefer: 'return=minimal', body: p.session });
+  await writeSession(ctx, 'training_sessions?id=eq.' + b.id, { method: 'PATCH', prefer: 'return=minimal', body: p.session }, cal.fields);
   await saveLocation(ctx, b.id, p.location);
   const after = await T.getSession(ctx.db, b.id);
   const changes = T.sessionChanges(before, after);
@@ -302,7 +390,7 @@ async function sessionsSave(ctx, b) {
   }
   const confirmed = (await ctx.db.rest('registrations?select=id&session_id=eq.' + b.id + '&status=eq.confirmed')).length;
   await audit(ctx, 'sessions.update', 'training_sessions', b.id, { changes, notify: b.notify !== false, status: after.status, capacity: after.capacity });
-  return { id: b.id, changes, emails, over_capacity: confirmed > after.capacity };
+  return Object.assign({ id: b.id, changes, emails, over_capacity: confirmed > after.capacity }, ctx.calMissing ? { calendar_saved: false } : {});
 }
 
 async function sessionsCancel(ctx, b) {
@@ -984,6 +1072,7 @@ const ACTIONS = {
   'sessions.list': sessionsList,
   'sessions.save': sessionsSave,
   'sessions.cancel': sessionsCancel,
+  'sessions.calendar': sessionsCalendar,
   'registrations.remove': registrationsRemove,
   'reminders.run': remindersRun,
   'members.list': membersList,
@@ -1047,6 +1136,6 @@ async function handler(req, res, opts) {
 module.exports = handler;
 module.exports.lib = {
   ACTIONS, FUND_COLS, LEVEL_COLS, SETTINGS_COLS, dateRange, inRange, matches, csvCell, toCsv, donationTotals, filterMembers,
-  checkoutUrlOk, detect, verifyStaff, sessionView, messageView, donationView, counted,
+  checkoutUrlOk, detect, verifyStaff, sessionView, messageView, donationView, counted, parseCalendarInput,
   buildDashboard, filterInbox, lastMonths, filterDonations, sortDonations,
 };
