@@ -31,6 +31,7 @@
  * Square error, never card details.
  */
 const catalogLib = require('./donation-settings.js');
+const fees = require('./_lib/fees.js');
 
 // QA H2/M3: browser-only JSON endpoint. Cross-site form posts (text/plain, urlencoded, multipart) are refused, and
 // an Origin that is not one of our sites is refused. A real browser always sends Origin on a POST; on Vercel a
@@ -83,8 +84,10 @@ const DECLINE_CODES = [
   'CARD_EXPIRED', 'INSUFFICIENT_FUNDS', 'TRANSACTION_LIMIT', 'CARD_NOT_SUPPORTED', 'INVALID_CARD', 'INVALID_CARD_DATA',
   'CARD_TOKEN_EXPIRED', 'CARD_TOKEN_USED', 'PAN_FAILURE', 'CARD_DECLINED_VERIFICATION_REQUIRED', 'CARD_DECLINED_CALL_ISSUER',
   'PAYMENT_LIMIT_EXCEEDED', 'INVALID_POSTAL_CODE', 'BAD_EXPIRATION',
+  // bank transfer (ACH) refusals
+  'ACCOUNT_UNUSABLE', 'INVALID_ACCOUNT', 'BUYER_REFUSED_PAYMENT',
 ];
-function donorError(errors) {
+function donorError(errors, method) {
   const e = (errors && errors[0]) || {};
   const declined = e.category === 'PAYMENT_METHOD_ERROR' || DECLINE_CODES.includes(e.code);
   if (!declined) return null;
@@ -98,6 +101,15 @@ function donorError(errors) {
     INSUFFICIENT_FUNDS: 'The card was declined for insufficient funds. Please use another card.',
     CARD_NOT_SUPPORTED: 'That card type is not supported. Please use another card.',
   };
+  if (method === 'ach') {
+    const bank = {
+      INSUFFICIENT_FUNDS: 'The bank account does not have enough funds. Please use another account or a card.',
+      ACCOUNT_UNUSABLE: 'That bank account cannot be used for this payment. Please use another account or a card.',
+      INVALID_ACCOUNT: 'That bank account could not be verified. Please use another account or a card.',
+      BUYER_REFUSED_PAYMENT: 'The bank transfer was not authorized. Please try again or use a card.',
+    };
+    return bank[e.code] || 'The bank transfer was declined. Please try another account or use a card.';
+  }
   return messages[e.code] || 'Your card was declined. Please try another card or contact your bank.';
 }
 
@@ -129,6 +141,18 @@ const copyFrom = (intent) => {
   return o;
 };
 
+/**
+ * What is charged. The gift is the stored intent's amount_cents; the fee is recomputed here from the gift and the
+ * real token type, and only if the intent says the donor ticked "cover the fee". Nothing the browser sends is used.
+ * Returns { gift, fee, total, method }.
+ */
+function priceOf(intent, token) {
+  const gift = Number(intent.amount_cents);
+  const method = fees.methodOfToken(token);
+  const fee = intent.fee_covered === true ? fees.feeFor(method, gift) : 0;
+  return { gift, fee, total: gift + fee, method };
+}
+
 const fundLabel = (cat, slug) => {
   const f = cat.funds.find((x) => x.slug === slug);
   return f ? f.label : 'Where it is needed most';
@@ -136,7 +160,7 @@ const fundLabel = (cat, slug) => {
 
 // ---------- One-time gift ---------------------------------------------------
 async function payOnce(input) {
-  const { intent, cents, key, cat } = input;
+  const { intent, cents, key, cat } = input;   // cents = the TOTAL to charge (gift + fee when covered)
   const label = fundLabel(cat, intent.fund || 'general');
   // The fund shows on the Square payment as the order's line item name and in the payment note.
   const order = await square('POST', '/v2/orders', {
@@ -264,14 +288,16 @@ async function status(req, res) {
   const t = String((req.query && req.query.t) || '');
   if (!TOKEN_RE.test(t)) return res.status(404).json({ ok: false, error: 'not_found' });
   try {
-    const rows = await sb('GET', 'donation_intents?select=id,amount_cents,frequency,fund,matched_donation,matched_subscription&public_token=eq.' + encodeURIComponent(t) + '&limit=1');
+    const q = (cols) => sb('GET', 'donation_intents?select=' + cols + '&public_token=eq.' + encodeURIComponent(t) + '&limit=1');
+    // fee_cents and payment_method come from db/payments.sql; read without them if it is not applied yet.
+    const rows = await q('id,amount_cents,fee_cents,frequency,fund,matched_donation,matched_subscription').catch(() => q('id,amount_cents,frequency,fund,matched_donation,matched_subscription'));
     const it = rows[0];
     if (!it) return res.status(404).json({ ok: false, error: 'not_found' });
     const cat = await catalogLib.loadCatalog().catch(() => ({ funds: catalogLib.DEFAULTS.funds }));
-    const out = { ok: true, amount: it.amount_cents / 100, frequency: it.frequency, fund: fundLabel(cat, it.fund), status: 'not_paid', founderNumber: null, receiptSent: false };
+    const out = { ok: true, amount: (it.amount_cents + (Number(it.fee_cents) || 0)) / 100, feeCents: Number(it.fee_cents) || 0, method: 'card', frequency: it.frequency, fund: fundLabel(cat, it.fund), status: 'not_paid', founderNumber: null, receiptSent: false };
     let don = null;
     if (it.matched_donation) {
-      don = (await sb('GET', 'donations?select=status,founder_number,receipt_sent_at&id=eq.' + it.matched_donation))[0];
+      don = (await sb('GET', 'donations?select=status,founder_number,receipt_sent_at,payment_method&id=eq.' + it.matched_donation).catch(() => sb('GET', 'donations?select=status,founder_number,receipt_sent_at&id=eq.' + it.matched_donation)))[0];
     } else if (it.matched_subscription) {
       out.status = 'pending';
       don = (await sb('GET', 'donations?select=status,receipt_sent_at&subscription_id=eq.' + it.matched_subscription + '&order=paid_at.asc&limit=1'))[0];
@@ -280,6 +306,7 @@ async function status(req, res) {
       out.status = don.status === 'completed' ? 'paid' : (['refunded', 'partially_refunded'].includes(don.status) ? 'refunded' : (['failed', 'canceled'].includes(don.status) ? 'failed' : 'pending'));
       out.founderNumber = don.founder_number || null;
       out.receiptSent = !!don.receipt_sent_at;
+      if (don.payment_method) out.method = don.payment_method;
     }
     return res.status(200).json(out);
   } catch (err) {
@@ -325,10 +352,16 @@ async function handler(req, res) {
     return res.status(502).json({ ok: false, error: 'storage_failed' });
   }
   if (!intent) return res.status(422).json({ ok: false, error: 'invalid_fields', message: 'We could not find your gift details. Please go back and start again.' });
-  const cents = Number(intent.amount_cents);
+  const gift = Number(intent.amount_cents);
   const frequency = intent.frequency === 'monthly' ? 'monthly' : 'once';
-  if (!Number.isInteger(cents) || cents < cat.settings.min_cents || cents > cat.settings.max_cents) {
+  if (!Number.isInteger(gift) || gift < cat.settings.min_cents || gift > cat.settings.max_cents) {
     return res.status(422).json({ ok: false, error: 'invalid_fields', message: 'Online gifts can be between $' + cat.settings.min_cents / 100 + ' and $' + (cat.settings.max_cents / 100).toLocaleString('en-US') + '. For a larger gift, please call (213) 260-0061.' });
+  }
+  const price = priceOf(intent, token);
+  const cents = price.total;
+  // Bank transfers cannot back a Square subscription (Subscriptions API: cards on file only).
+  if (price.method === 'ach' && frequency === 'monthly') {
+    return res.status(422).json({ ok: false, error: 'invalid_fields', message: 'Monthly gifts are by card only. Please choose a card, or give once by bank transfer.' });
   }
   if (body.amount !== undefined && body.amount !== null && Math.round(Number(body.amount) * 100) !== cents) {
     return res.status(422).json({ ok: false, error: 'invalid_fields', message: 'The amount changed. Please go back and start again.' });
@@ -346,6 +379,10 @@ async function handler(req, res) {
   } catch (err) { /* if the guard cannot be read, Square's own idempotency key below still prevents a second charge */ }
 
   const input = { token, key, cents, intent, cat, verificationToken };
+  // Keep the stored intent honest about the fee actually charged (the donor may have switched method after it was stored).
+  if (intent.fee_covered === true && Number(intent.fee_cents) !== price.fee) {
+    await sb('PATCH', 'donation_intents?id=eq.' + intent.id, { fee_cents: price.fee }, 'return=minimal').catch(() => {});
+  }
   let result;
   try {
     result = frequency === 'monthly' ? await payMonthly(input) : await payOnce(input);
@@ -357,7 +394,7 @@ async function handler(req, res) {
   }
 
   if (result.error) {
-    const message = donorError(result.error.errors);
+    const message = donorError(result.error.errors, price.method);
     console.error('square-pay: Square refused', result.error.status, JSON.stringify(result.error.errors.map((e) => ({ category: e.category, code: e.code }))));
     if (message) return res.status(402).json({ ok: false, error: 'card_declined', message });
     return res.status(502).json({ ok: false, error: 'payment_failed' });
@@ -369,6 +406,7 @@ async function handler(req, res) {
   let recorded = true;
   try {
     const donorId = await upsertDonor(intent, result.customerId || (result.payment && result.payment.customer_id));
+    const feeCols = { fee_covered: price.fee > 0, fee_cents: price.fee, payment_method: price.method };
     const shared = {
       donor_id: donorId, donor_email: intent.email, is_anonymous: !!intent.is_anonymous,
       dedication_type: intent.dedication_type, dedication_name: intent.dedication_name, fund: intent.fund || 'general',
@@ -379,12 +417,20 @@ async function handler(req, res) {
         square_payment_id: p.id, square_order_id: p.order_id || null, amount_cents: cents, currency: 'USD', frequency: 'once',
         status: 'pending', idempotency_key: key, receipt_url: p.receipt_url || null, source: 'embedded',
         paid_at: p.created_at || new Date().toISOString(),
-      }, shared, copyFrom(intent));
+      }, shared, copyFrom(intent), feeCols);
       // ignore-duplicates: if the webhook got there first its row (and its status) must not be overwritten.
-      let rows = await sb('POST', 'donations?on_conflict=square_payment_id', mine, 'resolution=ignore-duplicates,return=representation');
+      // db/payments.sql adds the fee columns; if it is not applied yet the row is stored without them rather than lost.
+      let rows;
+      try { rows = await sb('POST', 'donations?on_conflict=square_payment_id', mine, 'resolution=ignore-duplicates,return=representation'); }
+      catch (e) {
+        if (!/PGRST204|42703/.test(String(e.message))) throw e;
+        Object.keys(feeCols).forEach((k) => delete mine[k]);
+        console.error('square-pay: fee columns missing, stored without them. Run db/payments.sql.');
+        rows = await sb('POST', 'donations?on_conflict=square_payment_id', mine, 'resolution=ignore-duplicates,return=representation');
+      }
       if (!rows[0]) {
         // The webhook's row exists. Fill in what only this request knows, but never touch status.
-        const patch = Object.assign({ idempotency_key: key, source: 'embedded', frequency: 'once' }, shared, copyFrom(intent));
+        const patch = Object.assign({ idempotency_key: key, source: 'embedded', frequency: 'once' }, shared, copyFrom(intent), feeCols);
         rows = await sb('PATCH', 'donations?square_payment_id=eq.' + encodeURIComponent(p.id), patch, 'return=representation');
       }
       if (rows[0]) await sb('PATCH', 'donation_intents?id=eq.' + intent.id, { matched_donation: rows[0].id }, 'return=minimal');
@@ -407,4 +453,4 @@ async function handler(req, res) {
 }
 
 module.exports = handler;
-module.exports._test = { requestGuard, donorError, DECLINE_CODES, fundLabel };
+module.exports._test = { requestGuard, donorError, DECLINE_CODES, fundLabel, priceOf };

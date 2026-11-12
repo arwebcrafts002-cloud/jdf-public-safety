@@ -127,7 +127,7 @@ function signature(page, x, y, w, closing) {
 /* ---------------------------------------------------------------- the receipt */
 /**
  * data fields (all strings, optional ones may be ''): receipt_id, receipt_date, date (contribution date), amount, fund,
- * frequency, payment_method, dedication, full_name, donor_email, donor_phone, donor_address, goods_statement,
+ * frequency, payment_method, fee_note ("Includes $0.88 to cover processing"), dedication, full_name, donor_email, donor_phone, donor_address, goods_statement,
  * goods_value, deductible_amount, tax_statement. Anything missing is simply left out.
  */
 function buildReceiptPdf(data) {
@@ -149,7 +149,7 @@ function buildReceiptPdf(data) {
 
   y = sectionTitle(page, y, 'Contribution details');
   const details = [['Receipt number', 'receipt_id'], ['Receipt date', 'receipt_date'], ['Contribution date', 'date'], ['Amount', 'amount', true], ['Fund', 'fund'], ['Gift type', 'frequency'],
-    ['Payment method', 'payment_method'], ['Dedication', 'dedication'], ['Estimated value of items', 'goods_value'], ['Deductible amount', 'deductible_amount']];
+    ['Payment method', 'payment_method'], ['Processing', 'fee_note'], ['Dedication', 'dedication'], ['Estimated value of items', 'goods_value'], ['Deductible amount', 'deductible_amount']];
   for (const d of details) if (has(d[1])) y = row(page, y, d[0], String(data[d[1]]), { bold: !!d[2] });
 
   y += 6;

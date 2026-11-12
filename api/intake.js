@@ -25,6 +25,7 @@
  */
 const crypto = require('node:crypto');
 const catalogLib = require('./donation-settings.js');
+const fees = require('./_lib/fees.js');
 
 // Supabase keys: a new secret key (sb_secret_...) goes on the apikey header only.
 // A legacy service_role JWT goes on both headers. `bearer` is a signed-in user's token.
@@ -56,7 +57,7 @@ const email = (v) => {
 const SHIRT_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
 const MERCH_FIELDS = ['tier', 'merch_opt_out', 'shirt_size', 'ship_name', 'ship_address1', 'ship_address2', 'ship_city', 'ship_state', 'ship_postal', 'wall_display_name'];
 // Columns added by later SQL files. If one is not in the database yet the row is stored without it.
-const OPTIONAL_COLUMNS = MERCH_FIELDS.concat(['fund', 'public_token']);
+const OPTIONAL_COLUMNS = MERCH_FIELDS.concat(['fund', 'public_token', 'fee_covered', 'fee_cents']);   // fee columns: db/payments.sql
 
 // Levels with a usable minimum, highest first.
 function levelsOf(cat) {
@@ -128,8 +129,15 @@ function row(type, b, meta, cat) {
     const frequency = b.frequency === 'monthly' && cat.settings.monthly_enabled !== false ? 'monthly' : 'once';
     const m = merch(b, cents, frequency, cat);
     if (!m) return null;
+    // Cover the fee (lane AB). amount_cents stays the GIFT. The fee is worked out here from the gift and the chosen
+    // method; the browser's own total is never read. api/square-pay.js recomputes it again from the real token type.
+    // Bank transfers are one-time only: a monthly gift is always priced as a card.
+    const method = b.payment_method === 'ach' && frequency === 'once' ? 'ach' : 'card';
+    const feeCovered = b.cover_fee === true;
     return {
       ...m,
+      fee_covered: feeCovered,
+      fee_cents: feeCovered ? fees.feeFor(method, cents) : 0,
       fund: fundFor(b, m.tier, cat),
       public_token: crypto.randomBytes(24).toString('base64url'),
       first_name: clean(b.first_name, 80),

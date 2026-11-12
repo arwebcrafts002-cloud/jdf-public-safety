@@ -68,7 +68,7 @@
     var lead = $t('thanks-lead'), tries = 0;
     var money = function (n) { return '$' + n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
     function show(j) {
-      $t('t-amount').textContent = money(j.amount) + (j.frequency === 'monthly' ? ' every month' : '');
+      $t('t-amount').textContent = money(j.amount) + (j.frequency === 'monthly' ? ' every month' : '') + (j.feeCents ? ' (includes ' + money(j.feeCents / 100) + ' to cover processing)' : '');
       $t('t-freq').textContent = j.frequency === 'monthly' ? 'Monthly gift' : 'One-time gift';
       $t('t-fund').textContent = j.fund;
       $t('thanks-sum').hidden = false;
@@ -87,6 +87,11 @@
             show(j);
             $t('thanks-pdf').href = '/api/receipt?t=' + encodeURIComponent(t); $t('thanks-pdf-wrap').hidden = false;
             if (j.founderNumber) note('Your founding seat number is assigned. We will be in touch about your Founders Club items.');
+          } else if (j.status === 'pending' && j.method === 'ach') {
+            // A bank transfer clears in days, not seconds: do not keep polling. The webhook sends the receipt when it is COMPLETED.
+            lead.textContent = 'Thank you. Your bank transfer is on its way.';
+            show(j);
+            note('Bank transfers take a few business days; your receipt follows when it clears.');
           } else if (j.status === 'pending') {
             lead.textContent = 'We have your gift and are confirming it with Square.';
             show(j);
@@ -95,6 +100,8 @@
           } else if (j.status === 'refunded') {
             lead.textContent = 'This gift has been refunded.';
             show(j); $t('thanks-receipt').hidden = true;
+          } else if (j.status === 'failed' && j.method === 'ach') {
+            lead.textContent = 'Your bank transfer did not go through, so no gift was received. You can try again from the donate page with a card or another account, or call (213) 260-0061.';
           } else {
             lead.textContent = 'We have no completed payment recorded for this gift yet. If you were charged, your receipt will arrive by email. Otherwise you can try again from the donate page, or call (213) 260-0061.';
           }
@@ -108,8 +115,8 @@
   var form = document.getElementById('give');
   if (!form) return;
 
-  var state = { amount: 180, freq: 'once', fund: 'general', preset: null };
-  var card = null, intent = null, busy = false, cardTried = false;
+  var state = { amount: 180, freq: 'once', fund: 'general', preset: null, method: 'card', cover: false };
+  var card = null, intent = null, busy = false, cardTried = false, cardFailed = false, walletsProbed = false, walletIds = [];
   var $ = function (s) { return form.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(form.querySelectorAll(s)); };
   var money = function (n) { return '$' + n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
@@ -288,6 +295,83 @@
     return ok;
   }
 
+  /* ---------- payment method and cover-the-fee (display only; the server recomputes both) ---------- */
+  var cents = function (n) { return Math.round(n * 100); };
+  var dollars2 = function (c) { return '$' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };   // fee figures always show cents
+  var feeFamily = function () { return state.method === 'ach' ? 'ach' : 'card'; };   // wallets and Cash App Pay use the card formula
+  function feeCents() { return state.cover && window.JDFSquare ? JDFSquare.feeFor(feeFamily(), cents(state.amount)) : 0; }
+  function totalCents() { return cents(state.amount) + feeCents(); }
+  function giveLabel() {
+    return 'Give ' + (feeCents() ? dollars2(totalCents()) : money(state.amount)) + (state.freq === 'monthly' ? ' monthly' : '');
+  }
+
+  function applyMethod() {
+    var monthly = state.freq === 'monthly';
+    // Bank transfers and wallets are one-time only: Square subscriptions can only charge a card on file.
+    if (monthly && state.method !== 'card') state.method = 'card';
+    var radios = $$('input[name="pay_method"]');
+    radios.forEach(function (r) {
+      var off = monthly && r.value !== 'card';
+      r.disabled = off;
+      r.checked = r.value === state.method;
+      r.parentNode.classList.toggle('is-off', off);
+    });
+    var sdk = window.JDFSquare && JDFSquare.isEnabled() && !cardFailed;
+    byId('d-pay').hidden = !sdk;
+    byId('d-cover').hidden = !sdk;                    // the hosted checkout fallback cannot add the fee
+    byId('d-pay-note').hidden = !(sdk && monthly);
+    byId('d-pay-note').textContent = 'Monthly gifts are by card only. Bank transfer and wallets are for one-time gifts.';
+    var wallet = state.method !== 'card' && state.method !== 'ach';
+    byId('d-card-wrap').hidden = !(sdk && state.method === 'card');
+    byId('d-ach-wrap').hidden = !(sdk && state.method === 'ach');
+    byId('d-wallet-wrap').hidden = !(sdk && wallet);
+    byId('give-submit').hidden = !!(sdk && wallet);
+    if (sdk && state.method === 'ach') JDFSquare.prepareAch();
+    if (sdk && wallet) drawWallet(); else if (window.JDFSquare) JDFSquare.clearWallet();
+  }
+
+  function drawWallet() {
+    var box = byId('d-wallet-btn');
+    JDFSquare.showWallet(state.method, totalCents(), box, function (token) { payWith(token, 'wallet'); }, function (m) { showPayError(m); })
+      .then(function (ok) {
+        if (ok) return;
+        walletIds = walletIds.filter(function (w) { return w !== state.method; });
+        var gone = $('input[name="pay_method"][value="' + state.method + '"]');
+        if (gone) gone.parentNode.remove();
+        state.method = 'card'; summary(); applyMethod();
+      });
+  }
+
+  /* Adds Apple Pay / Google Pay / Cash App Pay choices, but only the ones that start on this device. */
+  function probeWallets() {
+    if (walletsProbed || !window.JDFSquare || !JDFSquare.isEnabled()) return;
+    walletsProbed = true;
+    JDFSquare.probeWallets(totalCents()).then(function (ids) {
+      walletIds = ids;
+      var box = byId('d-pay-opts');
+      ids.forEach(function (id) {
+        var l = document.createElement('label'), i = document.createElement('input'), sp = document.createElement('span');
+        l.className = 'd-pay-opt'; i.type = 'radio'; i.name = 'pay_method'; i.value = id; sp.textContent = JDFSquare.WALLETS[id];
+        l.appendChild(i); l.appendChild(sp); box.appendChild(l);
+        i.addEventListener('change', onMethod);
+      });
+      applyMethod();
+    });
+  }
+
+  function onMethod(e) {
+    if (!e.target.checked) return;
+    state.method = e.target.value;
+    byId('give-error').hidden = true;
+    summary(); applyMethod();
+  }
+  $$('input[name="pay_method"]').forEach(function (r) { r.addEventListener('change', onMethod); });
+  byId('g-cover').addEventListener('change', function (e) {
+    state.cover = e.target.checked;
+    summary();
+    if (state.method !== 'card' && state.method !== 'ach') drawWallet();   // the wallet's payment request carries the total
+  });
+
   function summary() {
     var d = data();
     document.getElementById('s-name').textContent = d.first_name + ' ' + d.last_name;
@@ -305,10 +389,21 @@
       byId('s-tier').textContent = t.name + (t.slug === 'founder' ? ' (seat assigned when the gift is completed)' : '');
       byId('s-items').textContent = d.merch_opt_out ? 'None. Whole gift counts.' : 'Shipped to ' + d.ship_city + ', ' + d.ship_state + (t.shirt ? ' · shirt ' + d.shirt_size : '');
     }
-    document.getElementById('s-total').textContent = money(state.amount) + (state.freq === 'monthly' ? ' / month' : '');
+    var fee = feeCents(), total = totalCents() / 100, per = state.freq === 'monthly' ? ' / month' : '';
+    byId('s-fee-row').hidden = !fee;
+    byId('s-fee').textContent = fee ? '+ ' + dollars2(fee) : '';
+    byId('s-total-l').textContent = fee ? 'Your total' : 'Your gift';
+    document.getElementById('s-total').textContent = (fee ? dollars2(totalCents()) : money(total)) + per;
+    if (window.JDFSquare) {
+      var add = JDFSquare.feeFor(feeFamily(), cents(state.amount));
+      byId('g-cover-text').innerHTML = '<b>Cover the transaction fee.</b> Add ' + dollars2(add) + ' so JDF receives the full ' + money(state.amount) + '.';
+    }
+    var how = state.method === 'ach' ? 'Your bank account is debited ' : (state.method === 'card' ? 'Your card is charged ' : 'You pay ');
     var notice = state.freq === 'monthly'
-      ? 'Your card is charged ' + money(state.amount) + ' today and again each month. To change or stop it, reply to your receipt or call (213) 260-0061.'
-      : 'Your card is charged ' + money(state.amount) + ' once. Your receipt is emailed as soon as the payment is confirmed.';
+      ? how + (fee ? dollars2(totalCents()) : money(total)) + ' today and again each month. To change or stop it, reply to your receipt or call (213) 260-0061.'
+      : how + (fee ? dollars2(totalCents()) : money(total)) + ' once. ' + (state.method === 'ach'
+        ? 'Bank transfers take a few business days; your receipt follows when it clears.'
+        : 'Your receipt is emailed as soon as the payment is confirmed.');
     document.getElementById('s-notice').textContent = notice;
     setButton();
   }
@@ -316,14 +411,14 @@
   function setButton() {
     var btn = byId('give-submit');
     if (!btn || busy) return;
-    btn.textContent = card || !cardTried ? 'Give ' + money(state.amount) + (state.freq === 'monthly' ? ' monthly' : '') : 'Continue to secure checkout';
+    btn.textContent = card || !cardTried || state.method !== 'card' ? giveLabel() : 'Continue to secure checkout';
   }
 
   function go(n) {
     $$('.x-pane').forEach(function (p) { p.classList.toggle('is-on', Number(p.dataset.pane) === n); });
     $$('.x-steps span').forEach(function (s, i) { s.classList.toggle('on', i < n); });
     if (n === 2) merchUI();
-    if (n === 3) { summary(); mountCard(); }
+    if (n === 3) { summary(); mountCard(); applyMethod(); probeWallets(); }
     var top = form.getBoundingClientRect().top + window.scrollY - 110;
     if (window.scrollY > top) window.scrollTo({ top: top, behavior: 'smooth' });
   }
@@ -342,6 +437,8 @@
     ['anonymous', 'newsletter', 'sms_consent'].forEach(function (k) { o[k] = !!form.elements[k].checked; });
     o.type = 'donation_intent';
     o.amount = state.amount;
+    o.cover_fee = !!state.cover;                       // the server works out the fee itself
+    o.payment_method = state.method === 'ach' ? 'ach' : 'card';
     o.frequency = state.freq;
     o.page = location.pathname;
 
@@ -373,8 +470,12 @@
       setButton();
     }, function () {
       card = null;
+      cardFailed = true;
       wrap.hidden = true;
       btn.removeAttribute('aria-disabled');
+      state.method = 'card'; state.cover = false; byId('g-cover').checked = false;
+      applyMethod();
+      summary();
       byId('s-notice').textContent = 'The secure card form could not load here, so you will finish on Square’s own secure checkout page instead.';
       setButton();
     });
@@ -420,10 +521,17 @@
     if (cur < 3) { if (validate(cur)) go(cur + 1); return; }
     if (busy) return;                                   // a double click must not start a second attempt
     if (!validate(1) || !validate(2)) return;
-    if (!card && !byId('d-card-wrap').hidden) return;   // the card form is still loading
+    if (state.method === 'card' && !card && !byId('d-card-wrap').hidden) return;   // the card form is still loading
     byId('give-error').hidden = true;
     setBusy(true);
     var payload = data();
+
+    // Bank transfer: Plaid's sign-in opens from this click, then the token is charged like a card token.
+    if (state.method === 'ach') {
+      JDFSquare.achTokenize({ accountHolderName: (byId('g-first').value + ' ' + byId('g-last').value).trim(), totalCents: totalCents() })
+        .then(function (token) { return payWith(token, 'ach', payload); }, payFail);
+      return;
+    }
 
     // No card form on this page: store the details, then use the hosted checkout (the original flow).
     if (!card) {
@@ -433,19 +541,24 @@
       return;
     }
 
-    card.tokenize().then(function (cardToken) {
-      return storeIntent(payload).then(function (it) {
-        return JDFSquare.pay({ token: cardToken, intentId: it.id, amount: state.amount }).then(function (r) {
-          window.location.href = 'thank-you.html?t=' + encodeURIComponent(r.token || it.token || '');
-        });
-      });
-    }).catch(function (err) {
-      if (err && err.fallback) return leave();
-      if (err && err.code === 'not_configured') return leave();
-      if (err && err.code === 'invalid_fields') intent = null;
-      showPayError((err && (err.donorMessage || err.message)) || 'Something went wrong. Please try again, or call (213) 260-0061.');
-    });
+    card.tokenize().then(function (cardToken) { return payWith(cardToken, 'card', payload); }, payFail);
   });
+
+  /* Stores the intent, then sends the token. The amount sent is only a cross-check against what the server computes. */
+  function payWith(token, method, payload) {
+    if (!busy) setBusy(true);
+    return storeIntent(payload || data()).then(function (it) {
+      return JDFSquare.pay({ token: token, method: method, intentId: it.id, amount: totalCents() / 100 }).then(function (r) {
+        window.location.href = 'thank-you.html?t=' + encodeURIComponent(r.token || it.token || '');
+      });
+    }).catch(payFail);
+  }
+  function payFail(err) {
+    if (err && err.fallback) return leave();
+    if (err && err.code === 'not_configured') return leave();
+    if (err && err.code === 'invalid_fields') intent = null;
+    showPayError((err && (err.donorMessage || err.message)) || 'Something went wrong. Please try again, or call (213) 260-0061.');
+  }
 
   /* ---------- what is on offer: funds, levels, Founders seats (GET /api/donation-settings) ---------- */
   function applyCatalog(c) {
