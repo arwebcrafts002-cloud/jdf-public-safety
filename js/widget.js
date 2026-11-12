@@ -73,6 +73,7 @@
 
   // The button steps away while any page form is on screen (donate, contact, report, merch notify, account),
   // so it never sits on top of a field or a Send button (QA L17, lane U).
+  var giveForm = document.getElementById('give');   // QA L17: the donate form is one of the page forms below
   var pageForms = [].slice.call(document.querySelectorAll('form')).filter(function (f) { return !root.contains(f); });
   if (pageForms.length && 'IntersectionObserver' in window) {
     var onScreen = {};
