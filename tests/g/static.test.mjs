@@ -88,16 +88,11 @@ test('account.html and js/portal.js agree on every element the My giving section
   assert.ok(!/location\.href = 'trainings\.html'/.test(js.slice(js.indexOf('function account()'), js.indexOf('function giving('))), 'sign in stays on the account page');
 });
 
-test('admin-people.html and js agree; admin.html links People and carries the reveal setting', () => {
-  const html = read('admin-people.html'), js = read('js/admin-people.js');
-  for (const id of new Set([...js.matchAll(/\$\('#([\w-]+)'\)/g)].map((m) => m[1]))) {
-    if (id === 'a-reveal-form' || id === 'a-reveal-msg') continue;
-    assert.ok(html.includes('id="' + id + '"'), '#' + id + ' is in admin-people.html');
-  }
-  assert.match(html, /css\/admin-people\.css/); assert.match(html, /js\/admin-people\.js/); assert.match(html, /<body data-portal="admin-people">/);
-  const admin = read('admin.html');
-  assert.match(admin, /<a href="admin-people\.html">People<\/a>/); assert.match(admin, /id="a-reveal-form"/); assert.match(admin, /name="hours" min="1" max="336"/);
-  for (const f of ['admin-people.html', 'js/admin-people.js', 'css/admin-people.css', 'merch.html']) assert.ok(!/—/.test(read(f)), 'no em dash in ' + f);
+test('the staff app carries People, the reveal setting and the old People URL forwards to it', () => {
+  const admin = read('admin.html'), js = read('js/admin-people.js') + read('js/admin-classes.js');
+  assert.match(admin, /href="#people" data-nav="people"/); assert.match(js, /name="hours" min="1" max="336"/); assert.match(js, /reveal\.set/);
+  assert.match(read('admin-people.html'), /data-to="people"/); assert.match(read('admin-people.html'), /js\/admin-redirect\.js/);
+  for (const f of ['admin.html', 'admin-people.html', 'js/admin-people.js', 'css/staff-app.css', 'merch.html']) assert.ok(!/—/.test(read(f)), 'no em dash in ' + f);
 });
 
 test('ownership rule for wildcards: an email with an underscore never pulls in a lookalike', async () => {

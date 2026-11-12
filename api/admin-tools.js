@@ -510,20 +510,38 @@ function donationView(d) {
   };
 }
 
+const DON_SORTS = {
+  paid_at: (d) => d.paid_at || '', amount: (d) => Number(d.amount_cents) || 0, donor: (d) => lower(d.donor_name || d.donor_email), fund: (d) => lower(d.fund),
+  frequency: (d) => d.frequency || '', status: (d) => lower(d.status), source: (d) => lower(d.source),
+};
+
+// Donations table filters: fund, once/monthly, status (counted | refunded | an exact status), source, free text.
+function filterDonations(rows, b) {
+  b = b || {};
+  const fund = str(b.fund, 40), source = str(b.source, 40), status = lower(b.status);
+  return rows.filter((d) =>
+    (!fund || fund === 'all' || (fund === '(not recorded)' ? !d.fund : d.fund === fund)) &&
+    (!b.frequency || b.frequency === 'all' || d.frequency === b.frequency) &&
+    (!source || source === 'all' || (source === '(none)' ? !d.source : d.source === source)) &&
+    (!status || status === 'all' || (status === 'counted' ? d.counted : status === 'refunded' ? d.refunded_cents > 0 : lower(d.status) === status)) &&
+    matches(b.q, d.donor_name, d.donor_email, d.dedication));
+}
+
+function sortDonations(rows, b) {
+  const key = DON_SORTS[b && b.sort] || DON_SORTS.paid_at, dir = b && b.dir === 'asc' ? 1 : -1;
+  return rows.slice().sort((a, c) => { const x = key(a), y = key(c); return (x < y ? -1 : x > y ? 1 : 0) * dir || (a.paid_at < c.paid_at ? 1 : -1); });
+}
+
 async function donationsList(ctx, b) {
   const r = dateRange(b.from, b.to);
   let rest = '&order=paid_at.desc';
   if (r.from) rest += '&paid_at=gte.' + r.from;
   if (r.to) rest += '&paid_at=lt.' + r.to;
   const { rows: raw, missing } = await selectFlexible(ctx, 'donations', DON_REQUIRED, DON_OPTIONAL, rest, 20000);
-  const fund = str(b.fund, 40);
-  const rows = raw.map(donationView).filter((d) =>
-    (!fund || fund === 'all' || (fund === '(not recorded)' ? !d.fund : d.fund === fund)) &&
-    (!b.frequency || b.frequency === 'all' || d.frequency === b.frequency) &&
-    (b.status !== 'counted' || d.counted) &&
-    matches(b.q, d.donor_name, d.donor_email, d.dedication));
+  const rows = sortDonations(filterDonations(raw.map(donationView), b), b);
   const totals = donationTotals(rows);
   const funds = Array.from(new Set(raw.map((d) => d.fund || '(not recorded)'))).sort();
+  const sources = Array.from(new Set(raw.map((d) => d.source || '(none)'))).sort();
   if (b.format === 'csv') {
     await audit(ctx, 'export', 'donations', null, { count: rows.length });
     return csvReply('donations', [['paid_at', 'Paid'], ['donor_name', 'Donor'], ['donor_email', 'Email'], ['donor_phone', 'Phone'], ['fund', 'Fund'],
@@ -531,7 +549,8 @@ async function donationsList(ctx, b) {
       ['status', 'Status'], ['source', 'Source'], ['tier', 'Level'], ['founder_number', 'Founder seat'], [(d) => (d.is_anonymous ? 'yes' : ''), 'Anonymous'],
       ['dedication', 'Dedication'], ['square_payment_id', 'Square payment']], rows);
   }
-  return { rows: rows.slice(0, 500), total: rows.length, totals, funds, missing_columns: missing };
+  const limit = Math.min(500, Math.max(1, parseInt(b.limit, 10) || 100)), offset = Math.max(0, parseInt(b.offset, 10) || 0);
+  return { rows: rows.slice(offset, offset + limit), total: rows.length, offset, limit, totals, funds, sources, missing_columns: missing };
 }
 
 async function donorsList(ctx, b) {
@@ -763,6 +782,194 @@ async function statementsRun(ctx, b) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Lane N: the staff app. Dashboard, one Messages inbox, staff list.   */
+/* ------------------------------------------------------------------ */
+const FOUNDERS_SEATS = 20;
+const LA_TZ = 'America/Los_Angeles';
+const laYmd = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: LA_TZ });   // YYYY-MM-DD in Los Angeles
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function lastMonths(thisMonth, n) {            // ['2026-01', ... thisMonth], oldest first
+  let y = +thisMonth.slice(0, 4), m = +thisMonth.slice(5, 7);
+  const out = [];
+  for (let i = 0; i < n; i++) { out.unshift(y + '-' + String(m).padStart(2, '0')); m--; if (m === 0) { m = 12; y--; } }
+  return out;
+}
+
+/**
+ * Every dashboard number, from rows already read. Pure, so it is unit tested.
+ *   d.gifts       donationView rows (any status; uncounted ones are ignored), at least back to the start of the
+ *                 12-month chart and of this year
+ *   d.people      rows of the people view (first_gift_at, active_monthly_cents)
+ *   d.founders    seats taken
+ *   d.sessions    sessionView rows of upcoming scheduled classes
+ *   d.pending, d.ready   accounts waiting for approval, and how many of those have a confirmed email
+ *   d.unread, d.readTracking   unread Messages inbox rows
+ *   d.subscribers rows of the subscribers table
+ *   d.signups     recent sign-ups [{ kind, name, email, at }]
+ */
+function buildDashboard(d, now) {
+  const today = laYmd(now), month = today.slice(0, 7), year = today.slice(0, 4);
+  const months = lastMonths(month, 12);
+  const byMonth = {};
+  months.forEach((k) => { byMonth[k] = 0; });
+  let monthCents = 0, monthCount = 0, yearCents = 0, yearCount = 0;
+  const counted_ = (d.gifts || []).filter((g) => counted(g) && g.paid_at);
+  for (const g of counted_) {
+    const amt = Number(g.amount_cents) || 0, net = amt - Math.min(Number(g.refunded_cents) || 0, amt);
+    const day = laYmd(g.paid_at), k = day.slice(0, 7);
+    if (k in byMonth) byMonth[k] += net;
+    if (k === month) { monthCents += net; monthCount++; }
+    if (day.slice(0, 4) === year) { yearCents += net; yearCount++; }
+  }
+  const people = d.people || [];
+  const monthly = people.filter((p) => Number(p.active_monthly_cents) > 0);
+  const sessions = d.sessions || [];
+  const subs = (d.subscribers || []).filter((s) => !s.unsubscribed_at && s.confirmed_at);
+  return {
+    today, month_from: month + '-01', year_from: year + '-01-01',
+    giving: {
+      month_cents: monthCents, month_count: monthCount, year_cents: yearCents, year_count: yearCount,
+      new_donors_month: people.filter((p) => p.first_gift_at && laYmd(p.first_gift_at).slice(0, 7) === month).length,
+      monthly_donors: monthly.length, monthly_cents: monthly.reduce((s, p) => s + (Number(p.active_monthly_cents) || 0), 0),
+      series: months.map((k) => ({ month: k, label: MONTH_NAMES[+k.slice(5, 7) - 1], cents: byMonth[k] })),
+    },
+    founders: { taken: Number(d.founders) || 0, total: FOUNDERS_SEATS },
+    classes: {
+      upcoming: sessions.length, seats_filled: sessions.reduce((s, x) => s + x.confirmed, 0), seats_total: sessions.reduce((s, x) => s + x.capacity, 0),
+      next: sessions.slice(0, 5).map((s) => ({ id: s.id, name: s.name, date_text: s.date_text, time_text: s.time_text, confirmed: s.confirmed, capacity: s.capacity, waitlist: s.waitlist })),
+    },
+    approvals: { pending: d.pending || 0, ready: d.ready || 0 },
+    messages: { unread: d.unread || 0, read_tracking: d.readTracking !== false },
+    newsletter: { subscribers: subs.length },
+    recent_gifts: counted_.slice().sort((a, b) => (a.paid_at < b.paid_at ? 1 : -1)).slice(0, 8).map((g) => ({
+      id: g.id, paid_at: g.paid_at, donor_name: g.donor_name, donor_email: g.donor_email, amount_cents: g.amount_cents, fund: g.fund, frequency: g.frequency, is_anonymous: !!g.is_anonymous })),
+    recent_signups: (d.signups || []).slice().sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 8),
+    missing: d.missing || [],
+  };
+}
+
+// Run one read; if its table is not in the database yet, use the fallback and remember the name.
+async function soft(missing, name, fn, fallback) {
+  try { return await fn(); } catch (e) {
+    if (e && ['PGRST205', '42P01', '42703', 'PGRST204', 'PGRST200'].includes(e.code)) { missing.push(name); return fallback; }
+    throw e;
+  }
+}
+
+async function dashboardStats(ctx) {
+  const now = ctx.now();
+  const missing = [];
+  const today = laYmd(now), month = today.slice(0, 7);
+  const first = lastMonths(month, 12)[0] + '-01', yearStart = today.slice(0, 4) + '-01-01';
+  const sinceIso = T.laToUtc(first < yearStart ? first : yearStart, '00:00').toISOString();
+  const [gifts, people, founders, sessions, profiles, subs, inbox, users] = await Promise.all([
+    soft(missing, 'donations', async () => (await selectFlexible(ctx, 'donations', DON_REQUIRED, DON_OPTIONAL, '&order=paid_at.desc&paid_at=gte.' + sinceIso, 50000)).rows.map(donationView), []),
+    soft(missing, 'people', () => ctx.db.restAll('people?select=email,name,first_gift_at,active_monthly_cents&order=email', 100000), []),
+    soft(missing, 'founders', async () => (await ctx.db.restAll('donations?select=id&founder_number=not.is.null', 1000)).length, 0),
+    soft(missing, 'training_sessions', async () => (await ctx.db.restAll('training_sessions?select=' + ADMIN_SESSION_SELECT + SCOPES.upcoming(now), 500)).map((s) => sessionView(s, now)), []),
+    soft(missing, 'profiles', () => ctx.db.restAll('profiles?select=id,email,full_name,status,role,created_at&order=created_at.desc', 100000), []),
+    soft(missing, 'subscribers', () => ctx.db.restAll('subscribers?select=id,email,first_name,confirmed_at,unsubscribed_at,created_at&order=created_at.desc', 100000), []),
+    soft(missing, 'messages', () => loadInbox(ctx), { rows: [], readTracking: true }),
+    soft(missing, 'auth', () => ctx.db.authUsers(), []),
+  ]);
+  const confirmed = {};
+  for (const u of users) if (u.email_confirmed_at) confirmed[u.id] = true;
+  const pending = profiles.filter((p) => p.status === 'pending' && p.role !== 'staff');
+  const signups = profiles.slice(0, 8).map((p) => ({ kind: 'Account', name: p.full_name || '', email: p.email || '', at: p.created_at }))
+    .concat(subs.slice(0, 8).map((s) => ({ kind: 'Newsletter', name: s.first_name || '', email: s.email, at: s.created_at })));
+  return buildDashboard({
+    gifts, people, founders, sessions, pending: pending.length, ready: pending.filter((p) => confirmed[p.id]).length,
+    unread: inbox.rows.filter((r) => !r.read).length, readTracking: inbox.readTracking, subscribers: subs, signups, missing,
+  }, now);
+}
+
+/* ---------- one inbox: concern reports + contact messages + help widget ---------- */
+const INBOX_KINDS = ['concern', 'contact', 'widget'];
+
+async function loadInbox(ctx) {
+  const [rep, msg] = await Promise.all([
+    selectFlexible(ctx, 'concern_reports', ['id', 'created_at', 'concern_type', 'location', 'incident_datetime', 'description', 'reporter_name', 'reporter_email', 'reporter_phone', 'status', 'handled_by', 'page'], ['read_at'], '&order=created_at.desc', 20000),
+    selectFlexible(ctx, 'contact_messages', ['id', 'created_at', 'name', 'email', 'phone', 'message', 'page', 'payload'], ['read_at'], '&order=created_at.desc', 20000),
+  ]);
+  const readTracking = !msg.missing.includes('read_at');
+  const rows = [];
+  for (const x of rep.rows) {
+    rows.push({ key: 'concern:' + x.id, kind: 'concern', id: x.id, created_at: x.created_at, name: x.reporter_name || '', email: x.reporter_email || '', phone: x.reporter_phone || '',
+      topic: x.concern_type || 'Concern report', body: x.description || '', location: x.location || '', incident: x.incident_datetime || '', page: x.page || '', details: '',
+      status: x.status, handled_by: x.handled_by || '', read: !!x.read_at || x.status !== 'new' });
+  }
+  for (const m of msg.rows) {
+    const v = messageView(m);
+    rows.push({ key: v.source === 'help-widget' ? 'widget:' + v.id : 'contact:' + v.id, kind: v.source === 'help-widget' ? 'widget' : 'contact', id: v.id, created_at: v.created_at, name: v.name, email: v.email, phone: v.phone,
+      topic: v.topic, body: v.message, location: '', incident: '', page: v.page, details: v.details, status: '', handled_by: '', read: readTracking ? !!m.read_at : true });
+  }
+  rows.sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+  return { rows, readTracking };
+}
+
+const INBOX_SORTS = { created_at: (r) => r.created_at, name: (r) => lower(r.name || r.email), kind: (r) => r.kind, topic: (r) => lower(r.topic), status: (r) => (r.read ? 1 : 0) };
+
+// Inbox filters: type, read state, free text, received between two LA days; sort by a column.
+function filterInbox(rows, f) {
+  f = f || {};
+  const r = dateRange(f.from, f.to);
+  let out = rows.filter((x) =>
+    (!f.type || f.type === 'all' || x.kind === f.type) &&
+    (!f.read || f.read === 'all' || (f.read === 'unread') === !x.read) &&
+    inRange(x.created_at, r) &&
+    matches(f.q, x.name, x.email, x.phone, x.topic, x.body, x.location, x.details));
+  const key = INBOX_SORTS[f.sort];
+  if (key) {
+    const dir = f.dir === 'asc' ? 1 : -1;
+    out = out.slice().sort((a, b) => { const p = key(a), q = key(b); return (p < q ? -1 : p > q ? 1 : 0) * dir || (a.created_at < b.created_at ? 1 : -1); });
+  }
+  return out;
+}
+
+async function inboxList(ctx, b) {
+  const all = await loadInbox(ctx);
+  const rows = filterInbox(all.rows, b);
+  if (b.format === 'csv') {
+    await audit(ctx, 'export', 'inbox', null, { count: rows.length });
+    return csvReply('messages', [['created_at', 'Received'], ['kind', 'Type'], ['topic', 'Topic'], ['name', 'Name'], ['email', 'Email'], ['phone', 'Phone'], ['body', 'Message'],
+      ['location', 'Where'], ['incident', 'When'], ['status', 'Report status'], [(x) => (x.read ? 'read' : 'unread'), 'Read'], ['page', 'Page']], rows);
+  }
+  const limit = Math.min(300, Math.max(1, parseInt(b.limit, 10) || 100)), offset = Math.max(0, parseInt(b.offset, 10) || 0);
+  const count = (fn) => all.rows.filter(fn).length;
+  return {
+    rows: rows.slice(offset, offset + limit), total: rows.length, offset, limit, read_tracking: all.readTracking,
+    counts: { all: all.rows.length, unread: count((x) => !x.read), concern: count((x) => x.kind === 'concern'), contact: count((x) => x.kind === 'contact'), widget: count((x) => x.kind === 'widget') },
+  };
+}
+
+async function inboxMark(ctx, b) {
+  if (!INBOX_KINDS.includes(b.kind) || !T.UUID.test(String(b.id))) throw new Refuse(400, 'bad_request');
+  const table = b.kind === 'concern' ? 'concern_reports' : 'contact_messages';
+  const body = b.read === false ? { read_at: null, read_by: null } : { read_at: ctx.now().toISOString(), read_by: ctx.staff.id };
+  let rows;
+  try {
+    rows = await ctx.db.rest(table + '?id=eq.' + b.id, { method: 'PATCH', prefer: 'return=representation', body });
+  } catch (e) {
+    if (e.code === '42703' || e.code === 'PGRST204') throw new Refuse(409, 'column_missing', { column: 'read_at' });
+    throw e;
+  }
+  if (!rows.length) throw new Refuse(404, 'not_found');
+  return {};
+}
+
+async function staffList(ctx) {
+  const [profiles, users] = await Promise.all([
+    ctx.db.restAll('profiles?select=id,email,full_name,status,created_at&role=eq.staff&order=created_at'),
+    ctx.db.authUsers().catch(() => []),
+  ]);
+  const auth = {};
+  for (const u of users) auth[u.id] = u;
+  return { staff: profiles.map((p) => ({ id: p.id, name: p.full_name || '', email: p.email || (auth[p.id] || {}).email || '', status: p.status, created_at: p.created_at,
+    last_sign_in_at: (auth[p.id] || {}).last_sign_in_at || null, is_me: p.id === ctx.staff.id })) };
+}
+
+/* ------------------------------------------------------------------ */
 /* Endpoint                                                           */
 /* ------------------------------------------------------------------ */
 async function me(ctx) {
@@ -795,6 +1002,10 @@ const ACTIONS = {
   'founders.review': foundersReview,
   'founders.release': foundersRelease,
   'statements.run': statementsRun,
+  'dashboard.stats': dashboardStats,
+  'inbox.list': inboxList,
+  'inbox.mark': inboxMark,
+  'staff.list': staffList,
 };
 
 async function handler(req, res, opts) {
@@ -837,4 +1048,5 @@ module.exports = handler;
 module.exports.lib = {
   ACTIONS, FUND_COLS, LEVEL_COLS, SETTINGS_COLS, dateRange, inRange, matches, csvCell, toCsv, donationTotals, filterMembers,
   checkoutUrlOk, detect, verifyStaff, sessionView, messageView, donationView, counted,
+  buildDashboard, filterInbox, lastMonths, filterDonations, sortDonations,
 };

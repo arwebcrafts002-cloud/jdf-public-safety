@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const T = require('../../api/training-notify.js').lib;
 const A = require('../../api/admin-tools.js').lib;
-const U = require('../../js/admin.js');
+const U = require('../../js/staff-app.js');
 
 const iso = (d) => (d ? d.toISOString() : d);
 const H = 3600e3;

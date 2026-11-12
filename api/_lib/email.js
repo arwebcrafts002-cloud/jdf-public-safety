@@ -216,11 +216,23 @@ function marketingHeaders(unsubUrl) {
 }
 
 /* ---------------------------------------------------------------- Resend + email_sends log */
+const HTML_CAP = 200000;   // db/staff-app.sql: email_sends.html is at most 200 KB; a bigger message is re-rendered from data instead
+
+/** Save one send. `row.data` (merge data) and `row.html` (rendered) let staff reopen the exact email later. */
 async function logSend(row) {
   if (!dbConfigured()) return;
   const clean = Object.assign({}, row);
   if (clean.error) clean.error = String(clean.error).slice(0, 300);
-  await sb('/rest/v1/email_sends', { method: 'POST', body: clean, prefer: 'return=minimal' });
+  if (typeof clean.html === 'string' && clean.html.length > HTML_CAP) clean.html = null;
+  if (clean.data !== undefined && clean.data !== null) {
+    try { clean.data = JSON.parse(JSON.stringify(clean.data)); } catch (e) { clean.data = null; }
+  }
+  const r = await sb('/rest/v1/email_sends', { method: 'POST', body: clean, prefer: 'return=minimal' });
+  // db/staff-app.sql not applied yet: log the send without the new columns rather than lose the record.
+  if (!r.ok && ('html' in clean || 'data' in clean) && /column|schema cache|PGRST204/i.test(JSON.stringify(r.data || ''))) {
+    delete clean.html; delete clean.data;
+    await sb('/rest/v1/email_sends', { method: 'POST', body: clean, prefer: 'return=minimal' });
+  }
 }
 
 async function alreadySent(key) {
@@ -299,7 +311,7 @@ async function sendTemplate(args) {
     const id = out.data && out.data.id;
     const ok = out.ok && !!id;
     const err = ok ? null : 'resend ' + out.status + (out.data && out.data.message ? ': ' + out.data.message : '');
-    await logSend({ template, to_email: to.join(', ').slice(0, 500), subject: r.subject.slice(0, 300), status: ok ? 'sent' : 'failed', resend_id: id || null, error: err, idempotency_key: key || null, campaign_id: args.campaignId || null, is_test: !!args.testMode });
+    await logSend({ template, to_email: to.join(', ').slice(0, 500), subject: r.subject.slice(0, 300), status: ok ? 'sent' : 'failed', resend_id: id || null, error: err, idempotency_key: key || null, campaign_id: args.campaignId || null, is_test: !!args.testMode, data: args.campaignId ? null : data, html: r.html });
     return ok ? { ok: true, id } : { ok: false, error: err };
   } catch (e) {
     try { await logSend({ template: template || 'unknown', to_email: to.join(', ').slice(0, 500), subject: '', status: 'failed', error: 'exception: ' + String(e && e.message).slice(0, 120), idempotency_key: (args && args.idempotencyKey) || null }); } catch (e2) { /* ignore */ }

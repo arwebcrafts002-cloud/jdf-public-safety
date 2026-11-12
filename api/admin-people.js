@@ -13,6 +13,8 @@
  *   list         filters: q, tags[], amount_min, amount_max (dollars), from, to (Los Angeles days), fund,
  *                sort, dir, limit, offset. format: 'csv' answers with a CSV of the whole filtered list.
  *                When a date range or fund is given, amounts and "has given" are measured inside that range.
+ *   emails       { email }  every email_sends row sent to this person (date, template, subject, status)
+ *   email.get    { id }     one sent email: saved html, or rebuilt from saved data, or "preview not available"
  *   get          { email }  the whole profile: gifts, subscriptions, classes, messages, concern reports, note.
  *   tag.add      { email, tag }      a free staff tag
  *   tag.remove   { email, tag }
@@ -96,6 +98,7 @@ const SORTS = {
   lifetime: (p) => p.lifetime_cents, this_year: (p) => p.this_year_cents, last_gift: (p) => p.last_gift_at || '',
   first_gift: (p) => p.first_gift_at || '', name: (p) => lower(p.name || p.email), email: (p) => p.email, monthly: (p) => p.active_monthly_cents,
   range: (p) => p.range_cents || 0,
+  gifts: (p) => p.gifts || 0, status: (p) => p.member_status || '', tags: (p) => (p.tags || []).join(', ').toLowerCase(),
 };
 
 /**
@@ -111,6 +114,8 @@ function filterPeople(people, f, rng) {
   out = out.filter((p) => {
     if (!AT.matches(f.q, p.email, p.name, p.phone, (p.staff_tags || []).join(' '), (p.merged_from || []).join(' '))) return false;
     if (!tags.every((t) => hasTag(p, t))) return false;
+    if (f.status && f.status !== 'all' && (f.status === 'none' ? !!p.member_status : p.member_status !== f.status)) return false;
+    if (f.first_from && (!p.first_gift_at || laDay(p.first_gift_at) < f.first_from)) return false;   // new donors: first gift on or after this day
     if (rng && !p.range_gifts) return false;
     const amount = rng ? p.range_cents : p.lifetime_cents;
     if (min !== null && Number.isFinite(min) && amount < min) return false;
@@ -125,7 +130,7 @@ function filterPeople(people, f, rng) {
 
 const CSV_COLUMNS = [
   ['email', 'Email'], ['name', 'Name'], ['phone', 'Phone'],
-  [(p) => (p.tags || []).join('; '), 'Tags'], [(p) => (p.staff_tags || []).join('; '), 'Staff tags'],
+  ['member_status', 'Member status'], [(p) => (p.tags || []).join('; '), 'Tags'], [(p) => (p.staff_tags || []).join('; '), 'Staff tags'],
   [(p) => (p.founder_number == null ? '' : p.founder_number), 'Founders seat'],
   ['gifts', 'Gifts'], [(p) => dollars(p.lifetime_cents).toFixed(2), 'Lifetime given'], [(p) => dollars(p.this_year_cents).toFixed(2), 'Given this year'],
   [(p) => (p.range_cents === undefined ? '' : dollars(p.range_cents).toFixed(2)), 'Given in filter range'],
@@ -178,17 +183,18 @@ async function list(ctx, b) {
   const f = {
     q: typeof b.q === 'string' ? b.q.slice(0, 100) : '', tags: Array.isArray(b.tags) ? b.tags.map(String).slice(0, 10) : (b.tag ? [String(b.tag)] : []),
     amount_min: b.amount_min, amount_max: b.amount_max, fund: typeof b.fund === 'string' ? b.fund.slice(0, 30) : '',
-    sort: b.sort, dir: b.dir,
+    sort: b.sort, dir: b.dir, status: typeof b.status === 'string' ? b.status.slice(0, 20) : '',
   };
   f.from = /^\d{4}-\d{2}-\d{2}$/.test(String(b.from || '')) ? b.from : '';
   f.to = /^\d{4}-\d{2}-\d{2}$/.test(String(b.to || '')) ? b.to : '';
+  f.first_from = /^\d{4}-\d{2}-\d{2}$/.test(String(b.first_from || '')) ? b.first_from : '';
   const people = await ctx.db.restAll('people?select=*&order=email', 100000);
   const rng = (f.from || f.to || f.fund) ? rangeTotals(await allGiftsWithKeys(ctx, f), f) : null;
   const rows = filterPeople(people, f, rng);
 
   if (b.format === 'csv') {
     if (rows.length > 15000) throw new Refuse(413, 'too_many_rows');
-    await audit(ctx, 'people.export', null, { count: rows.length, filtered: !!(f.q || f.tags.length || f.from || f.to || f.fund || f.amount_min || f.amount_max) });
+    await audit(ctx, 'people.export', null, { count: rows.length, filtered: !!(f.q || f.status || f.first_from || f.tags.length || f.from || f.to || f.fund || f.amount_min || f.amount_max) });
     return { csv: AT.toCsv(CSV_COLUMNS, rows), filename: 'jdf-people-' + new Date().toISOString().slice(0, 10) + '.csv', count: rows.length };
   }
   const limit = Math.min(PAGE_MAX, Math.max(1, parseInt(b.limit, 10) || 100));
@@ -218,8 +224,9 @@ async function get(ctx, b) {
   const giftFilter = byPerson, subFilter = byPerson;
   const profiles = await ctx.db.rest('profiles?select=id,email,full_name,phone,status,role,created_at&email=in.' + encodeURIComponent(list_));
   const profileIds = profiles.map((p) => p.id);
+  const giftRows = (extra) => ctx.db.rest('donations?select=id,donor_id,paid_at,amount_cents,refunded_cents,status,frequency,fund,tier,founder_number,source,receipt_sent_at,subscription_id,dedication_type,dedication_name,is_anonymous,donor_email' + extra + '&order=paid_at.desc&limit=500' + giftFilter);
   const [gifts, subs, regs, msgs, concerns, subscribers] = await Promise.all([
-    ctx.db.rest('donations?select=id,donor_id,paid_at,amount_cents,refunded_cents,status,frequency,fund,tier,founder_number,source,receipt_sent_at,subscription_id,dedication_type,dedication_name,is_anonymous,donor_email&order=paid_at.desc&limit=500' + giftFilter),
+    giftRows(',receipt_url').catch((e) => { if (e.code === '42703') return giftRows(''); throw e; }),
     ctx.db.rest('subscriptions?select=id,square_subscription_id,donor_id,amount_cents,pending_amount_cents,status,fund,created_at,canceled_at,donor_email&order=created_at.desc&limit=100' + subFilter).catch((e) => {
       if (e.code === '42703') return ctx.db.rest('subscriptions?select=id,square_subscription_id,donor_id,amount_cents,status,fund,created_at,canceled_at,donor_email&order=created_at.desc&limit=100' + subFilter);
       throw e;
@@ -245,6 +252,55 @@ async function get(ctx, b) {
     newsletter: subscribers,
     donors: donors.map((d) => ({ email: d.email, name: [d.first_name, d.last_name].filter(Boolean).join(' '), phone: d.phone, sms_consent: !!d.sms_consent })),
   };
+}
+
+/* ------------------------------------------------------------------ Emails sent to a person (db/staff-app.sql) */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NO_PREVIEW = 'Preview not available for emails sent before 13 Nov 2026.';
+
+/** Does this email_sends.to_email (one or several comma separated addresses) include one of `emails`? */
+function sentTo(toEmail, emails) {
+  const want = new Set(emails.map(lower));
+  return String(toEmail || '').split(',').some((x) => want.has(lower(x)));
+}
+
+/** Every email_sends row for any address of this person, newest first: date, template, subject, status. No message body. */
+async function emailsList(ctx, b) {
+  const key = await keyOf(ctx, b.email);
+  const emails = await addressesOf(ctx, key);
+  const q = (cols) => ctx.db.restAll('email_sends?select=' + cols + '&or=' + encodeURIComponent('(' + emails.map((e) => 'to_email.ilike.*' + e.replace(/[(),"*\\]/g, '') + '*').join(',') + ')') + '&order=created_at.desc', 500);
+  let rows;
+  try { rows = await q('id,created_at,template,to_email,subject,status,error,is_test,html'); } catch (e) {
+    if (e.code !== '42703') throw e;
+    rows = await q('id,created_at,template,to_email,subject,status,error,is_test');   // db/staff-app.sql not applied yet
+  }
+  return {
+    emails: rows.filter((r) => sentTo(r.to_email, emails)).map((r) => ({
+      id: r.id, at: r.created_at, template: r.template, subject: r.subject || '', status: r.status, error: r.error || '', test: !!r.is_test,
+      saved: typeof r.html === 'string' && r.html.length > 0,
+    })),
+  };
+}
+
+/** One sent email, as it went out. Older rows: re-render from the saved merge data; with neither, say so. */
+async function emailGet(ctx, b) {
+  if (!UUID_RE.test(String(b.id || ''))) throw new Refuse(400, 'bad_id');
+  const get = (cols) => ctx.db.rest('email_sends?select=' + cols + '&id=eq.' + b.id);
+  let row;
+  try { row = (await get('id,created_at,template,to_email,subject,status,error,is_test,data,html'))[0]; } catch (e) {
+    if (e.code !== '42703') throw e;
+    row = (await get('id,created_at,template,to_email,subject,status,error,is_test'))[0];
+  }
+  if (!row) throw new Refuse(404, 'not_found');
+  const meta = { id: row.id, at: row.created_at, template: row.template, to: row.to_email, subject: row.subject || '', status: row.status, error: row.error || '', test: !!row.is_test };
+  if (typeof row.html === 'string' && row.html) return Object.assign(meta, { available: true, source: 'saved', html: row.html });
+  if (row.data && typeof row.data === 'object') {
+    try {
+      const r = await emailLib.renderTemplate(row.template, row.data, { subject: row.subject || undefined });
+      return Object.assign(meta, { available: true, source: 'rebuilt', html: r.html, note: 'Rebuilt from the details saved with this email. The wording can differ slightly if the template was edited since it was sent.' });
+    } catch (e) { /* unknown template or bad data: fall through */ }
+  }
+  return Object.assign(meta, { available: false, source: 'none', html: '', note: NO_PREVIEW });
 }
 
 async function tagAdd(ctx, b) {
@@ -311,7 +367,7 @@ async function revealSet(ctx, b) {
 }
 
 const ACTIONS = {
-  list, get, 'tag.add': tagAdd, 'tag.remove': tagRemove, 'note.save': noteSave, merge, unmerge,
+  list, get, emails: emailsList, 'email.get': emailGet, 'tag.add': tagAdd, 'tag.remove': tagRemove, 'note.save': noteSave, merge, unmerge,
   'reveal.get': revealGet, 'reveal.set': revealSet,
 };
 
@@ -350,4 +406,4 @@ async function handler(req, res, opts) {
 }
 
 module.exports = handler;
-module.exports.lib = { normEmail, cleanTag, inList, hasTag, netCents, rangeTotals, filterPeople, CSV_COLUMNS, ACTIONS, laDay, DERIVED };
+module.exports.lib = { sentTo, NO_PREVIEW, normEmail, cleanTag, inList, hasTag, netCents, rangeTotals, filterPeople, CSV_COLUMNS, ACTIONS, laDay, DERIVED };

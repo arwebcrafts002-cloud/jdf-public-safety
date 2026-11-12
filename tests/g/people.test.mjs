@@ -5,7 +5,7 @@ import { require, makeDb, mockRes, setEnv, req } from './fake.mjs';
 
 const handler = require('../../api/admin-people.js');
 const L = handler.lib;
-const util = require('../../js/admin-people.js');
+const util = require('../../js/staff-app.js');
 
 const P = (email, extra = {}) => Object.assign({ email, name: '', phone: '', tags: [], staff_tags: [], gifts: 0, lifetime_cents: 0, this_year_cents: 0, active_monthly_cents: 0, funds: [], classes: 0,
   newsletter: false, alerts_opt_in: false, messages: 0, concerns: 0, note: '', merged_from: [] }, extra);

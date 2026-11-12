@@ -303,7 +303,7 @@ let campId;
 
 /* ---- 8. repo hygiene ---- */
 {
-  for (const f of ['api/_lib/email.js', 'api/email-subscribe.js', 'api/email-confirm.js', 'api/email-unsubscribe.js', 'api/email-campaign.js', 'api/email-cron.js', 'js/admin-email.js', 'css/admin-email.css', 'admin-email.html', 'db/email.sql']) {
+  for (const f of ['api/_lib/email.js', 'api/email-subscribe.js', 'api/email-confirm.js', 'api/email-unsubscribe.js', 'api/email-campaign.js', 'api/email-cron.js', 'js/admin-email.js', 'admin-email.html', 'db/email.sql']) {
     const t = fs.readFileSync(path.join(root, f), 'utf8');
     ok(!/[–—]/.test(t), f + ': no em/en dashes');
     ok(!/re_[A-Za-z0-9]{20,}|sb_secret_[A-Za-z0-9]{10,}|eyJ[A-Za-z0-9_-]{30,}/.test(t), f + ': no secrets');
@@ -311,9 +311,10 @@ let campId;
   const sql = fs.readFileSync(path.join(root, 'db/email.sql'), 'utf8');
   for (const t of ['email_templates', 'email_campaigns', 'email_sends']) ok(new RegExp('alter table ' + t + '\\s+enable row level security').test(sql) && new RegExp('grant [^;]*' + t).test(sql), 'sql: ' + t + ' has RLS and grants');
   ok(!/to anon/.test(sql.replace(/revoke[^;]*;/g, '')), 'sql: nothing granted to anon');
-  const adm = fs.readFileSync(path.join(root, 'admin.html'), 'utf8'), ae = fs.readFileSync(path.join(root, 'admin-email.html'), 'utf8');
-  const shell = (h) => [h.slice(h.indexOf('<body'), h.indexOf('<main')), h.slice(h.indexOf('</main>'))].map((x) => x.replace(/<body[^>]*>/, '').replace(/<script src="js\/(portal|admin|admin-email)\.js"><\/script>/, ''));
-  eq(shell(adm), shell(ae), 'admin-email.html shell (header, footer) identical to admin.html');
+  // The composer now lives inside the staff app shell (admin.html); admin-email.html only forwards to it.
+  const adm = fs.readFileSync(path.join(root, 'admin.html'), 'utf8');
+  ok(adm.includes('id="e-form"') && adm.includes('js/admin-email.js'), 'admin.html hosts the email composer');
+  ok(/data-to="email"/.test(fs.readFileSync(path.join(root, 'admin-email.html'), 'utf8')), 'admin-email.html forwards to #email');
 }
 
 fake.restore();
