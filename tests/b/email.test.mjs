@@ -15,6 +15,7 @@ const eq = (a, b, name) => ok(JSON.stringify(a) === JSON.stringify(b), name + ' 
 const SAMPLE = {
   receipt_url: 'https://www.lajdf.com/api/receipt?t=dSAMPLE',
   tax_statement: 'Sample tax statement.',
+  fee_note: 'Includes $0.88 to cover processing',
   first_name: 'Sarah', amount: '$180.00', date: 'November 10, 2026', receipt_id: 'JDF-2026-000123', frequency: 'One-time', payment_method: 'Visa ending 4242',
   dedication: 'In honor of our grandparents', recognition: 'Anonymous, as you asked', display_name: 'Sarah L.', next_charge_date: 'December 10, 2026',
   phase1_percent: '50', phase1_raised: '$140,000', month: 'November', year: '2026', reference_id: 'RPT-2026-0457', submitted_at: 'Nov 10, 2026, 9:42 PM',

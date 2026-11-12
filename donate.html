@@ -256,12 +256,34 @@
                 <div><span>Fund</span><b id="s-fund"></b></div>
                 <div id="s-tier-row"><span>Giving level</span><b id="s-tier"></b></div>
                 <div id="s-items-row"><span>Thank-you items</span><b id="s-items"></b></div>
-                <div class="tot"><span>Your gift</span><span id="s-total"></span></div>
+                <div id="s-fee-row" hidden><span>Covers processing fee</span><b id="s-fee"></b></div>
+                <div class="tot"><span id="s-total-l">Your gift</span><span id="s-total"></span></div>
               </div>
+
+              <fieldset class="d-pay" id="d-pay">
+                <legend class="d-label">How would you like to pay?</legend>
+                <div class="d-pay-opts" id="d-pay-opts">
+                  <label class="d-pay-opt"><input type="radio" name="pay_method" value="card" checked><span>Card</span></label>
+                  <label class="d-pay-opt" id="d-opt-ach"><input type="radio" name="pay_method" value="ach"><span>Bank account</span></label>
+                </div>
+                <p class="d-hint" id="d-pay-note" hidden>Monthly gifts are by card only. Bank transfers are for one-time gifts.</p>
+              </fieldset>
+
+              <label class="x-check d-cover" id="d-cover">
+                <input type="checkbox" id="g-cover" name="cover_fee">
+                <span id="g-cover-text">Add a little so JDF receives the full gift.</span>
+              </label>
+
               <p class="x-notice" id="s-notice"></p>
               <div class="d-card" id="d-card-wrap" hidden>
                 <label class="d-card-label" for="give-card">Card details</label>
                 <div id="give-card" class="d-card-box" aria-live="polite"><span class="d-card-loading">Loading the secure card form…</span></div>
+              </div>
+              <div class="d-card" id="d-ach-wrap" hidden>
+                <p class="d-ach-text"><b>Pay from your bank account.</b> You will sign in to your bank in a secure window from Plaid and approve the payment. Bank transfers take a few business days to clear, and your receipt follows when it does.</p>
+              </div>
+              <div class="d-card d-wallet" id="d-wallet-wrap" hidden>
+                <div id="d-wallet-btn" class="d-wallet-btn"></div>
               </div>
               <p class="d-error" id="give-error" role="alert" hidden></p>
               <button type="submit" class="x-btn-give" id="give-submit">Give now</button>

@@ -117,16 +117,31 @@ async function send(args) {
 const STATUS = { COMPLETED: 'completed', APPROVED: 'pending', PENDING: 'pending', CANCELED: 'canceled', FAILED: 'failed' };
 const FINAL = ['completed', 'refunded', 'partially_refunded'];
 
+/** "Includes $0.88 to cover processing", or '' when the donor did not cover the fee. */
+function feeNote(d) {
+  const fee = Number(d && d.fee_cents) || 0;
+  return d && d.fee_covered && fee > 0 ? 'Includes ' + money(fee) + ' to cover processing' : '';
+}
+
 function nextMonth(iso) {
   const d = new Date(iso || Date.now());
   d.setUTCMonth(d.getUTCMonth() + 1);
   return longDate(d.toISOString());
 }
 
+/** Bank transfer (ACH) payments carry bank_account_details instead of card_details. VERIFY the field names against a
+    live ACH payment: ach_details.account_number_suffix is per Square's Payments API reference, not seen in the sandbox yet. */
+function bankLabel(payment) {
+  const b = payment && payment.bank_account_details;
+  if (!b) return '';
+  const suffix = b.ach_details && b.ach_details.account_number_suffix;
+  return 'Bank transfer (ACH)' + (suffix ? ' ending ' + suffix : '');
+}
+
 function cardLabel(payment) {
   // VERIFY: payment.card_details.card.{card_brand,last_4}. Seen in the sandbox for card payments; empty otherwise.
   const c = payment && payment.card_details && payment.card_details.card;
-  if (!c || !c.last_4) return '';
+  if (!c || !c.last_4) return bankLabel(payment);
   const brand = String(c.card_brand || 'Card').toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
   return brand + ' ending ' + c.last_4;
 }
@@ -191,6 +206,8 @@ async function notifyOnce(donation, payment, seat) {
   const data = {
     first_name: first, amount: money(d.amount_cents), date: longDate(d.paid_at), receipt_date: longDate(),
     frequency: monthly ? 'Monthly gift' : 'One-time gift', payment_method: cardLabel(payment), receipt_id: receiptId,
+    // Optional row on the receipt email and PDF; empty (so removed) unless the donor chose to cover the fee.
+    fee_note: feeNote(d),
     fund: await fundName(d.fund), full_name: full || to, donor_email: to, donor_phone: (donor && donor.phone) || '',
     donor_address: donorAddress(d), dedication, display_name: d.is_anonymous ? '' : full,
     recognition: d.is_anonymous ? 'Anonymous, as you asked' : (full ? 'Listed as ' + full : ''),
@@ -240,7 +257,8 @@ async function notifyOnce(donation, payment, seat) {
     const summary = money(d.amount_cents) + (monthly ? ' monthly' : '') + ', fund: ' + fund + (seat ? ', Founders seat No. ' + seat + (monthly ? ' (monthly gifts on this subscription reached the founder minimum)' : '') : '') +
       (d.tier === 'founder' && !seat && !monthly ? ', founder-level gift but NO seat assigned (seats full?)' : '') +
       (goods.unknownValue ? ', RECEIPT NEEDS ATTENTION: thank-you items went out with the fair market value still to be confirmed (set it on the giving level, then send the donor the figure)' : '') +
-      (renewal ? ', month ' + paymentNumber + ' of the subscription' : '');
+      (renewal ? ', month ' + paymentNumber + ' of the subscription' : '') +
+      (feeNote(d) ? ', ' + feeNote(d).toLowerCase() : '') + (d.payment_method === 'ach' ? ', paid by bank transfer (ACH)' : '');
     const s = await send({
       template: 'internal-staff-notification', idempotencyKey: 'staff-' + (d.square_payment_id || d.id), replyTo: to,
       data: {
@@ -301,6 +319,11 @@ async function linkDonation(donation, payment) {
     });
     ['tier', 'merch_opt_out', 'shirt_size', 'ship_name', 'ship_address1', 'ship_address2', 'ship_city', 'ship_state', 'ship_postal', 'wall_display_name']
       .forEach((k) => { if (intent[k] !== undefined && intent[k] !== null) patch[k] = intent[k]; });
+    // Cover the fee: only when the intent's own figures agree with what Square took (gift + fee).
+    if (intent.fee_covered === true && Number(intent.fee_cents) > 0 && Number(intent.amount_cents) + Number(intent.fee_cents) === donation.amount_cents) {
+      patch.fee_covered = true; patch.fee_cents = Number(intent.fee_cents);
+    }
+    if (payment.bank_account_details) patch.payment_method = 'ach';
     await sb('PATCH', 'donation_intents?id=eq.' + intent.id, { matched_donation: donation.id }, 'return=minimal');
   }
   if (!Object.keys(patch).length) return donation;
@@ -351,6 +374,22 @@ function refundFromPayment(payment, amountCents) {
   return { refunded, status: refunded >= amountCents ? 'refunded' : 'partially_refunded' };
 }
 
+async function alertFailedTransfer(donation, payment) {
+  if (!process.env.STAFF_NOTIFY_TO) { console.error('square-webhook: bank transfer ' + payment.id + ' FAILED (STAFF_NOTIFY_TO not set, nobody alerted)'); return; }
+  const who = donation.donor_email || payment.buyer_email_address || '';
+  const r = await send({
+    template: 'internal-staff-notification', idempotencyKey: 'ach-failed-' + payment.id, replyTo: who || undefined,
+    data: {
+      event_type: 'gift',
+      summary: 'BANK TRANSFER FAILED: ' + money(donation.amount_cents) + ' from ' + (who || 'unknown donor') + '. The gift is marked failed and no receipt was sent. Square payment ' + payment.id + '. Contact the donor if you want to arrange another way to give.',
+      contact_name: who, contact_email: who, contact_phone: '', sms_consent: '', anonymous: donation.is_anonymous ? 'Yes' : 'No',
+      amount: money(donation.amount_cents), frequency: 'One-time gift', dedication: '', receipt_id: S.receiptId(donation.id),
+      submitted_at: new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles' }), source_page: 'donate',
+    },
+  });
+  if (!r.ok) throw new Error('failed-transfer alert not sent: ' + r.error);   // Square retries the event
+}
+
 async function onPayment(payment) {
   if (!payment || !payment.id) return;
   const status = STATUS[String(payment.status || '').toUpperCase()] || 'pending';
@@ -391,7 +430,12 @@ async function onPayment(payment) {
   if (!donation) return;
   // A declined or canceled attempt must not create or rename a donor (found on staging: a declined
   // attempt with the same email renamed the donor before a real gift's receipt went out).
-  if (donation.status === 'failed' || donation.status === 'canceled') return;
+  if (donation.status === 'failed' || donation.status === 'canceled') {
+    // A bank transfer is accepted first and can fail days later (insufficient funds, closed account...).
+    // Tell staff once; the donor has no completed gift and gets no receipt.
+    if (donation.status === 'failed' && payment.bank_account_details && !(existing && existing.status === 'failed')) await alertFailedTransfer(donation, payment);
+    return;
+  }
   donation = await linkDonation(donation, payment);
 
   if (donation.status !== 'completed') return;
@@ -541,4 +585,4 @@ async function handler(req, res) {
 module.exports = handler;
 // Vercel: do not parse the body, so the signed bytes are intact.
 module.exports.config = { api: { bodyParser: false } };
-module.exports._test = { get ITEMS_ARE_TOKEN_BENEFITS() { return ITEMS_ARE_TOKEN_BENEFITS; }, _setTokenBenefits: (v) => { ITEMS_ARE_TOKEN_BENEFITS = !!v; }, validSignature, expectedSignature, STATUS, cardLabel, nextMonth, thanksTemplate, donorAddress, _setSend: (fn) => { sendTemplateFn = fn; }, refundFromPayment, isOurPayment };
+module.exports._test = { get ITEMS_ARE_TOKEN_BENEFITS() { return ITEMS_ARE_TOKEN_BENEFITS; }, _setTokenBenefits: (v) => { ITEMS_ARE_TOKEN_BENEFITS = !!v; }, validSignature, expectedSignature, STATUS, cardLabel, bankLabel, feeNote, alertFailedTransfer, nextMonth, thanksTemplate, donorAddress, _setSend: (fn) => { sendTemplateFn = fn; }, refundFromPayment, isOurPayment };
