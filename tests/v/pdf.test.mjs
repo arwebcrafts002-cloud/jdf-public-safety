@@ -92,12 +92,12 @@ const DATA = { receipt_id: 'JDF-AAAAAAAA', receipt_date: 'November 13, 2026', da
 test('receipt PDF: one page, valid, every required fact and the legal block word for word', () => {
   const buf = R.buildReceiptPdf(DATA);
   const x = parsePdf(buf);
-  assert.deepEqual(x.errors, []); assert.equal(x.pages.length, 1); assert.equal(x.images.length, 2);   // the shield and the signature
+  assert.deepEqual(x.errors, []); assert.equal(x.pages.length, 1); assert.equal(x.images.length, 1);   // the shield only: no handwritten signature
   const t = allText(x);
   for (const s of ['OFFICIAL DONATION RECEIPT', 'JDF-AAAAAAAA', 'November 13, 2026', 'November 12, 2026', '$360.00', 'K-9 explosive detection', 'One-time gift', 'Visa ending 4242', 'In honor of Rivka Cohen',
     'Dana Cohen', 'dana@example.org', '(310) 555-0100', '123 Sample Street, Los Angeles, CA 90035',
     'JEWISH DEFENSE FEDERATION', 'Doing business as JDF and JDF Public Safety', 'EIN 42-2805708', 'PO Box 24036, Los Angeles, CA 90024',
-    'No goods or services were provided in exchange for this contribution.', 'David Sinai', 'Founder, JDF Public Safety', '911 comes first'])
+    'No goods or services were provided in exchange for this contribution.', 'Leah Rosen', 'Donor Relations Coordinator, JDF Public Safety', '911 comes first'])
     assert.ok(t.includes(s), 'missing: ' + s);
   // wrapped legal text: compare with whitespace collapsed
   const flat = t.replace(/\s+/g, ' ');
@@ -140,7 +140,7 @@ test('statement PDF: totals, a table, pages continue and stay valid with many gi
   const x = parsePdf(R.buildStatementPdf(st));
   assert.deepEqual(x.errors, []); assert.ok(x.pages.length >= 3);
   const t = allText(x);
-  assert.ok(t.includes('ANNUAL GIVING STATEMENT 2026') && t.includes(st.data.total_amount) && t.includes('Total for 2026 (70 gifts)') && t.includes('David Sinai') && t.includes('JEWISH DEFENSE FEDERATION'));
+  assert.ok(t.includes('ANNUAL GIVING STATEMENT 2026') && t.includes(st.data.total_amount) && t.includes('Total for 2026 (70 gifts)') && t.includes('Leah Rosen') && t.includes('JEWISH DEFENSE FEDERATION'));
   assert.equal((t.match(/JDF-00000000|JDF-000000\d\d/g) || []).length, 70, 'every gift is listed once');
   const none = parsePdf(R.buildStatementPdf(S.buildStatement([], { year: 2026, donor: { email: 'a@b.org' } })));
   assert.deepEqual(none.errors, []); assert.ok(allText(none).includes('No gifts were recorded for 2026.'));

@@ -16,7 +16,6 @@
 const crypto = require('node:crypto');
 const { PDF, PAGE_W, wrapText } = require('./pdf.js');
 const LOGO = require('./receipt-logo.js');
-const SIG = require('./signature.js');   // a drawn-style signature for the signer (Brandon, 13 Nov)
 const S = require('./statement.js');
 
 const NAVY = '#0b1329', GOLD = '#d97706', GOLD_TEXT = '#a85a04', INK = '#0b1329', BODY = '#2a3550', MUTE = '#5b6680', RULE = '#dde2eb', PANEL = '#f4f6f9';
@@ -65,7 +64,6 @@ function downloadUrl(donationId, key) {
 function startDoc(title, subject) {
   const doc = new PDF({ title, author: 'JDF Public Safety', subject });
   const logo = doc.addImage(LOGO.png, { background: [255, 255, 255] })   // the header is white;
-  doc._sig = doc.addImage(SIG.png, { background: [255, 255, 255] });
   return { doc, logo };
 }
 
@@ -79,7 +77,7 @@ function header(page, logo) {
 }
 function footer(page, extra) {
   page.line(M, 750, PAGE_W - M, 750, { width: 0.5, color: RULE });
-  page.text(M, 765, 'JDF Public Safety, Pico-Robertson and Beverlywood, Los Angeles   |   Hotline ' + ORG.phone + '   |   ' + ORG.email + '   |   ' + ORG.site, { size: 7.5, color: MUTE });
+  page.text(M, 765, 'JDF Public Safety, Los Angeles   |   Hotline ' + ORG.phone + '   |   ' + ORG.email + '   |   ' + ORG.site, { size: 7.5, color: MUTE });
   if (extra) page.text(PAGE_W - M, 777, extra, { size: 7.5, color: MUTE, align: 'right' });
 }
 /** One label/value row with a hairline under it. Returns the next y. */
@@ -117,11 +115,10 @@ function issuerPanel(page, y, width) {
 /** Signature line with the signer's name and title, in the box (x, y, w). */
 function signature(page, x, y, w, closing) {
   if (closing) y = page.paragraph(x, y, w, closing, { size: 9, color: BODY, lineHeight: 12 }) + 4;
-  if (page.doc && page.doc._sig) page.image(page.doc._sig, x, y + 2, 130, 25);
-  page.line(x, y + 30, x + Math.min(w, 190), y + 30, { width: 0.75, color: MUTE });
-  page.text(x, y + 44, S.SIGNER.name, { size: 10, bold: true, color: INK });
-  page.text(x, y + 57, S.SIGNER.title + ', JDF Public Safety', { size: 9, color: MUTE });
-  return y + 62;
+  // The signer is printed as text only: no handwritten signature image.
+  page.text(x, y + 14, S.SIGNER.name, { size: 10, bold: true, color: INK });
+  page.text(x, y + 27, S.SIGNER.title + ', JDF Public Safety', { size: 9, color: MUTE });
+  return y + 32;
 }
 
 /* ---------------------------------------------------------------- the receipt */

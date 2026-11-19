@@ -124,8 +124,8 @@ function withDefaults(data) {
     receipt_url: site + '/account',   // the receipt email's button; callers pass the signed PDF link (api/_lib/receipt-pdf.js downloadUrl)
     training_url: site + '/trainings',
     logo_url: LOGO_URL,
-    signer_name: 'The JDF Public Safety team',
-    signer_title: 'Pico-Robertson and Beverlywood',
+    signer_name: 'Leah Rosen',
+    signer_title: 'Donor Relations Coordinator',
     mailing_address: e.MAILING_ADDRESS || placeholderAddress(),
   }, data || {});
 }

@@ -49,7 +49,7 @@ test('a normal gift says no goods or services, and drops the goods rows', async 
     assert.ok(m, 'receipt sent');
     assert.match(m.data.goods_statement, new RegExp(NO_GOODS));
     assert.equal(m.data.goods_value, ''); assert.equal(m.data.deductible_amount, '');
-    assert.equal(m.data.signer_name, 'David Sinai'); assert.equal(m.data.signer_title, 'Founder');
+    assert.equal(m.data.signer_name, 'Leah Rosen'); assert.equal(m.data.signer_title, 'Donor Relations Coordinator');
     assert.match(m.data.receipt_id, /^JDF-[0-9A-F]{8}$/); assert.equal(m.data.donor_phone, '(310) 555-0100');
     const r = await render('donation-receipt', m.data);
     assert.ok(!/fair market value/.test(r.html), 'the short email carries no goods wording');
@@ -140,7 +140,7 @@ test('monthly rotation through the webhook: payment 1 receipt + welcome, 2 -> 02
 });
 
 test('empty optional rows vanish; filled ones show (email: fund, gift type, dedication; PDF: the rest)', async () => {
-  const base = { first_name: 'Sarah', full_name: 'Sarah Levi', donor_email: 'sarah@example.com', amount: '$180.00', date: 'November 10, 2026', receipt_id: 'JDF-ABCD1234', frequency: 'One-time gift', goods_statement: S.NO_GOODS, signer_name: 'David Sinai', signer_title: 'Founder', receipt_url: 'https://www.lajdf.com/api/receipt?t=dX' };
+  const base = { first_name: 'Sarah', full_name: 'Sarah Levi', donor_email: 'sarah@example.com', amount: '$180.00', date: 'November 10, 2026', receipt_id: 'JDF-ABCD1234', frequency: 'One-time gift', goods_statement: S.NO_GOODS, signer_name: 'Leah Rosen', signer_title: 'Founder', receipt_url: 'https://www.lajdf.com/api/receipt?t=dX' };
   const bare = await render('donation-receipt', base);
   for (const label of ['Dedication', 'Fund']) assert.ok(!bare.html.includes('>' + label + '<'), label + ' row should be gone');
   assert.ok(!bare.html.includes('{{') && bare.html.includes('>Gift type<') && bare.html.includes('Download your receipt'));
@@ -157,7 +157,7 @@ test('empty optional rows vanish; filled ones show (email: fund, gift type, dedi
 
 test('receipt PDF carries the facts from the IRS letter and Brandon\'s template', async () => {
   const t = allText(parsePdf(RP.buildReceiptPdf({ full_name: 'A B', donor_email: 'a@b.org', amount: '$18.00', date: 'x', receipt_id: 'JDF-1', goods_statement: S.NO_GOODS }))).replace(/\s+/g, ' ');
-  for (const x of ['OFFICIAL DONATION RECEIPT', 'JEWISH DEFENSE FEDERATION', 'Doing business as JDF and JDF Public Safety', '42-2805708', 'PO Box 24036, Los Angeles, CA 90024', 'Section 501(c)(3)', '170(b)(1)(A)(vi)', 'May 21, 2026', 'substantiate your charitable contribution as required by the IRS', 'Please keep it', 'David Sinai', 'Founder'])
+  for (const x of ['OFFICIAL DONATION RECEIPT', 'JEWISH DEFENSE FEDERATION', 'Doing business as JDF and JDF Public Safety', '42-2805708', 'PO Box 24036, Los Angeles, CA 90024', 'Section 501(c)(3)', '170(b)(1)(A)(vi)', 'May 21, 2026', 'substantiate your charitable contribution as required by the IRS', 'Please keep it', 'Leah Rosen', 'Donor Relations Coordinator'])
     assert.ok(t.toLowerCase().includes(x.toLowerCase()), 'missing: ' + x);
   const r = await render('donation-receipt', { first_name: 'A', full_name: 'A B', donor_email: 'a@b.org', amount: '$18.00', date: 'x', receipt_id: 'JDF-1', signer_name: S.SIGNER.name, signer_title: S.SIGNER.title });
   assert.match(r.subject, /receipt/i); assert.ok(/images\/(email|icon)-shield\.png/.test(r.html) && r.html.includes('42-2805708'));

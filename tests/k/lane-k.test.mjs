@@ -51,7 +51,7 @@ test('approving a member sends member-approved once, with the right key and link
 });
 
 test('new templates render with their tags, no em dash, 911 first in the footer', async () => {
-  for (const [n, data] of [['member-approved', { first_name: 'Pat', schedule_url: 'https://example.org/trainings.html' }], ['founders-welcome', { first_name: 'Dana', founder_number: '7', signer_name: 'David Sinai', signer_title: 'Founder' }]]) {
+  for (const [n, data] of [['member-approved', { first_name: 'Pat', schedule_url: 'https://example.org/trainings.html' }], ['founders-welcome', { first_name: 'Dana', founder_number: '7', signer_name: 'Leah Rosen', signer_title: 'Donor Relations Coordinator' }]]) {
     const r = await E.renderTemplate(n, data, { overrides: {} });
     assert.ok(!/\{\{/.test(r.html), n + ' unfilled tag');
     assert.ok(!/[–—]/.test(r.html));
@@ -59,9 +59,9 @@ test('new templates render with their tags, no em dash, 911 first in the footer'
   }
   const a = await E.renderTemplate('member-approved', { first_name: 'Pat', schedule_url: 'https://example.org/trainings.html' }, { overrides: {} });
   assert.ok(a.html.includes('href="https://example.org/trainings.html"'));
-  const f = await E.renderTemplate('founders-welcome', { first_name: 'Dana', founder_number: '7', signer_name: 'David Sinai', signer_title: 'Founder' }, { overrides: {} });
+  const f = await E.renderTemplate('founders-welcome', { first_name: 'Dana', founder_number: '7', signer_name: 'Leah Rosen', signer_title: 'Donor Relations Coordinator' }, { overrides: {} });
   assert.match(f.subject, /Welcome, Founder No\. 7/);
-  for (const w of ['challenge coin', 'lapel pin', 'Founders Wall plaque', 'David Sinai']) assert.ok(f.html.includes(w), w);
+  for (const w of ['challenge coin', 'lapel pin', 'Founders Wall plaque', 'Leah Rosen']) assert.ok(f.html.includes(w), w);
 });
 
 test('founders seats to review: list, release needs confirm, only refunded seats, audited', async () => {
@@ -138,7 +138,7 @@ test('webhook: Founders seat sends founders-welcome once with key founder:<donat
     const fw = sent.filter((s) => s.template === 'founders-welcome');
     assert.equal(fw.length, 1);
     assert.equal(fw[0].idempotencyKey, 'founder:' + id); assert.equal(fw[0].data.founder_number, '1');
-    assert.equal(fw[0].data.signer_name, 'David Sinai'); assert.equal(fw[0].to, 'dana@example.org');
+    assert.equal(fw[0].data.signer_name, 'Leah Rosen'); assert.equal(fw[0].to, 'dana@example.org');
     // a gift without a seat gets none
     db.t.donations.push({ id: 'aaaaaaaa-0000-4000-8000-000000000008', square_payment_id: 'PK2', donor_id: 'd1', donor_email: 'dana@example.org', frequency: 'once', status: 'pending', amount_cents: 1800 });
     const res = mockRes(); await hook(webhookReq(paymentEvent({ id: 'PK2', status: 'COMPLETED', amount_money: { amount: 1800, currency: 'USD' }, order_id: 'OK2', created_at: new Date().toISOString() }, 'evk3')), res);
