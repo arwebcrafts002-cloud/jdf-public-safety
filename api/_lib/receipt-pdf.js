@@ -117,8 +117,9 @@ function signature(page, x, y, w, closing) {
   if (closing) y = page.paragraph(x, y, w, closing, { size: 9, color: BODY, lineHeight: 12 }) + 4;
   // The signer is printed as text only: no handwritten signature image.
   page.text(x, y + 14, S.SIGNER.name, { size: 10, bold: true, color: INK });
-  page.text(x, y + 27, S.SIGNER.title + ', JDF Public Safety', { size: 9, color: MUTE });
-  return y + 32;
+  page.text(x, y + 27, S.SIGNER.title, { size: 9, color: MUTE });
+  page.text(x, y + 39, 'JDF Public Safety', { size: 9, color: MUTE });
+  return y + 44;
 }
 
 /* ---------------------------------------------------------------- the receipt */
