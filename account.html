@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&display=swap">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/portal.css">
-  <link rel="stylesheet" href="css/member-app.css?v=2">
+  <link rel="stylesheet" href="css/member-app.css?v=3">
   <link rel="stylesheet" href="css/calendar.css">
   <!-- seo -->
   <meta name="theme-color" content="#0b1329">
@@ -61,12 +61,13 @@
       <a href="#home" data-route="home">Home</a>
       <a href="#classes" data-route="classes">Classes</a>
       <a href="#giving" data-route="giving">My giving</a>
+      <a href="#ambassador" data-route="ambassador">Ambassador</a>
       <a href="#profile" data-route="profile">Profile</a>
     </nav>
     <div class="m-me">
       <span class="m-name" id="m-name"></span>
       <a href="admin.html" id="m-staff-link" class="m-staff" hidden>Staff back end</a>
-      <a href="index.html">Back to site</a>
+      <a href="index.html" class="m-back">Back to site</a>
       <button type="button" class="m-out" data-signout>Sign out</button>
     </div>
   </header>
@@ -85,7 +86,7 @@
         <div>
           <span class="m-eyebrow">Members and donors</span>
           <h1>Sign in to your JDF account.</h1>
-          <p>Register for classes, see your gifts and receipts, and manage a monthly gift.</p>
+          <p>Register for classes, see your gifts and receipts, manage a monthly gift, and run your ambassador page.</p>
         </div>
       </div>
       <div class="m-gate-main">
@@ -126,8 +127,8 @@
 
     <!-- ============================ THE MEMBER APP ============================ -->
     <div class="m-app" data-view="me" hidden>
-      <!-- Targets for the section links (#home, #classes, #giving, #profile), at the very top so following one never scrolls. -->
-      <span class="m-anchor" id="home"></span><span class="m-anchor" id="classes"></span><span class="m-anchor" id="giving"></span><span class="m-anchor" id="profile"></span>
+      <!-- Targets for the section links (#home, #classes, #giving, #ambassador, #profile), at the very top so following one never scrolls. -->
+      <span class="m-anchor" id="home"></span><span class="m-anchor" id="classes"></span><span class="m-anchor" id="giving"></span><span class="m-anchor" id="ambassador"></span><span class="m-anchor" id="profile"></span>
       <p class="m-demo" id="m-demo" hidden>Demo mode: sample data on this computer only. Nothing here is real and nothing is saved.</p>
 
       <!-- Home -->
@@ -136,6 +137,12 @@
           <h1 id="home-h" tabindex="-1"><span id="m-hello">Welcome</span></h1>
           <p class="m-status" id="m-status"><span class="m-skel w60"></span></p>
         </header>
+        <article class="m-card m-camp" id="m-camp" aria-labelledby="m-camp-h" hidden>
+          <div class="m-camp-head"><h2 id="m-camp-h">Year-end campaign</h2><span class="m-camp-days" id="m-camp-days"></span></div>
+          <p class="m-camp-figs"><b id="m-camp-raised">$0</b> <span id="m-camp-of">raised</span></p>
+          <div class="m-prog" role="progressbar" aria-labelledby="m-camp-h" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="m-camp-bar"><i></i></div>
+          <div class="m-camp-foot" id="m-camp-foot"></div>
+        </article>
         <div class="m-home-grid">
           <article class="m-card m-next" aria-labelledby="m-next-h">
             <h2 id="m-next-h">Next class</h2>
@@ -148,10 +155,11 @@
             <div class="m-give-foot"><a class="m-btn ghost small" href="#giving">Open My giving</a><a class="m-text-link" href="donate.html">Make a gift</a></div>
           </article>
         </div>
-        <nav class="m-card m-quick" aria-label="Shortcuts">
+        <nav class="m-quick" aria-label="Shortcuts">
           <a href="#classes"><b>Register for a class</b><span>Dates, seats and your registrations</span></a>
           <a href="#giving"><b>Receipts</b><span>A receipt for every gift</span></a>
           <a href="#giving" data-jump="g-statement"><b>Year-end statement</b><span>All of a year's gifts on one page</span></a>
+          <a href="#ambassador"><b>Ambassador page</b><span>Your link, your note, your totals</span></a>
           <a href="#profile"><b>Update your details</b><span>Name, phone, email preferences</span></a>
         </nav>
       </section>
@@ -245,6 +253,65 @@
         <p class="m-note">Gifts are matched to the email address on this account, once that address is confirmed. If you gave under a different email address, write to <a href="mailto:info@lajdf.com">info@lajdf.com</a> and we will join the two.</p>
       </section>
 
+
+      <!-- Ambassador (lane campaign, D9). js/portal.js ambassador() fills it from /api/ambassadors (action 'me'). -->
+      <section class="m-view" data-panel="ambassador" id="a-panel" aria-labelledby="a-title" hidden>
+        <header class="m-head">
+          <h1 id="a-title" tabindex="-1">Ambassador</h1>
+          <p>Raise money for the year-end campaign with your own page and link. Every gift through it is counted for you.</p>
+        </header>
+        <p id="a-msg" class="p-msg" role="status" aria-live="polite" style="margin:0 0 18px;"></p>
+        <div class="m-card" id="a-loading"><span class="m-skel w60"></span><span class="m-skel w40"></span></div>
+
+        <!-- Not an ambassador yet: how it works -->
+        <ol class="a-steps" id="a-intro" hidden>
+          <li><b>Apply below</b><span>A display name and a few lines on how JDF made your community safer.</span></li>
+          <li><b>JDF approves it</b><span>Staff check every page before it goes live.</span></li>
+          <li><b>Share your link</b><span>WhatsApp, text or email. You get an email each time someone gives.</span></li>
+        </ol>
+
+        <!-- Pending, paused or not approved -->
+        <div class="m-card a-state" id="a-state" hidden></div>
+
+        <!-- Approved: the link, sharing and totals -->
+        <div id="a-live" hidden>
+          <div class="m-card a-linkcard">
+            <label class="m-figure-label" for="a-link">Your personal link</label>
+            <div class="a-link"><input id="a-link" class="m-input" type="text" readonly><button type="button" class="m-btn" id="a-copy">Copy</button></div>
+            <div class="a-share" aria-label="Share your link">
+              <a class="a-sh a-wa" id="a-wa" href="#" target="_blank" rel="noopener">WhatsApp</a>
+              <a class="a-sh" id="a-sms" href="#">Text</a>
+              <a class="a-sh" id="a-mail" href="#">Email</a>
+              <button type="button" class="a-sh" id="a-native" hidden>More</button>
+            </div>
+            <a class="m-text-link" id="a-preview" href="#" target="_blank" rel="noopener">Preview your page</a>
+          </div>
+          <div class="m-card a-figs" aria-label="Your totals">
+            <div class="a-figrow">
+              <div><span class="m-figure-label">Raised</span><span class="m-figure" id="a-raised">$0</span></div>
+              <div><span class="m-figure-label">Gifts</span><span class="m-figure" id="a-gifts">0</span></div>
+            </div>
+            <div class="m-prog" role="progressbar" aria-label="Progress toward your goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="a-bar"><i></i></div>
+            <p class="a-goal-line" id="a-goal-line"></p>
+          </div>
+        </div>
+
+        <!-- Apply, or edit the page -->
+        <form class="m-card a-form" id="a-form" novalidate hidden>
+          <h2 id="a-form-h">Apply to be an ambassador</h2>
+          <p class="m-kicker" id="a-form-sub">Everything here shows on your public page. Do not include an address or anything private.</p>
+          <div class="m-field"><label for="a-name">Display name</label><input id="a-name" name="display_name" maxlength="80" autocomplete="name" required><small>How you appear on your page and the leaderboard, for example "Dana C." or "The Cohen family".</small></div>
+          <div class="m-field"><label for="a-bio">Why you support JDF</label><textarea id="a-bio" name="bio" rows="5" maxlength="600" class="m-input"></textarea><small><span id="a-bio-count">0</span> of 600 characters. How has JDF made your community safer?</small></div>
+          <div class="m-two">
+            <div class="m-field"><label for="a-goal">Your goal in dollars (optional)</label><input id="a-goal" name="goal_dollars" type="number" min="10" max="1000000" step="1" inputmode="numeric" placeholder="1800"></div>
+            <div class="m-field"><label for="a-photo">Photo link (optional)</label><input id="a-photo" name="photo_url" type="url" inputmode="url" placeholder="https://" maxlength="500"><small>A link to a photo of you, starting with https://. Leave it empty to show your initials.</small></div>
+          </div>
+          <label class="m-check"><input type="checkbox" id="a-board" name="show_on_leaderboard" checked><b>Show me on the public leaderboard</b><span>Your display name, amount raised and number of gifts.</span></label>
+          <button type="submit" class="m-btn" id="a-submit">Send my application</button>
+        </form>
+        <p class="m-note">Questions about the program? Write to <a href="mailto:info@lajdf.com">info@lajdf.com</a>. Donors get their own receipts from JDF. You see a first name only, and nothing when a gift is anonymous.</p>
+      </section>
+
       <!-- Profile -->
       <section class="m-view" data-panel="profile" aria-labelledby="profile-h" hidden>
         <header class="m-head">
@@ -312,15 +379,16 @@
   <nav class="m-tabs" data-shell="in" aria-label="Member sections">
     <a href="#home" data-route="home">Home</a>
     <a href="#classes" data-route="classes">Classes</a>
-    <a href="#giving" data-route="giving">My giving</a>
+    <a href="#giving" data-route="giving">Giving</a>
+    <a href="#ambassador" data-route="ambassador">Ambassador</a>
     <a href="#profile" data-route="profile">Profile</a>
   </nav>
 
   <script src="js/vendor/supabase.js" defer></script>
   <script src="js/config.js" defer></script>
-  <script src="js/member-app.js" defer></script>
+  <script src="js/member-app.js?v=3" defer></script>
   <script src="js/calendar.js" defer></script>
   <script src="js/square-pay.js" defer></script>
-  <script src="js/portal.js?v=2" defer></script>
+  <script src="js/portal.js?v=3" defer></script>
 </body>
 </html>

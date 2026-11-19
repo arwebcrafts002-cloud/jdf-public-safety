@@ -3,8 +3,9 @@
    account.html only. Load after the Supabase client and js/config.js,
    and BEFORE js/portal.js.
 
-   - Switches between the four sections (Home, Classes, My giving,
-     Profile) by the address hash: #home, #classes, #giving, #profile.
+   - Switches between the five sections (Home, Classes, My giving,
+     Ambassador, Profile) by the address hash: #home, #classes,
+     #giving, #ambassador, #profile.
      Every section has its own link, and Back works. trainings.html
      forwards to #classes.
    - Draws Home from what js/portal.js reports (profile, classes,
@@ -15,14 +16,15 @@
      the Supabase client and the /api calls for in-memory sample data.
      On any other host the flag is ignored. Variants: &as=pending (an
      account waiting for approval, no gifts), &signed=out (sign-in
-     screen first).
+     screen first), &amb=none|pending|approved|paused (the Ambassador
+     section's states; default approved, or none with as=pending).
    ============================================================ */
 (function () {
   'use strict';
 
   var doc = document, body = doc.body;
-  var ROUTES = ['home', 'classes', 'giving', 'profile'];
-  var TITLES = { home: 'Home', classes: 'Classes', giving: 'My giving', profile: 'Profile' };
+  var ROUTES = ['home', 'classes', 'giving', 'ambassador', 'profile'];
+  var TITLES = { home: 'Home', classes: 'Classes', giving: 'My giving', ambassador: 'Ambassador', profile: 'Profile' };
   var TZ = 'America/Los_Angeles';
   var $ = function (s, c) { return (c || doc).querySelector(s); };
   var $$ = function (s, c) { return Array.prototype.slice.call((c || doc).querySelectorAll(s)); };
@@ -41,7 +43,7 @@
 
   /* ---------------- sections -------------------------------- */
   var entered = false;
-  var state = { email: '', profile: null, classes: null, giving: null };
+  var state = { email: '', profile: null, classes: null, giving: null, campaign: null, ambassador: null };
 
   function hashRoute() { var h = String(location.hash || '').replace(/^#/, ''); return ROUTES.indexOf(h) >= 0 ? h : null; }
   function goParam() { var m = /[?&]go=([a-z]+)/.exec(location.search); return m && ROUTES.indexOf(m[1]) >= 0 ? m[1] : null; }
@@ -87,7 +89,7 @@
     render();
   }
 
-  /** portal.js reports what it loaded: 'profile', 'classes' or 'giving'. */
+  /** portal.js reports what it loaded: 'profile', 'classes', 'giving', 'campaign' or 'ambassador'. */
   function update(kind, data) {
     state[kind] = data;
     if (entered) render();
@@ -106,6 +108,30 @@
     renderStatus(p);
     renderNext(state.classes);
     renderGive(state.giving);
+    renderCampaign(state.campaign, state.ambassador);
+  }
+
+  /* Lane campaign: the year-end campaign on Home, with the member's own ambassador totals when they have a page. */
+  function renderCampaign(c, a) {
+    var box = $('#m-camp');
+    if (!box) return;
+    if (!c) { box.hidden = true; return; }
+    box.hidden = false;
+    var goal = Number(c.goal_cents) || 0, pct = goal ? Math.min(100, c.raised_cents * 100 / goal) : 0;
+    $('#m-camp-raised').textContent = usd(c.raised_cents);
+    $('#m-camp-of').textContent = 'raised of ' + usd(goal) + ' goal';
+    $('#m-camp-days').textContent = c.days_left > 0 ? c.days_left + (c.days_left === 1 ? ' day left' : ' days left') : 'Ended';
+    var bar = $('#m-camp-bar');
+    bar.setAttribute('aria-valuenow', String(Math.floor(pct)));
+    bar.querySelector('i').style.width = (pct > 0 ? Math.max(pct, 1.5) : 0) + '%';
+    var foot = $('#m-camp-foot');
+    if (a && a.status === 'approved') {
+      foot.innerHTML = '<p><b>' + esc(usd(a.raised_cents)) + '</b> through your link, ' + esc(a.gifts) + (a.gifts === 1 ? ' gift' : ' gifts') + '.</p><a class="m-btn small" href="#ambassador">Share your link</a>';
+    } else if (a && a.status === 'pending') {
+      foot.innerHTML = '<p>Your ambassador application is waiting for approval.</p><a class="m-text-link" href="#ambassador">See it</a>';
+    } else {
+      foot.innerHTML = '<p>Raise money with your own page and link.</p><a class="m-btn small ghost" href="#ambassador">Become an ambassador</a>';
+    }
   }
 
   function renderStatus(p) {
@@ -159,12 +185,12 @@
   // Everything below runs only in demo mode on localhost. Sample data, clearly marked on screen.
   function installDemo() {
     var q = new URLSearchParams(location.search);
-    var fake = makeFake({ as: q.get('as') || 'approved', signedIn: q.get('signed') !== 'out', now: Date.now() });
+    var fake = makeFake({ as: q.get('as') || 'approved', amb: q.get('amb') || '', signedIn: q.get('signed') !== 'out', now: Date.now() });
     window.supabase = { createClient: function () { return fake.client; } };
     var realFetch = window.fetch ? window.fetch.bind(window) : null;
     window.fetch = function (url, opts) {
       var u = String(url);
-      if (/^\/api\//.test(u)) return fake.api(u, opts).then(function (o) { return new Response(JSON.stringify(o.body), { status: o.status, headers: { 'Content-Type': 'application/json' } }); });
+      if (/^\/api\//.test(u)) return fake.api(u, opts || {}).then(function (o) { return new Response(JSON.stringify(o.body), { status: o.status, headers: { 'Content-Type': 'application/json' } }); });
       return realFetch(url, opts);
     };
   }
@@ -204,13 +230,13 @@
     };
     // s6 (a draft) and s7 (scheduled to post in five days) exist only for staff: like db/calendar.sql, members never get them.
     var sessions = [
-      { id: 's1', track: 'women', title: null, start: laAt(1, 18, 30), mins: 90, capacity: 12, others: 8, area: 'Pico-Robertson', aud: 'women', cat: 'self-defense' },
-      { id: 's2', track: 'awareness', title: null, start: laAt(5, 10, 0), mins: 120, capacity: 16, others: 16, area: 'Beverlywood', aud: 'everyone', cat: 'situational-awareness' },
-      { id: 's3', track: 'adults', title: null, start: laAt(8, 18, 30), mins: 90, capacity: 12, others: 7, area: 'Pico-Robertson', aud: 'everyone', cat: 'self-defense' },
+      { id: 's1', track: 'women', title: null, start: laAt(1, 18, 30), mins: 90, capacity: 12, others: 8, area: 'West Los Angeles', aud: 'women', cat: 'self-defense' },
+      { id: 's2', track: 'awareness', title: null, start: laAt(5, 10, 0), mins: 120, capacity: 16, others: 16, area: 'Los Angeles', aud: 'everyone', cat: 'situational-awareness' },
+      { id: 's3', track: 'adults', title: null, start: laAt(8, 18, 30), mins: 90, capacity: 12, others: 7, area: 'West Los Angeles', aud: 'everyone', cat: 'self-defense' },
       { id: 's4', track: 'firearms', title: null, start: laAt(12, 10, 0), mins: 120, capacity: 8, others: 2, area: '', aud: 'everyone', cat: 'firearms-safety' },
-      { id: 's5', track: 'kids', title: null, start: laAt(15, 16, 0), mins: 60, capacity: 10, others: 4, area: 'Beverlywood', aud: 'kids', cat: 'self-defense' },
-      { id: 's6', track: 'awareness', title: 'Neighborhood safety night', start: laAt(9, 19, 0), mins: 90, capacity: 40, others: 0, area: 'Pico-Robertson', aud: 'everyone', cat: 'community-event', status: 'draft' },
-      { id: 's7', track: 'kids', title: 'Teen martial arts', start: laAt(19, 16, 0), mins: 60, capacity: 12, others: 0, area: 'Beverlywood', aud: 'teens', cat: 'martial-arts', publish: now + 5 * D },
+      { id: 's5', track: 'kids', title: null, start: laAt(15, 16, 0), mins: 60, capacity: 10, others: 4, area: 'Los Angeles', aud: 'kids', cat: 'self-defense' },
+      { id: 's6', track: 'awareness', title: 'Neighborhood safety night', start: laAt(9, 19, 0), mins: 90, capacity: 40, others: 0, area: 'West Los Angeles', aud: 'everyone', cat: 'community-event', status: 'draft' },
+      { id: 's7', track: 'kids', title: 'Teen martial arts', start: laAt(19, 16, 0), mins: 60, capacity: 12, others: 0, area: 'Los Angeles', aud: 'teens', cat: 'martial-arts', publish: now + 5 * D },
     ].map(function (s) {
       return { id: s.id, title: s.title, starts_at: iso(s.start), ends_at: iso(s.start + s.mins * 60000), capacity: s.capacity, price_cents: 0, area: s.area || null,
         status: s.status || 'scheduled', reveal_at: iso(s.start - REVEAL_H * H), training_tracks: tracks[s.track], _others: s.others,
@@ -299,6 +325,13 @@
     var prefs = { newsletter: !pending, alerts: false };
     var cards = [{ id: 'ccof:demo-visa', brand: 'Visa', last4: '4242', exp_month: 12, exp_year: 2028, expired: false }];   // the monthly gift's card (sample)
     var nextBill = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(laAt(18, 9, 0)));
+    // Lane campaign: the member's ambassador page in the demo. &amb=none|pending|approved|paused.
+    var ambState = o.amb || (pending ? 'none' : 'approved');
+    var amb = ambState === 'none' ? null : {
+      slug: 'dana-cohen', display_name: 'Dana Cohen', bio: 'Our street had three car break-ins in a month. Since JDF patrols started coming by at night, my kids walk home without me worrying. Help me keep them on the street.',
+      photo_url: null, goal_cents: 500000, status: ambState, show_on_leaderboard: true, raised_cents: ambState === 'pending' ? 0 : 126000, gifts: ambState === 'pending' ? 0 : 7,
+      last_gift_at: ambState === 'pending' ? null : iso(now - 2 * H), link: 'https://www.lajdf.com/give?a=dana-cohen', created_at: iso(now - 6 * D), approved_at: ambState === 'pending' ? null : iso(now - 5 * D),
+    };
 
     function summary() {
       var y = laYear(now), sum = function (a) { return a.reduce(function (s, g) { return s + g.net_cents; }, 0); };
@@ -367,6 +400,35 @@
         return ok({ newsletter: prefs.newsletter, alerts: prefs.alerts, phone_on_file: !!profile.phone });
       }
       if (url.indexOf('/api/training-notify') === 0) return ok({});
+      if (url.indexOf('/api/ambassadors') === 0) {   // lane campaign: the campaign and this member's ambassador page
+        var campaign = { slug: 'year-end-2026', title: 'Year-end campaign 2026', goal_cents: 25000000, raised_cents: 4210000, gifts: 96, donors: 88, percent: 16,
+          ends_at: '2027-01-01T07:59:59.000Z', days_left: Math.max(0, Math.ceil((Date.parse('2027-01-01T07:59:59Z') - now) / D)), active: true, open: true };
+        if (!opts.method || opts.method === 'GET') return P({ status: 200, body: { ok: true, campaign: campaign, leaderboard: [], ambassador: null } });
+        if (b.action === 'me') return ok({ ambassador: amb ? JSON.parse(JSON.stringify(amb)) : null, campaign: { title: campaign.title, goal_cents: campaign.goal_cents, ends_at: campaign.ends_at, days_left: campaign.days_left } });
+        var clean = function () {
+          var name = String(b.display_name || '').trim();
+          if (b.display_name !== undefined && name.length < 2) return 'invalid_fields';
+          if (String(b.bio || '').length > 600) return 'invalid_fields';
+          if (b.photo_url && !/^https:\/\//.test(b.photo_url)) return 'invalid_fields';
+          return '';
+        };
+        if (b.action === 'apply') {
+          if (amb && amb.status !== 'pending') return no(409, 'exists');
+          var bad = clean(); if (bad) return P({ status: 422, body: { ok: false, error: bad } });
+          amb = { slug: String(b.display_name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'friend', display_name: String(b.display_name).trim(), bio: b.bio || '', photo_url: b.photo_url || null,
+            goal_cents: b.goal_dollars ? Number(b.goal_dollars) * 100 : null, status: 'pending', show_on_leaderboard: b.show_on_leaderboard !== false, raised_cents: 0, gifts: 0, last_gift_at: null };
+          amb.link = 'https://www.lajdf.com/give?a=' + amb.slug;
+          return ok({ ambassador: JSON.parse(JSON.stringify(amb)), created: true });
+        }
+        if (b.action === 'update') {
+          if (!amb) return no(404, 'not_found');
+          var bad2 = clean(); if (bad2) return P({ status: 422, body: { ok: false, error: bad2 } });
+          ['display_name', 'bio', 'photo_url', 'show_on_leaderboard'].forEach(function (k) { if (b[k] !== undefined) amb[k] = b[k]; });
+          if (b.goal_dollars !== undefined) amb.goal_cents = b.goal_dollars ? Number(b.goal_dollars) * 100 : null;
+          return ok({ ambassador: JSON.parse(JSON.stringify(amb)) });
+        }
+        return no(400, 'unknown_action');
+      }
       return no(404, 'not_found');
     }
 
