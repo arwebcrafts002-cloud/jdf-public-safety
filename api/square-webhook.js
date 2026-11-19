@@ -345,9 +345,10 @@ async function linkDonation(donation, payment) {
     if (intent) patch.source = 'hosted';
   }
   if (intent) {
-    const donors = await sb('POST', 'donors?on_conflict=email',
-      { email: intent.email, first_name: intent.first_name, last_name: intent.last_name, phone: intent.phone, sms_consent: intent.sms_consent },
-      'resolution=merge-duplicates,return=representation');
+    // Lane dedupe: match an existing donor (email or merged address, Square customer, phone + name) before creating one.
+    const donor = await require('./_lib/donor-match.js').ensureDonor(sb,
+      { email: intent.email, first_name: intent.first_name, last_name: intent.last_name, phone: intent.phone, sms_consent: intent.sms_consent }, payment.customer_id);
+    const donors = donor ? [donor] : [];
     Object.assign(patch, {
       donor_id: donors[0] && donors[0].id, frequency: intent.frequency === 'monthly' ? 'monthly' : 'once', fund: intent.fund || 'general',
       donor_email: donation.donor_email || intent.email,

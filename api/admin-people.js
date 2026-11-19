@@ -33,6 +33,7 @@
  *   reveal.get / reveal.set { hours }  the class address reveal window (training_settings, default 48)
  *   duplicates.list { email?, limit? }  possible duplicates for staff to check: the same normalized name, the same
  *                phone or one Square customer id under two emails (lane AE, findDuplicates). Never merges anything.
+ *   people.duplicates / people.merge { keep, merge } / people.merge_certain  duplicate donor records and the donor merge (lane dedupe).
  *
  * Never logged: names, emails, notes, message text. Staff actions are written to staff_audit (db/admin.sql)
  * without addresses or note text.
@@ -696,11 +697,100 @@ async function duplicatesList(ctx, b) {
   return { pairs: pairs.slice(0, limit), total: pairs.length, strong: pairs.filter((p) => p.strength === 'strong').length };
 }
 
+
+/* ------------------------------------------------------------------ Lane dedupe: duplicate donors and the donor merge
+ *   people.duplicates     groups of donor records that are probably one person (certain / high / possible), each with
+ *                         the suggested record to keep. Read only.
+ *   people.merge          { keep, merge }  donor ids (or emails): the second record is folded into the first, in one
+ *                         database transaction (db/dedupe.sql merge_donors). Refuses a record merged into itself.
+ *   people.merge_certain  every group the server is CERTAIN about (same email, same Square customer): staff pressed
+ *                         "Merge all certain duplicates". Phone and same-name groups are never merged here.
+ * Each merge is audited with both donor ids and both emails.
+ */
+const DD = require('./_lib/dedupe.js');
+const DM = require('./_lib/donor-match.js');
+const MERGE_CERTAIN_MAX = 100;
+
+async function dedupeLoad(ctx) {
+  const [donors, people, merges] = await Promise.all([
+    ctx.db.restAll('donors?select=id,email,first_name,last_name,phone,square_customer_id,alternate_emails,alternate_phones,created_at&order=created_at', 100000)
+      .catch((e) => { if (e && (e.code === '42703' || e.code === 'PGRST204')) return dupDonors(ctx); throw e; }),
+    ctx.db.restAll('people?select=email,gifts,lifetime_cents,last_gift_at,member_status,profile_id&order=email', 100000),
+    ctx.db.restAll('people_merges?select=from_email,into_email&order=from_email', 100000).catch(() => []),
+  ]);
+  return { donors, people, merges };
+}
+
+async function peopleDuplicates(ctx, b) {
+  const groups = DD.findGroups(await dedupeLoad(ctx));
+  return { groups, total: groups.length, certain: groups.filter((g) => g.confidence === 'certain').length };
+}
+
+/** A donor id or an email -> the donor row (matched like a new gift is: email, then a merged address), or null. */
+async function donorRef(ctx, v) {
+  const s = String(v == null ? '' : v).trim();
+  if (DD.UUID.test(s)) return (await ctx.db.rest('donors?select=id,email&id=eq.' + s + '&limit=1'))[0] || null;
+  const e = normEmail(s);
+  if (!e) throw new Refuse(400, 'bad_id');
+  const sb = (method, path, body, prefer) => ctx.db.rest(path, { method, body, prefer });
+  return DM.findDonor(sb, { email: e });
+}
+
+async function doMerge(ctx, keepRow, dropRow) {
+  let out;
+  try { out = await DD.mergeDonors(ctx, keepRow.id, dropRow.id); } catch (e) {
+    if (e && e.refuse) throw new Refuse(e.status || 400, e.refuse);
+    throw e;
+  }
+  await audit(ctx, 'people.donor_merge', keepRow.id, { keep_id: keepRow.id, merge_id: dropRow.id, keep_email: keepRow.email, merge_email: dropRow.email, moved: (out && out.moved) || {} });
+  return out;
+}
+
+async function peopleMerge(ctx, b) {
+  const keepRef = String(b.keep == null ? '' : b.keep).trim(), dropRef = String(b.merge == null ? '' : b.merge).trim();
+  if (!keepRef || !dropRef) throw new Refuse(400, 'bad_id');
+  if (keepRef.toLowerCase() === dropRef.toLowerCase()) throw new Refuse(400, 'same_donor');
+  const [keep, drop] = await Promise.all([donorRef(ctx, keepRef), donorRef(ctx, dropRef)]);
+  if (!keep || !drop) {
+    // One of them has no donor record (a member, a subscriber): join the two addresses as one person instead.
+    const into = normEmail(keep ? keep.email : keepRef), from = normEmail(drop ? drop.email : dropRef);
+    if (!from || !into) throw new Refuse(404, 'not_found');
+    if (from === into) throw new Refuse(400, 'same_donor');
+    const out = await merge(ctx, { from, into });
+    return { merged: true, kind: 'alias', email: out.email };
+  }
+  if (keep.id === drop.id) throw new Refuse(400, 'same_donor');
+  const out = await doMerge(ctx, keep, drop);
+  return { merged: true, kind: 'donor', keep: keep.id, merge: drop.id, moved: (out && out.moved) || {}, alternate_emails: (out && out.alternate_emails) || [] };
+}
+
+async function peopleMergeCertain(ctx, b) {
+  let groups = DD.findGroups(await dedupeLoad(ctx)).filter((g) => g.confidence === 'certain');
+  let merged = 0, failed = 0;
+  const gone = new Set();
+  outer: for (const g of groups) {
+    const keep = g.members.find((m) => m.id === g.keep) || g.members[0];
+    for (const m of g.members) {
+      if (m.id === keep.id || gone.has(m.id) || gone.has(keep.id)) continue;
+      if (merged >= MERGE_CERTAIN_MAX) break outer;
+      try { await doMerge(ctx, { id: keep.id, email: keep.email }, { id: m.id, email: m.email }); merged++; gone.add(m.id); } catch (e) {
+        if (e instanceof Refuse && e.code === 'function_missing') throw e;
+        failed++;
+      }
+    }
+  }
+  await audit(ctx, 'people.donor_merge_certain', null, { merged, failed });
+  return { merged, failed, more: merged >= MERGE_CERTAIN_MAX };
+}
+
 const ACTIONS = {
   list, get, emails: emailsList, 'email.get': emailGet, 'tag.add': tagAdd, 'tag.remove': tagRemove, 'tags.bulk': tagsBulk, 'tags.list': tagsList, 'note.save': noteSave, merge, unmerge,
   'reveal.get': revealGet, 'reveal.set': revealSet,
 };
 ACTIONS['duplicates.list'] = duplicatesList;   // lane AE
+ACTIONS['people.duplicates'] = peopleDuplicates;   // lane dedupe
+ACTIONS['people.merge'] = peopleMerge;
+ACTIONS['people.merge_certain'] = peopleMergeCertain;
 
 async function handler(req, res, opts) {
   res.setHeader('Cache-Control', 'no-store');

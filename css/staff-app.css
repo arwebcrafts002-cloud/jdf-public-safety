@@ -480,3 +480,23 @@ dialog.dlg::backdrop { background: rgba(11, 19, 41, .55); }
   .toolbar > .quick .btn { width: 100%; padding: 0 8px; }
   .toolbar input[type="date"] { min-width: 0; }
 }
+
+/* ---------- duplicate records and the donor merge (lane dedupe) ---------- */
+.dup-all { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 14px 4px; }
+.dup-grp { border-top: 1px solid var(--line); margin-top: 10px; }
+.dup-grp-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 10px 14px 0; font-weight: 600; }
+.dup-grp-f { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 14px 12px; }
+dialog.dup-dlg { width: min(720px, calc(100vw - 24px)); }
+.dup-cmp td { vertical-align: top; width: 50%; padding: 10px 12px; }
+.dup-keep { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); margin-bottom: 6px; cursor: pointer; }
+.dup-who { font-size: 15px; margin-bottom: 4px; overflow-wrap: anywhere; }
+.dup-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 10px; margin: 0; font-size: 13.5px; }
+.dup-facts dt { color: var(--ink-2); }
+.dup-facts dd { margin: 0; overflow-wrap: anywhere; }
+.dup-facts .sub { display: block; color: var(--muted); font-size: 12.5px; }
+.pf-mw { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.pf-mw input[type="search"] { width: 100%; max-width: 360px; }
+.pf-mw-l { list-style: none; margin: 8px 0 0; padding: 0; }
+.pf-mw-l li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.pf-mw-l .sub { display: block; color: var(--muted); font-size: 12.5px; }
+@media (max-width: 560px) { .dup-cmp, .dup-cmp tbody, .dup-cmp tr, .dup-cmp td { display: block; width: 100%; } }
