@@ -154,7 +154,7 @@
     subscribers: ['people', '', { tag: 'Newsletter' }], donors: ['people', '', { tag: 'Donor' }], founders: ['donations', 'founders', {}],
     statements: ['donations', 'statements', {}], square: ['settings', 'square', {}],
   };
-  var ROUTES = ['dashboard', 'people', 'donations', 'classes', 'approvals', 'messages', 'email', 'gallery', 'settings'];
+  var ROUTES = ['dashboard', 'people', 'donations', 'merch', 'classes', 'approvals', 'messages', 'email', 'gallery', 'settings'];
   function parseHash(hash) {
     var h = String(hash || '').replace(/^#/, '');
     var qi = h.indexOf('?'), path = qi < 0 ? h : h.slice(0, qi), qs = qi < 0 ? '' : h.slice(qi + 1);
@@ -500,7 +500,7 @@
   }
   function refreshBadges() { return loadStats(true).catch(function () {}); }
 
-  var TITLES = { dashboard: 'Dashboard', people: 'People', donations: 'Donations', classes: 'Classes', approvals: 'Approvals', messages: 'Messages', email: 'Email', gallery: 'Photos and press', settings: 'Settings' };
+  var TITLES = { dashboard: 'Dashboard', people: 'People', donations: 'Donations', merch: 'Merch', classes: 'Classes', approvals: 'Approvals', messages: 'Messages', email: 'Email', gallery: 'Photos and press', settings: 'Settings' };
   function route() {
     var p = parseHash(location.hash);
     cur = p;

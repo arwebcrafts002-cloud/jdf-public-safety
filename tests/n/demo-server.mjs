@@ -54,6 +54,24 @@ async function seed(now) {
       .map((l) => ({ slug: l[0], name: l[1], min_cents: l[2], items: 'Sticker and thank-you card', shirt: false, sort: l[3], active: true })),
     donation_settings: [{ id: true, founder_min_cents: 360000, hosted_checkout_url: 'https://checkout.square.site/merchant/DEMO/checkout/EXAMPLE' }],
     staff_audit: [],
+    // Lane preorder: invented merch pre-orders for the staff Merch screen. Sample prices, example.org buyers.
+    merch_items: [['hat', 'Supporter hat', 'Navy, structured, gold button and brim piping.', 3000, true, []], ['shirt', 'Supporter shirt', 'Navy tee with gold trim.', 2500, true, ['S', 'M', 'L', 'XL', '2XL']],
+      ['sticker', 'Supporter sticker', 'Die-cut vinyl for a window, laptop or car.', 500, false, []], ['patches', 'Supporter patch set', 'Embroidered patches with the JDF shield.', null, false, []]]
+      .map((m, i) => ({ slug: m[0], name: m[1], description: m[2], price_cents: m[3], preorder_open: m[4], has_sizes: m[5].length > 0, sizes: m[5], sort: (i + 1) * 10, active: true })),
+    merch_settings: [{ id: true, merch_tax_rate_bps: 0, merch_shipping_cents: 600 }],
+    merch_orders: [
+      [1, 'paid', 0, [['hat', 'Supporter hat', null, 1, 3000], ['shirt', 'Supporter shirt', 'L', 2, 2500]]], [2, 'paid', 3, [['shirt', 'Supporter shirt', 'M', 1, 2500]]],
+      [4, 'fulfilled', 8, [['hat', 'Supporter hat', null, 2, 3000]]], [6, 'paid', 11, [['shirt', 'Supporter shirt', 'XL', 1, 2500], ['shirt', 'Supporter shirt', 'S', 1, 2500]]],
+      [9, 'cancelled', 14, [['hat', 'Supporter hat', null, 1, 3000]]], [12, 'refunded', 17, [['shirt', 'Supporter shirt', '2XL', 1, 2500]]], [0, 'pending', 20, [['hat', 'Supporter hat', null, 1, 3000]]],
+    ].map(([days, status, d, lines], i) => {
+      const who = D.donors[d], sub = lines.reduce((s, l) => s + l[3] * l[4], 0), at = D.iso(D.daysAgo(days));
+      return { id: ((i + 3) * 0x1f3a5b7).toString(16).padStart(8, '0').slice(-8) + '-0000-4000-8000-' + String(i + 1).padStart(12, '0'), created_at: at, updated_at: at, status, buyer_name: who.first_name + ' ' + who.last_name, email: who.email, phone: who.phone || null,
+        ship_address1: (100 + i * 7) + ' Example Street', ship_address2: null, ship_city: 'Los Angeles', ship_state: 'CA', ship_postal: '90035', ship_country: 'US',
+        items: lines.map((l) => ({ slug: l[0], name: l[1], size: l[2], qty: l[3], unit_cents: l[4] })), subtotal_cents: sub, shipping_cents: 600, tax_cents: 0, tax_rate_bps: 0, total_cents: sub + 600, currency: 'USD',
+        square_payment_id: status === 'pending' ? null : 'demo-merch-' + (i + 1), idempotency_key: 'bbbbbbbb-0000-4000-8000-' + String(i + 1).padStart(12, '0'), profile_id: null, notes: i === 1 ? 'Asked to hold shipping until January.' : null,
+        paid_at: status === 'pending' ? null : at, fulfilled_at: status === 'fulfilled' ? D.iso(D.daysAgo(1)) : null, cancelled_at: status === 'cancelled' ? at : null,
+        refunded_cents: status === 'refunded' ? sub + 600 : 0, refunded_at: status === 'refunded' ? at : null, confirmation_sent_at: status === 'pending' ? null : at };
+    }),
   });
   tools.addUser('demo', { id: D.staffId, email: 'staff.demo@example.org', email_confirmed_at: now.toISOString(), last_sign_in_at: now.toISOString() });
   const second = D.profiles.find((p) => p.email === 'second.staff@example.org');

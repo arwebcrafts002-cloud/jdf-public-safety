@@ -1213,6 +1213,10 @@ const ACTIONS = {
   'staff.remove': staffRemove,
 };
 
+// Lane preorder: the staff Merch screen (orders, mark shipped, cancel, prices, tax and shipping). The actions live in
+// api/_lib/merch.js and use this file's own staff check, audit log, CSV and paging helpers.
+Object.assign(ACTIONS, require('./_lib/merch.js').adminActions({ Refuse, audit, csvReply, pageOf, wantsPage, dateRange, inRange, matches, UUID: T.UUID }));
+
 async function handler(req, res, opts) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');

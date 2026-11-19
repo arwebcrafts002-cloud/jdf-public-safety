@@ -13,6 +13,7 @@ const ok = (c, name) => { if (c) pass++; else { fail++; console.log('FAIL: ' + n
 const eq = (a, b, name) => ok(JSON.stringify(a) === JSON.stringify(b), name + ' (got ' + JSON.stringify(a) + ')');
 
 const SAMPLE = {
+  order_ref: 'M-4F2A91C7', order_date: 'November 19, 2026', subtotal: '$70.00', shipping: '$6.00', tax: '', total: '$76.00', ship_to: 'Sample Buyer, 123 Example Street, Los Angeles, CA 90035',   // merch pre-order confirmation (sample prices)
   receipt_url: 'https://www.lajdf.com/api/receipt?t=dSAMPLE',
   tax_statement: 'Sample tax statement.',
   fee_note: 'Includes $0.88 to cover processing',

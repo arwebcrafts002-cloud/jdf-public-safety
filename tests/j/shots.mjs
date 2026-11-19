@@ -57,6 +57,7 @@ const jobs = [];
 for (const name of Object.keys(T.templates).sort()) {
   let data = Object.assign({ body_html: E.markdownToHtml('Hello **there**.') }, SAMPLE);
   if (name === 'annual-giving-statement') data = Object.assign({}, SAMPLE, st.data);
+  if (name === 'merch-order-confirmation') data.body_html = require('../../api/_lib/merch.js').itemsHtml([{ name: 'Supporter hat', size: null, qty: 1, unit_cents: 3000 }, { name: 'Supporter shirt', size: 'L', qty: 2, unit_cents: 2000 }]);   // sample items and prices
   jobs.push({ file: name, template: name, data });
 }
 jobs.push({ file: 'donation-receipt-founder', template: 'donation-receipt', data: FOUNDER });
