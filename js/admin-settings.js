@@ -167,7 +167,7 @@
       <section class="panel"><h2>Founders seats from past giving</h2><div class="panel-b">
         <p class="small muted">Importing never hands out a Founders seat. This shows who would qualify from imported gifts (a one-time gift at the founder minimum, or monthly gifts on one subscription that add up to it). Assigning is a separate step that only runs after you confirm.</p>
         <div class="row"><button class="btn primary" type="button" id="fs-preview">Show who would qualify</button></div><pre class="out" id="fs-out" hidden></pre>
-        <label class="check" id="fs-confirm-wrap" hidden style="margin-top:12px;"><input type="checkbox" id="fs-confirm"><span>I have checked this list with David or Brandon and want these seats assigned now, oldest gift first.</span></label>
+        <label class="check" id="fs-confirm-wrap" hidden style="margin-top:12px;"><input type="checkbox" id="fs-confirm"><span>I have checked this list with JDF leadership and want these seats assigned now, oldest gift first.</span></label>
         <div class="row"><button class="btn" type="button" id="fs-assign" hidden disabled>Assign these seats</button></div></div></section>`);
     var sqMsg = $('#sq-msg'), sqOut = $('#sq-out');
     $('#sq-form').elements.namedItem('until').value = u.laToday();

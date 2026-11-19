@@ -70,7 +70,7 @@
           <label class="f">Who it is for<select name="audience">${AUDS.map(function (a) { return html`<option value="${a[0]}">${a[1]}</option>`; })}</select></label>
           <label class="f">Type<select name="category">${CATS.map(function (c) { return html`<option value="${c[0]}">${c[1]}</option>`; })}</select></label>
           <label class="f">Publish at (Los Angeles time)<input name="publish_at" type="datetime-local"><span style="font-weight:400">Empty: members see it as soon as it is saved as Scheduled.</span></label>
-          <label class="f full">Area shown to every approved member (never an address)<input name="area" type="text" maxlength="80" placeholder="Pico-Robertson"></label>
+          <label class="f full">Area shown to every approved member (never an address)<input name="area" type="text" maxlength="80" placeholder="West Los Angeles"></label>
           <fieldset class="full private"><legend>Private location</legend>
             <p class="small muted" style="margin-bottom:8px;">Only members with a confirmed seat see this, starting ${revealHours()} hours before class. It is never in a staff alert or a change email.</p>
             <div class="form-grid" style="padding:0">
