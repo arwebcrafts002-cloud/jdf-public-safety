@@ -2,25 +2,25 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Give before December 31 | JDF Public Safety</title>
-  <meta name="description" content="Your tax-deductible year-end gift funds armed patrol, K-9 and 24/7 dispatch in Pico-Robertson and Beverlywood. Give before December 31.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Year-end campaign: $250,000 by December 31 | JDF Public Safety</title>
+  <meta name="description" content="Help JDF Public Safety raise $250,000 by December 31. Your tax-deductible gift keeps trained, armed patrol and 24/7 dispatch on the street for our whole community in Los Angeles.">
   <meta name="robots" content="index, follow">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&display=swap">
-  <link rel="stylesheet" href="css/give.css?v=2">
+  <link rel="stylesheet" href="css/give.css?v=3">
   <!-- seo -->
   <link rel="canonical" href="https://www.lajdf.com/give">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="JDF Public Safety">
-  <meta property="og:title" content="Give before December 31 | JDF Public Safety">
-  <meta property="og:description" content="Your tax-deductible year-end gift funds armed patrol, K-9 and 24/7 dispatch in Pico-Robertson and Beverlywood.">
+  <meta property="og:title" content="$250,000 by December 31 | JDF Public Safety">
+  <meta property="og:description" content="Keep trained, armed patrol and 24/7 dispatch on the street for our whole community. Give before December 31.">
   <meta property="og:url" content="https://www.lajdf.com/give">
   <meta property="og:image" content="https://www.lajdf.com/images/og-share.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Give before December 31 | JDF Public Safety">
-  <meta name="twitter:description" content="Your tax-deductible year-end gift funds armed patrol, K-9 and 24/7 dispatch in Pico-Robertson and Beverlywood.">
+  <meta name="twitter:title" content="$250,000 by December 31 | JDF Public Safety">
+  <meta name="twitter:description" content="Keep trained, armed patrol and 24/7 dispatch on the street for our whole community. Give before December 31.">
   <meta name="twitter:image" content="https://www.lajdf.com/images/og-share.jpg">
   <meta name="theme-color" content="#0b1329">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
@@ -29,6 +29,9 @@
   <link rel="manifest" href="/site.webmanifest">
   <!-- /seo -->
 </head>
+<!-- The year-end campaign page (D8) and every ambassador's personal page (D9): give.html?a=<slug> shows that
+     ambassador's card first and credits gifts made from here to them. Live figures come from GET /api/ambassadors;
+     without it the page still works and simply shows the goal and the date. -->
 <body class="g-page">
 
   <a class="g-skip" href="#main">Skip to content</a>
@@ -39,212 +42,147 @@
         <img src="images/icon-shield.png" alt="" width="44" height="44" decoding="async">
         <span>JDF Public Safety</span>
       </a>
-      <a href="donate.html?amount=180" class="g-btn g-btn-sm">Give now</a>
+      <a href="donate.html?amount=180" class="g-btn g-btn-sm" data-give>Give now</a>
     </div>
   </header>
 
   <main id="main">
 
-    <!-- 1. HOOK -->
-    <section class="g-hero" aria-labelledby="g-h1">
-      <div class="g-hero-text">
-        <p class="g-kicker">Year-end giving, 2026</p>
-        <h1 id="g-h1">Before the year ends, put a patrol unit <em>on the street.</em></h1>
-        <p class="g-lede">Your tax-deductible gift by December 31 funds armed patrol, K-9 and 24/7 dispatch in Pico-Robertson and Beverlywood.</p>
-        <div class="g-hero-cta" id="g-hero-cta">
-          <a href="donate.html?amount=180" class="g-btn">Give now</a>
-          <a href="#levels" class="g-textlink">See what a gift does</a>
+    <!-- Ambassador card: filled by js/give.js only for an APPROVED ambassador's link -->
+    <section class="g-amb" id="g-amb" aria-labelledby="g-amb-name" hidden>
+      <div class="g-wrap g-amb-in">
+        <div class="g-amb-face" id="g-amb-face" aria-hidden="true"></div>
+        <div class="g-amb-body">
+          <p class="g-amb-kicker">Ambassador for JDF Public Safety</p>
+          <h2 class="g-amb-name" id="g-amb-name"></h2>
+          <p class="g-amb-bio" id="g-amb-bio" hidden></p>
+          <button type="button" class="g-amb-more" id="g-amb-more" hidden aria-expanded="false" aria-controls="g-amb-bio">Read more</button>
+          <div class="g-amb-meter" id="g-amb-meter">
+            <p class="g-amb-figs"><b id="g-amb-raised">$0</b> <span id="g-amb-of"></span></p>
+            <div class="g-bar g-bar-sm" role="progressbar" aria-labelledby="g-amb-name" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="g-amb-bar"><i></i></div>
+            <p class="g-amb-gifts" id="g-amb-gifts"></p>
+          </div>
         </div>
       </div>
-      <figure class="g-hero-photo">
-        <img src="images/home-hero-city-team.jpg" alt="Two JDF Public Safety responders standing beside a marked patrol vehicle on a neighborhood street" srcset="images/sm/home-hero-city-team.jpg 800w, images/home-hero-city-team.jpg 1376w" sizes="(max-width: 900px) 100vw, 50vw" width="1376" height="768" fetchpriority="high" decoding="async">
+    </section>
+
+    <!-- 1. Campaign hero: goal, live progress, give -->
+    <section class="g-hero" aria-labelledby="g-h1">
+      <div class="g-hero-text">
+        <p class="g-kicker">Year-end campaign 2026</p>
+        <h1 id="g-h1">Keep patrol on our streets <em>into 2027.</em></h1>
+        <p class="g-lede">Help us raise $250,000 by December 31. Every gift funds trained, armed patrol and 24/7 dispatch for the whole community.</p>
+
+        <div class="g-meter" id="g-meter" aria-live="polite">
+          <p class="g-raised"><b id="g-raised" data-empty>$250,000</b><span id="g-raised-of">goal by December 31</span></p>
+          <div class="g-bar" role="progressbar" aria-label="Raised toward the $250,000 goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="g-bar"><i></i></div>
+          <dl class="g-figs">
+            <div><dt>Donors</dt><dd id="g-donors">&nbsp;</dd></div>
+            <div><dt>Days left</dt><dd id="g-days">&nbsp;</dd></div>
+            <div><dt>Of goal</dt><dd id="g-pct">&nbsp;</dd></div>
+          </dl>
+        </div>
+
+        <div class="g-hero-cta" id="g-hero-cta">
+          <a href="donate.html?amount=180" class="g-btn" data-give id="g-hero-give">Give now</a>
+          <a href="#ambassadors" class="g-textlink">Become an ambassador</a>
+        </div>
+      </div>
+
+      <!-- Video slot. When the real video is ready, put its address in data-src (an .mp4 on this site, or a YouTube
+           or Vimeo link) and js/give.js plays it here. Until then: a still photo, labelled honestly. -->
+      <figure class="g-video" id="g-video" data-src="" data-title="JDF Public Safety year-end video">
+        <img src="images/home-hero-city-team.jpg" alt="Two JDF Public Safety responders beside a marked patrol vehicle" srcset="images/sm/home-hero-city-team.jpg 800w, images/home-hero-city-team.jpg 1376w" sizes="(max-width: 760px) 100vw, 50vw" width="1376" height="768" fetchpriority="high" decoding="async">
+        <figcaption class="g-video-soon"><span class="g-play" aria-hidden="true"></span>Video coming soon</figcaption>
       </figure>
     </section>
 
-    <!-- 2. WHY -->
-    <section class="g-why" aria-labelledby="g-why-h">
-      <div class="g-wrap">
-        <h2 id="g-why-h" class="g-h2">The threat is documented, severe, and under-reported.</h2>
-        <div class="g-why-lead">
-          <p class="g-bignum" aria-hidden="true">80<span>%</span></p>
-          <p class="g-bigline"><span class="g-sr">80% </span>of every religious hate crime reported anywhere in Los Angeles County in 2024 targeted Jewish people.</p>
-        </div>
-        <dl class="g-stats">
-          <div>
-            <dt>202</dt>
-            <dd><b>Los Angeles County, 2024.</b> Anti-Jewish hate crimes reported to law enforcement, the highest of any religious group in the county.</dd>
-          </div>
-          <div>
-            <dt>817</dt>
-            <dd><b>California, 2025.</b> ADL-recorded incidents, more than any state except New York.</dd>
-          </div>
-          <div>
-            <dt>54%</dt>
-            <dd>of hate-crime victimizations are never reported to police. Official counts understate what the community actually faces.</dd>
-          </div>
-        </dl>
-        <p class="g-source">Sources: ADL Audit of Antisemitic Incidents (2025); Los Angeles County hate crime data (2024); U.S. Bureau of Justice Statistics (2011-2015).</p>
-
-        <div class="g-letter">
-          <p>A volunteer at the door and a guard hired for the holidays protect buildings, not people. They do not cover the four blocks between a synagogue and a family home.</p>
-          <p><strong>The street a child walks to school is the street JDF was built to cover.</strong></p>
-        </div>
-      </div>
-    </section>
-
-    <!-- 3. WHAT JDF DOES -->
+    <!-- 2. The case, short -->
     <section class="g-does" aria-labelledby="g-does-h">
       <div class="g-wrap g-does-in">
         <div class="g-does-head">
           <h2 id="g-does-h" class="g-h2">Presence before the incident.</h2>
-          <p>JDF is a public safety nonprofit, not a private security company. Nobody signs a contract and nobody receives an invoice. The community funds the work together, and the whole community is protected.</p>
-          <p class="g-911"><a href="tel:911">911 comes first.</a> Every criminal matter is escalated immediately to 911 and LAPD. JDF complements law enforcement and never replaces it.</p>
+          <p>JDF Public Safety is a community-funded nonprofit. Our patrols deter hate crime against our community, and they also respond to home and car break-ins, theft, vandalism, harassment and suspicious activity, for everyone on the block.</p>
+          <p class="g-911"><a href="tel:911">911 comes first.</a> JDF works alongside LAPD and never replaces it.</p>
         </div>
         <ol class="g-work">
-          <li>
-            <h3>Armed patrols</h3>
-            <p>Armed, marked and unmarked units are the backbone. A unit outside a synagogue as Friday services begin tells anyone watching that the location is protected, before anything happens.</p>
-          </li>
-          <li>
-            <h3>K-9 explosive detection</h3>
-            <p>Certified canine teams sweep synagogues, schools and community venues. 80 explosive detection sweeps completed so far.</p>
-          </li>
-          <li>
-            <h3>24/7 dispatch</h3>
-            <p>The Public Safety Hotline is answered by dispatchers who know the neighborhood, with immediate escalation to 911 and LAPD.</p>
-          </li>
-          <li>
-            <h3>Shabbat and holiday coverage</h3>
-            <p>Risk here follows the calendar. JDF adds supplemental units on 52 Shabbat days and 14 High Holiday and elevated-security days every year.</p>
-          </li>
-          <li>
-            <h3>Community training</h3>
-            <p>Self-defense, martial arts including programs for kids and for women, awareness, and firearms safety.</p>
-          </li>
+          <li><h3>Armed patrol</h3><p>Marked and unmarked units on the street, day and night.</p></li>
+          <li><h3>24/7 dispatch</h3><p>A hotline answered by people who know the area, with immediate escalation to 911.</p></li>
+          <li><h3>K-9 sweeps</h3><p>Certified explosive-detection teams for schools, synagogues and community events.</p></li>
+          <li><h3>Training</h3><p>Self-defense and awareness classes for women, kids and families.</p></li>
         </ol>
       </div>
     </section>
 
-    <!-- photo band -->
-    <figure class="g-band">
-      <img src="images/support-officer-vehicle.jpg" alt="A marked JDF Public Safety patrol vehicle parked on a neighborhood street" srcset="images/sm/support-officer-vehicle.jpg 800w, images/support-officer-vehicle.jpg 1024w" sizes="100vw" width="1024" height="576" loading="lazy" decoding="async">
-      <figcaption>
-        <span>One deployed hour costs about $90.</span>
-        Every dollar traces to an hour of coverage in Zone 1.
-      </figcaption>
-    </figure>
-
-    <!-- 4. WHAT A GIFT DOES -->
+    <!-- 3. Giving levels (D7) -->
     <section class="g-levels" id="levels" aria-labelledby="g-levels-h">
       <div class="g-wrap">
         <h2 id="g-levels-h" class="g-h2">What your gift puts on the street.</h2>
-        <p class="g-sub">Choose a level and the form opens with it filled in. You can change the amount there.</p>
-
+        <p class="g-sub">One deployed patrol hour costs about $90. Pick an amount and the form opens with it filled in. Any other amount works too.</p>
         <ul class="g-ledger">
-          <li>
-            <a href="donate.html?amount=18">
-              <b class="g-amt">$18</b>
-              <span class="g-what"><strong>Chai</strong>A small gift that goes where it is needed most.</span>
-              <span class="g-go">Give $18</span>
-            </a>
-          </li>
-          <li>
-            <a href="donate.html?amount=36">
-              <b class="g-amt">$36</b>
-              <span class="g-what"><strong>Double chai</strong>A gift that goes where it is needed most.</span>
-              <span class="g-go">Give $36</span>
-            </a>
-          </li>
-          <li class="is-key">
-            <a href="donate.html?amount=180">
-              <b class="g-amt">$180</b>
-              <span class="g-what"><strong>Two hours of armed patrol</strong>Puts an armed patrol unit on Zone 1 streets for about two hours.</span>
-              <span class="g-go">Give $180</span>
-            </a>
-          </li>
-          <li>
-            <a href="donate.html?amount=618">
-              <b class="g-amt">$618</b>
-              <span class="g-what"><strong>Sponsor a self-defense class</strong>Sponsors one community self-defense class for women or kids in Pico-Robertson and Beverlywood.</span>
-              <span class="g-go">Give $618</span>
-            </a>
-          </li>
-          <li>
-            <a href="donate.html?amount=1800">
-              <b class="g-amt">$1,800</b>
-              <span class="g-what"><strong>A patrol truck on the street for 20 hours</strong>Keeps a marked patrol truck and its crew on Zone 1 streets for about 20 hours, fuel included.</span>
-              <span class="g-go">Give $1,800</span>
-            </a>
-          </li>
-          <li>
-            <a href="donate.html?amount=3600">
-              <b class="g-amt">$3,600</b>
-              <span class="g-what"><strong>A Founders Club seat</strong>A one-time gift that takes a numbered founding seat and funds about 40 hours of patrol.</span>
-              <span class="g-go">Give $3,600</span>
-            </a>
-          </li>
+          <li><a href="donate.html?amount=180" data-give><b class="g-amt">$180</b><span class="g-what"><strong>About 2 hours of armed patrol</strong></span><span class="g-go" aria-hidden="true"></span></a></li>
+          <li><a href="donate.html?amount=360" data-give><b class="g-amt">$360</b><span class="g-what"><strong>About 4 hours of patrol</strong></span><span class="g-go" aria-hidden="true"></span></a></li>
+          <li><a href="donate.html?amount=618" data-give><b class="g-amt">$618</b><span class="g-what"><strong>Sponsors a self-defense class</strong></span><span class="g-go" aria-hidden="true"></span></a></li>
+          <li class="is-key"><a href="donate.html?amount=1800" data-give><b class="g-amt">$1,800</b><span class="g-what"><strong>About 20 hours of patrol</strong></span><span class="g-go" aria-hidden="true"></span></a></li>
+          <li><a href="donate.html?amount=3600" data-give><b class="g-amt">$3,600</b><span class="g-what"><strong>About 40 hours of patrol</strong></span><span class="g-go" aria-hidden="true"></span></a></li>
+          <li><a href="donate.html?amount=18000" data-give><b class="g-amt">$18,000</b><span class="g-what"><strong>A Founders Club seat</strong>About 200 hours of patrol</span><span class="g-go" aria-hidden="true"></span></a></li>
+          <li><a href="donate.html?amount=52000" data-give><b class="g-amt">$52,000</b><span class="g-what"><strong>About 575 hours of patrol</strong>Roughly a patrol unit for a season</span><span class="g-go" aria-hidden="true"></span></a></li>
         </ul>
-
-        <p class="g-monthly">Prefer to spread it out? <a href="donate.html?amount=36&amp;freq=monthly">Give $36 a month</a>, or set any monthly amount on the form.</p>
+        <p class="g-monthly">Prefer monthly? <a href="donate.html?amount=180&amp;freq=monthly" data-give>Give $180 a month</a>, or choose any monthly amount on the form.</p>
       </div>
     </section>
 
-    <!-- 5. THANK-YOU GIFTS -->
+    <!-- 4. Thank-you ladder -->
     <section class="g-gifts" aria-labelledby="g-gifts-h">
       <div class="g-wrap">
-        <h2 id="g-gifts-h" class="g-h2">A thank-you at every step.</h2>
-        <p class="g-sub">One-time gifts of $180 or more come with supporter items. Each level includes everything below it.</p>
-
+        <h2 id="g-gifts-h" class="g-h2">A thank-you at every level.</h2>
+        <p class="g-sub">Each level includes everything before it. You can decline the items on the form.</p>
         <ol class="g-stairs">
-          <li>
-            <a href="donate.html?amount=180">
-              <span class="g-step-amt">$180</span>
-              <span class="g-step-name">Friend</span>
-              <span class="g-step-items">Supporter sticker and a thank-you card</span>
-            </a>
-          </li>
-          <li>
-            <a href="donate.html?amount=360">
-              <span class="g-step-amt">$360</span>
-              <span class="g-step-name">Supporter</span>
-              <span class="g-step-items"><i>Adds</i> the Supporter hat</span>
-            </a>
-          </li>
-          <li>
-            <a href="donate.html?amount=618">
-              <span class="g-step-amt">$618</span>
-              <span class="g-step-name">Guardian</span>
-              <span class="g-step-items"><i>Adds</i> the Supporter shirt</span>
-            </a>
-          </li>
-          <li>
-            <a href="donate.html?amount=1800">
-              <span class="g-step-amt">$1,800</span>
-              <span class="g-step-name">Shield</span>
-              <span class="g-step-items"><i>Adds</i> the Supporter patch set</span>
-            </a>
-          </li>
+          <li><a href="donate.html?amount=180" data-give><span class="g-step-amt">$180</span><span class="g-step-name">Friend</span><span class="g-step-items">Sticker and thank-you card</span></a></li>
+          <li><a href="donate.html?amount=360" data-give><span class="g-step-amt">$360</span><span class="g-step-name">Supporter</span><span class="g-step-items"><i>Adds</i> the hat</span></a></li>
+          <li><a href="donate.html?amount=618" data-give><span class="g-step-amt">$618</span><span class="g-step-name">Guardian</span><span class="g-step-items"><i>Adds</i> the shirt</span></a></li>
+          <li><a href="donate.html?amount=1800" data-give><span class="g-step-amt">$1,800</span><span class="g-step-name">Shield</span><span class="g-step-items"><i>Adds</i> the patch set</span></a></li>
+          <li><a href="donate.html?amount=18000" data-give><span class="g-step-amt">$18,000</span><span class="g-step-name">Founders Club</span><span class="g-step-items"><i>Everything, plus</i> numbered coin, lapel pin and plaque</span></a></li>
         </ol>
-
-        <p class="g-fine">Thank-you gifts are sent once they are produced. You choose on the form whether to receive them, and you can decline them so your whole gift goes to the work. Supporter items read "Proud Supporter", never staff. <a href="merch.html">See the items</a>.</p>
+        <p class="g-fine">Thank-you items are one-time gifts, sent once produced. Supporter items read "Proud Supporter", never staff. <a href="merch.html">See the items</a>.</p>
       </div>
     </section>
 
-    <!-- 6. FOUNDERS CLUB -->
+    <!-- 5. Ambassadors: leaderboard and the way in -->
+    <section class="g-ambs" id="ambassadors" aria-labelledby="g-ambs-h">
+      <div class="g-wrap g-ambs-in">
+        <div class="g-board">
+          <h2 id="g-ambs-h" class="g-h2">Our ambassadors.</h2>
+          <p class="g-sub">Friends and neighbors raising money through their own links. Top ambassadors by amount raised.</p>
+          <ol class="g-lb" id="g-lb" aria-live="polite">
+            <li class="g-lb-empty">The leaderboard fills as ambassadors share their links.</li>
+          </ol>
+        </div>
+        <aside class="g-join" aria-labelledby="g-join-h">
+          <h3 id="g-join-h">Become an ambassador</h3>
+          <ol class="g-join-steps">
+            <li><b>Make a free account</b>and apply from your member page.</li>
+            <li><b>Tell people why</b>with a short note on how JDF made your community safer.</li>
+            <li><b>Share your link</b>on WhatsApp, by text or by email. You get an email each time someone gives.</li>
+          </ol>
+          <a href="account.html#ambassador" class="g-btn g-btn-dark">Apply to be an ambassador</a>
+          <p class="g-join-note">JDF staff approve every ambassador before a page goes live.</p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 6. Founders Club (D6) -->
     <section class="g-founders" aria-labelledby="g-founders-h">
       <div class="g-wrap g-founders-in">
         <div class="g-founders-num" aria-hidden="true">18</div>
         <div class="g-founders-body">
           <h2 id="g-founders-h" class="g-h2">The Founders Club. Eighteen seats, then it closes for good.</h2>
-          <p class="g-founders-lede">For the people who put JDF Public Safety on the street. Founders are recognized permanently, by name or anonymously, and receive every supporter item above.</p>
+          <p class="g-founders-lede">$18,000, one gift, one numbered seat. <span id="g-seats">Three seats are already taken.</span></p>
           <ul class="g-founders-list">
-            <li><b>Numbered founder challenge coin</b>Struck with your seat number.</li>
-            <li><b>Founder lapel pin</b>Small, quiet, recognizable to those who know.</li>
-            <li><b>Founders Wall plaque</b>A permanent, numbered place on the Founders Wall, under your name, your family's name, a dedication, or anonymous.</li>
-            <li><b>Closer to the work</b>An invitation to a founders briefing with JDF leadership, and the annual report before it is published.</li>
+            <li><b>Numbered coin, lapel pin and plaque</b>A permanent place on the Founders Wall, by name or anonymously.</li>
+            <li><b>Training</b>Complimentary self-defense classes, plus firearms and advanced firearms training with special forces operators.</li>
           </ul>
-          <p class="g-founders-terms">$3,600 or more, one gift, one seat per household or business. Seats are numbered in the order founding gifts are completed.</p>
-          <a href="founders.html" class="g-btn">Become a founder</a>
+          <a href="founders.html" class="g-btn">See the Founders Club</a>
         </div>
       </div>
     </section>
@@ -252,42 +190,24 @@
     <!-- 7. FAQ -->
     <section class="g-faq" aria-labelledby="g-faq-h">
       <div class="g-wrap">
-        <h2 id="g-faq-h" class="g-h2">Before you give.</h2>
-        <dl class="g-qa">
-          <div>
-            <dt>Is my gift tax-deductible?</dt>
-            <dd>JDF Public Safety is a 501(c)(3) nonprofit organization. Your donation is tax-deductible to the extent permitted by law. EIN 42-2805708.</dd>
-          </div>
-          <div>
-            <dt>When do I get my receipt?</dt>
-            <dd>Your receipt is emailed as soon as the payment is confirmed. Keep it for your tax records. Bank transfers take a few business days to clear, so if you want to give that way before December 31, start early.</dd>
-          </div>
-          <div>
-            <dt>Can I give monthly?</dt>
-            <dd>Yes. Choose Monthly on the form. Monthly gifts are by card. To change or stop one, reply to your receipt or call <a href="tel:2132600061">(213) 260-0061</a>.</dd>
-          </div>
-          <div>
-            <dt>Where does my gift go?</dt>
-            <dd>To patrol, K-9 and dispatch operations in Zone 1, Pico-Robertson and Beverlywood, and to the vehicles, communications and equipment those teams need. Each dollar traces to an hour of coverage.</dd>
-          </div>
-          <div>
-            <dt>Are there other ways to give?</dt>
-            <dd>By check, payable to Jewish Defense Federation, PO Box 24036, Los Angeles, CA 90024. For a wire or a gift of stock, write to <a href="mailto:info@lajdf.com">info@lajdf.com</a>. By phone, call <a href="tel:2132600061">(213) 260-0061</a>.</dd>
-          </div>
-          <div>
-            <dt>Can I give anonymously, or in someone's name?</dt>
-            <dd>Yes to both. The form lets you keep your gift anonymous, and dedicate it in honor of or in memory of someone.</dd>
-          </div>
-        </dl>
+        <h2 id="g-faq-h" class="g-h2">Questions.</h2>
+        <div class="g-qa">
+          <details><summary>Is my gift tax-deductible?</summary><p>Yes. JDF Public Safety is a 501(c)(3) nonprofit, EIN 42-2805708. Your gift is deductible to the extent the law allows, and your receipt is emailed as soon as the payment clears.</p></details>
+          <details><summary>Does a gift through an ambassador's link cost more?</summary><p>No. The whole gift goes to JDF Public Safety. The link only tells us who inspired it, and the ambassador sees your first name, or nothing if you give anonymously.</p></details>
+          <details><summary>Where does my gift go?</summary><p>To patrol, dispatch, K-9 and training across our part of Los Angeles, and to the vehicles and equipment those teams need.</p></details>
+          <details><summary>Can I give monthly, anonymously or in someone's name?</summary><p>Yes to all three. Choose Monthly on the form, tick anonymous, or dedicate the gift in honor or in memory of someone.</p></details>
+          <details><summary>Are there other ways to give?</summary><p>By check to Jewish Defense Federation, PO Box 24036, Los Angeles, CA 90024. For a wire or stock, write to <a href="mailto:info@lajdf.com">info@lajdf.com</a> or call <a href="tel:2132600061">(213) 260-0061</a>. Bank transfers take a few days, so start early for December 31.</p></details>
+          <details><summary>How do I become an ambassador?</summary><p>Create a free account, open the Ambassador tab and apply. Once staff approve you, you get your own page and link to share.</p></details>
+        </div>
       </div>
     </section>
 
-    <!-- 8. FINAL CALL -->
+    <!-- 8. Final call -->
     <section class="g-final" id="g-final" aria-labelledby="g-final-h">
       <div class="g-wrap">
         <h2 id="g-final-h">Give before December 31.</h2>
-        <p>Funded by the community, protecting everyone. Every dollar traces to an hour of coverage in Zone 1.</p>
-        <a href="donate.html?amount=180" class="g-btn g-btn-lg">Give now</a>
+        <p>Funded by the community, protecting everyone.</p>
+        <a href="donate.html?amount=180" class="g-btn g-btn-lg" data-give>Give now</a>
         <p class="g-final-note">Payments are processed securely by Square. JDF never sees or stores your card number.</p>
       </div>
     </section>
@@ -300,6 +220,7 @@
         <a href="index.html">Home</a>
         <a href="about.html">About</a>
         <a href="founders.html">Founders Club</a>
+        <a href="account.html">Member sign in</a>
         <a href="contact.html">Contact</a>
       </nav>
       <p>JDF Public Safety is a 501(c)(3) nonprofit organization. Your donation is tax-deductible to the extent permitted by law. EIN 42-2805708.</p>
@@ -309,10 +230,10 @@
   </footer>
 
   <div class="g-sticky" id="g-sticky">
-    <span><b>Give before December 31</b>Tax-deductible</span>
-    <a href="donate.html?amount=180" class="g-btn g-btn-sm">Give now</a>
+    <span><b id="g-sticky-title">Give before December 31</b><span id="g-sticky-sub">Tax-deductible</span></span>
+    <a href="donate.html?amount=180" class="g-btn g-btn-sm" data-give>Give now</a>
   </div>
 
-  <script src="js/give.js" defer></script>
+  <script src="js/give.js?v=3" defer></script>
 </body>
 </html>

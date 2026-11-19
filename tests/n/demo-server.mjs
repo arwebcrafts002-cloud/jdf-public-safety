@@ -20,6 +20,7 @@ globalThis.fetch = async () => { throw new Error('demo server: no network'); };
 const toolsHandler = require('../../api/admin-tools.js');
 const peopleHandler = require('../../api/admin-people.js');
 const campaignHandler = require('../../api/email-campaign.js');
+const ambassadorsHandler = require('../../api/ambassadors.js');   // lane campaign
 const E = require('../../api/_lib/email.js');
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.json': 'application/json' };
@@ -44,10 +45,28 @@ async function seed(now) {
   D.addSend(p8.email, 'founders-welcome', 'Welcome to the Founders Club', 60, { status: 'failed', error: 'resend 422: invalid recipient (sample)', data: null, html: null });
   void first;
 
+  // Lane campaign: the year-end campaign (started 30 days ago in the demo) and invented ambassadors. Some recent
+  // completed gifts are credited to the approved ones, so the leaderboard and the staff screen have figures.
+  const ambPeople = D.members.slice(0, 7).map((m) => m.profile);
+  const ambRows = [
+    ['Talia Kessler', 'approved', 'JDF patrols walked my kids home after a scary night on our street. I give because I have seen it work.', 500000],
+    ['Marcus Okafor', 'approved', 'Our shop had two break-ins last year. Since the patrols started, none. Help me keep it that way.', 1000000],
+    ['Noa Lindqvist', 'approved', '', 180000],
+    ['Gabe Moreau', 'pending', 'I want to help my neighbors feel safe walking to services on Friday night.', 360000],
+    ['Rina Castellano', 'pending', 'Raising money with my book club.', null],
+    ['Eli Haddad', 'paused', 'Back after the holidays.', 250000],
+    ['Sara Brennan', 'rejected', 'Test application.', null],
+  ].map((a, i) => ({ id: 'aaaaaaaa-0000-4000-8000-' + String(i + 1).padStart(12, '0'), profile_id: ambPeople[i] ? ambPeople[i].id : D.staffId, slug: a[0].toLowerCase().replace(/[^a-z]+/g, '-'),
+    display_name: a[0], bio: a[2], bio_hidden: false, photo_url: null, goal_cents: a[3], status: a[1], show_on_leaderboard: i !== 2, staff_note: null,
+    created_at: D.iso(D.daysAgo(20 - i)), updated_at: D.iso(D.daysAgo(20 - i)), approved_at: a[1] === 'approved' || a[1] === 'paused' ? D.iso(D.daysAgo(18 - i)) : null }));
+  const campaignStart = new Date(now.getTime() - 30 * 86400e3);
+  const demoDonations = D.donations.map((g) => Object.assign({}, g));
+  demoDonations.filter((g) => g.status === 'completed' && new Date(g.paid_at) >= campaignStart).forEach((g, i) => { if (i % 3 === 0) g.ambassador_id = ambRows[(i / 3) % 3].id; });
+
   // admin-tools database (staff via token "demo")
   const tools = makeFakeDb({
     profiles: D.profiles, training_tracks: D.tracks, training_sessions: D.sessions, session_locations: D.locations, registrations: D.registrations,
-    donations: D.donations.map((g) => Object.assign({}, g)), donors: D.donors, subscriptions: D.subscriptions, subscribers: D.subscribers, people: D.people,
+    donations: demoDonations, donors: D.donors, subscriptions: D.subscriptions, subscribers: D.subscribers, people: D.people,
     concern_reports: D.concerns, contact_messages: D.contact.concat(D.widget), profile_notes: [],
     funds: Object.keys(FUND_LABELS).map((slug, i) => ({ slug, label: FUND_LABELS[slug], description: null, sort: (i + 1) * 10, active: true })),
     giving_levels: [['founder', 'Founders Club', 360000, 10], ['shield', 'Shield', 180000, 20], ['guardian', 'Guardian', 61800, 30], ['supporter', 'Supporter', 36000, 40], ['friend', 'Friend', 18000, 50]]
@@ -59,6 +78,8 @@ async function seed(now) {
       ['sticker', 'Supporter sticker', 'Die-cut vinyl for a window, laptop or car.', 500, false, []], ['patches', 'Supporter patch set', 'Embroidered patches with the JDF shield.', null, false, []]]
       .map((m, i) => ({ slug: m[0], name: m[1], description: m[2], price_cents: m[3], preorder_open: m[4], has_sizes: m[5].length > 0, sizes: m[5], sort: (i + 1) * 10, active: true })),
     merch_settings: [{ id: true, merch_tax_rate_bps: 0, merch_shipping_cents: 600 }],
+    campaigns: [{ slug: 'year-end-2026', title: 'Year-end campaign 2026', goal_cents: 25000000, starts_at: campaignStart.toISOString(), ends_at: '2027-01-01T07:59:59.000Z', offline_cents: 0, offline_donors: 0, active: true, updated_at: campaignStart.toISOString() }],
+    ambassadors: ambRows, donation_intents: [],
     merch_orders: [
       [1, 'paid', 0, [['hat', 'Supporter hat', null, 1, 3000], ['shirt', 'Supporter shirt', 'L', 2, 2500]]], [2, 'paid', 3, [['shirt', 'Supporter shirt', 'M', 1, 2500]]],
       [4, 'fulfilled', 8, [['hat', 'Supporter hat', null, 2, 3000]]], [6, 'paid', 11, [['shirt', 'Supporter shirt', 'XL', 1, 2500], ['shirt', 'Supporter shirt', 'S', 1, 2500]]],
@@ -124,6 +145,7 @@ export async function start(port = 0) {
         if (url.pathname === '/api/admin-tools') return await toolsHandler(req, w, { ctx: { db: W.tools, send: W.send, now: () => new Date() } });
         if (url.pathname === '/api/admin-people') return await peopleHandler(req, w, { ctx: { db: W.peopleDb }, requireStaff: staffReq });
         if (url.pathname === '/api/email-campaign') return await campaignHandler(req, w);
+        if (url.pathname === '/api/ambassadors') return await ambassadorsHandler(req, w, { ctx: { db: W.tools, now: () => new Date() } });
         res.statusCode = 404; return res.end('{"ok":false,"error":"not_in_demo"}');
       }
       let file = decodeURIComponent(url.pathname);
