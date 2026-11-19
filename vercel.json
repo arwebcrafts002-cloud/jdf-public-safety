@@ -3,6 +3,26 @@
   "outputDirectory": ".",
   "redirects": [
     {
+      "source": "/operational-procedures",
+      "destination": "/about",
+      "permanent": true
+    },
+    {
+      "source": "/operational-procedures.html",
+      "destination": "/about",
+      "permanent": true
+    },
+    {
+      "source": "/operational-models",
+      "destination": "/programs",
+      "permanent": true
+    },
+    {
+      "source": "/operational-models.html",
+      "destination": "/programs",
+      "permanent": true
+    },
+    {
       "source": "/grants",
       "destination": "/support",
       "permanent": false
