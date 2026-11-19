@@ -5,10 +5,13 @@ const rd = f => fs.readFileSync(f, 'utf8');
 const idx = rd('index.html'), merch = rd('merch.html'), join = rd('join.html'), deck = rd('docs/ref/pitch-deck-text.txt').replace(/\s+/g, ' ');
 const flat = t => t.replace(/<[^>]+>/g, ' ').replace(/&middot;/g, '.').replace(/\s+/g, ' ');
 // order of the story
-const order = ['class="h-hero"', 'id="zone"', 'id="threat"', 'id="gap"', 'id="protect"', 'id="mission"', 'id="compare"', 'id="founders"', 'id="get-involved"', 'class="x-911"'];
+const order = ['class="h-hero"', 'id="zone"', 'id="threat"', 'id="gap"', 'id="compare"', 'id="protect"', 'id="mission"', 'id="founders"', 'id="get-involved"', 'class="x-911"'];
 const pos = order.map(k => idx.indexOf(k)); ok(pos.every((p, i) => p > 0 && (i === 0 || p > pos[i - 1])), 'home sections present and in story order');
 // hero
-ok(/images\/jdf-shield-tall\.png" alt="JDF Public Safety shield"/.test(idx) && /href="donate\.html" class="btn gold">Donate</.test(idx) && /href="#protect"[^>]*>How we protect</.test(idx), 'hero: shield, Donate, How we protect');
+ok(/<main id="main" class="calm home">/.test(idx), 'home: scoped main.home');
+// 19 Nov rebuild: the shield is images/jdf-shield-800 (hidden on phones), and the hero Donate goes to the give page.
+ok(/class="h-hero-mark">[\s\S]{0,400}<img src="images\/jdf-shield-800\.png"[^>]* alt="JDF Public Safety shield"/.test(idx) && fs.existsSync('images/jdf-shield-800.png') && /@media \(max-width: \d+px\) \{[^@]*body \.h-hero-mark \{ display: none; \}/.test(rd('css/home.css')), 'hero: shield is jdf-shield-800, hidden on phones');
+ok(/href="give\.html" class="btn gold">Donate</.test(idx) && /href="#protect"[^>]*>How we protect</.test(idx), 'hero: shield, Donate, How we protect');
 ok(!/Protecting our community|Strengthening our future/.test(idx), 'hero: old headline gone');
 // mission, vision and values word for word from the deck
 const text = flat(idx);
@@ -20,7 +23,9 @@ for (const v of ['Presence over reaction', 'Coordination, never substitution', '
 // no financials from the deck
 for (const bad of ['249,000', '332,050', '782,060', '9.58', '1,200,844', '89.2', '89%', '32,364', '647,276', 'raise', 'sponsorship']) ok(!new RegExp(bad, 'i').test(idx), 'no deck financials on Home: ' + bad);
 // facts used are in the deck
-for (const n of ['6,274', '817', '202', '8,555', '5.2', '66', '80', '54%']) ok(deck.includes(n) && idx.includes(n), 'stat ' + n);
+// 19 Nov: the patrol-unit stat reads "5+" now, not "5.2 at peak".
+ok(/<span data-count="5">5<\/span>\+<\/b><strong>Patrol units</.test(idx) && !/5\.2/.test(idx) && !/at peak/i.test(idx), 'stat 5+ patrol units, no 5.2, no "at peak"');
+for (const n of ['6,274', '817', '202', '8,555', '66', '80', '54%']) ok(deck.includes(n) && idx.includes(n), 'stat ' + n);
 // 911 first and complement LAPD
 ok(/Call 911 first/.test(idx) && /never replaces/.test(idx) && /class="x-911"/.test(idx), 'home: 911 first and complements LAPD');
 // newsletter form
@@ -28,7 +33,9 @@ ok(/id="newsletter"/.test(idx) && /fetch\('\/api\/email-subscribe', \{ method: '
 // header actions
 const hd = idx.slice(idx.indexOf('<header'), idx.indexOf('</header>'));
 const right = hd.slice(hd.indexOf('class="nav-right"'), hd.indexOf('class="hamburger"'));
-ok((right.match(/<a /g) || []).length === 3 && /class="nav-911"[^>]*>911</.test(right) && /class="nav-signin"[^>]*>Sign in</.test(right) && /class="top-cta">Donate</.test(right), 'header right: 911, Sign in, Donate');
+// 19 Nov: the red 911 chip left the header; the drawer and the footer still say 911 first.
+ok((right.match(/<a /g) || []).length === 2 && !/nav-911/.test(hd) && /class="nav-signin"[^>]*>Sign in</.test(right) && /class="top-cta">Donate</.test(right), 'header right: Sign in, Donate, no 911 chip');
+ok(/<a href="tel:911" class="mobile-911">Emergency: Call 911<\/a>/.test(hd) && /In an emergency, call <a href="tel:911">911<\/a> first\./.test(idx.slice(idx.indexOf('<footer'))), '911 stays in the drawer and the footer');
 ok(!/Report a Concern/.test(right), 'header right: no Report a Concern');
 const menu = hd.slice(hd.indexOf('class="main-nav"'), hd.indexOf('class="nav-right"'));
 const gi = menu.slice(menu.indexOf('Get Involved'), menu.indexOf('menu-4'));

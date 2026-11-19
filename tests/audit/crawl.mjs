@@ -3,7 +3,7 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 const BASE = process.env.BASE || 'https://jdf-preview.vercel.app';
 const OUT = new URL('../../qa-out/', import.meta.url).pathname;
-const pages = ['/', '/about', '/programs', '/training', '/trainings', '/donate', '/founders', '/merch', '/support', '/contact', '/report-concern', '/community-network', '/advisory-board', '/technology', '/operational-models', '/operational-procedures', '/thank-you', '/account', '/admin', '/nope-404'];
+const pages = ['/', '/about', '/programs', '/training', '/trainings', '/donate', '/founders', '/merch', '/support', '/contact', '/report-concern', '/community-network', '/advisory-board', '/technology', '/thank-you', '/account', '/admin', '/nope-404'];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const browser = await chromium.launch();
 const facts = {};

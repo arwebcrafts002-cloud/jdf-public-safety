@@ -357,11 +357,11 @@ test('donation-settings: public view has no donor data and falls back to default
     assert.equal(r.code, 200);
     assert.ok(r.body.funds.some((f) => f.slug === 'k9'));
     assert.equal(r.body.limits.max, 50000);
-    assert.equal(r.body.founders.total, 20); assert.equal(r.body.founders.open, 20);
+    assert.equal(r.body.founders.total, 18); assert.equal(r.body.founders.open, 18); // 18 founding seats (19 Nov)
     w.db.t.donations.push({ id: 'x', founder_number: 1 }, { id: 'y', founder_number: 2 });
     settings._resetCache();
     const r2 = await call(settings, { method: 'GET', headers: {} });
-    assert.equal(r2.body.founders.taken, 2); assert.equal(r2.body.founders.open, 18);
+    assert.equal(r2.body.founders.taken, 2); assert.equal(r2.body.founders.open, 16);
     assert.ok(!JSON.stringify(r2.body).includes('"x"'));
   } finally { w.restore(); }
 });

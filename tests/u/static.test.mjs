@@ -24,7 +24,7 @@ test('hero photos have phone-sized copies and a matching preload', () => {
 test('content photos: width, height, lazy loading and srcset/sizes', () => {
   for (const f of pub) for (const t of read(f).match(/<img [^>]*images\/[^"]+\.jpg[^>]*>/g) || []) {
     if (/images\/sm\//.test(t) && !/srcset/.test(t)) continue;
-    assert.match(t, /width="\d+" height="\d+"/, f + ' ' + t.slice(0, 60)); assert.match(t, /loading="lazy"/, f); assert.match(t, /srcset="[^"]+" sizes="[^"]+"/, f);
+    assert.match(t, /width="\d+" height="\d+"/, f + ' ' + t.slice(0, 60)); if (!/fetchpriority="high"/.test(t)) assert.match(t, /loading="lazy"/, f); /* a hero photo marked fetchpriority="high" must not be lazy */ else assert.ok(!/loading="lazy"/.test(t), f + ' hero photo is both high priority and lazy'); assert.match(t, /srcset="[^"]+" sizes="[^"]+"/, f);
   }
 });
 test('header logo is a small file (it shows at 76 px)', () => { assert.ok(fs.statSync(path.join(root, 'images/icon-shield.png')).size < 60 * 1024); });
@@ -53,6 +53,8 @@ test('main.js: menu locks scroll, closes on link, Escape and resize; widget step
 });
 test('911 stays first: menu, bar and header', () => {
   const m = read('js/motion.js'); assert.ok(m.indexOf('s-911') < m.indexOf('s-hot') && m.indexOf('s-hot') < m.indexOf('s-don'));
-  for (const f of pub) { const h = read(f); assert.ok(h.indexOf('class="mobile-911"') < h.indexOf('class="mobile-nav-group"'), f); }
+  // give.html (19 Nov) is a standalone page with its own minimal header and footer: no drawer, but 911 first must still be said.
+  for (const f of pub.filter((x) => x !== 'give.html')) { const h = read(f); assert.ok(h.indexOf('class="mobile-911"') > 0 && h.indexOf('class="mobile-911"') < h.indexOf('class="mobile-nav-group"'), f); assert.ok(!/nav-911/.test(h), f + ' header 911 chip is back'); }
+  const g = read('give.html'); assert.match(g, /<a href="tel:911">In an emergency, call 911 first\.<\/a>/); assert.match(g, /<a href="tel:911">911 comes first\.<\/a>/);
 });
 test('no em dashes in anything this lane wrote', () => { for (const f of ['tests/u/static.test.mjs', 'tests/u/behavior.mjs', 'tests/u/audit.mjs']) assert.ok(!read(f).includes(DASH), f); const s = read('css/site-shell.css'); assert.ok(!s.slice(s.indexOf('Lane U: mobile')).includes(DASH)); });

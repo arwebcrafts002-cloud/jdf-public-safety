@@ -2,24 +2,26 @@
 import fs from 'node:fs';
 let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); } };
 const body = f => { const h = fs.readFileSync(f + '.html', 'utf8'); return h.slice(h.indexOf('<main'), h.indexOf('</main>') + 7); };
-const OWN = ['index','about','programs','operational-models','operational-procedures','technology','advisory-board','report-concern','contact','community-network','support','404','thank-you'];
+const OWN = ['index','about','programs','technology','advisory-board','report-concern','contact','community-network','support','404','thank-you'];
 for (const p of OWN) {
   const b = body(p);
-  ok(/<main id="main" class="calm">/.test(b), `${p}: main.calm`);
+  // 19 Nov: the rebuilt Home is scoped main.calm.home; every other page stays plain main.calm.
+  ok((p === 'index' ? /<main id="main" class="calm home">/ : /<main id="main" class="calm">/).test(b), `${p}: main.calm`);
   ok(!/class="notice"/.test(b), `${p}: gold closing banner`);
   ok(!/x-ticker|x-scrollcue|x-live/.test(b), `${p}: ticker or cue`);
 }
-for (const p of ['report-concern','contact','operational-procedures','404','thank-you']) ok(!/x-give-strip/.test(body(p)), `${p}: donate strip`);
+for (const p of ['report-concern','contact','404','thank-you']) ok(!/x-give-strip/.test(body(p)), `${p}: donate strip`);
 for (const p of OWN) ok((body(p).match(/x-give-strip/g) || []).length <= 1, `${p}: more than one donate ending`);
 const idx = body('index');
 // Lane Y (Brandon, 13 Nov): the story sections are back on Home on purpose, so this check now asserts they are there.
-ok(/Mission<\/small>/.test(idx) && /x-compare/.test(idx) && /x-tabs/.test(idx) && /data-count="66"/.test(idx), 'index: restored story sections (mission, comparison, six parts, numbers)');
+ok(/<section[^>]* id="mission"/.test(idx) && /class="h-mission"/.test(idx) && /x-compare/.test(idx) && /x-tabs/.test(idx) && /data-count="66"/.test(idx), 'index: restored story sections (mission, comparison, six parts, numbers)');
 ok(/<h1[^>]*>[^<]*<span>[^<]*<\/span><\/h1>/.test(idx) && (idx.slice(0, idx.indexOf('id="zone"')).match(/class="btn (gold|h-ghost)"/g) || []).length === 2, 'index: hero headline and two buttons');
 ok(!/class="unit"|Live schematic/.test(idx) && /Schematic, not to scale/.test(idx), 'index: map not live, label kept');
 ok(/<animate/.test(idx) === false, 'index: no SMIL loops');
 ok(/Mission<\/small>/.test(body('about')) && !/x-compare/.test(body('about')), 'about: mission here, table not');
-ok(/x-compare/.test(body('operational-models')), 'op-models: comparison table lives here');
-ok(!/x-tabs/.test(body('operational-models')) && /x-tabs/.test(body('programs')), 'layers only on programs');
+// 19 Nov: op-models was removed, so the comparison table and the six-part tabs live on Home only.
+ok(!/x-compare/.test(body('programs')) && (idx.match(/class="x-compare"/g) || []).length === 1, 'comparison table lives on Home only, once');
+ok(!/x-tabs/.test(body('programs')) && !/x-tabs/.test(body('about')) && /x-tabs/.test(idx), 'layers only on Home');
 const rc = body('report-concern'), ct = body('contact');
 for (const [n, b] of [['report', rc], ['contact', ct]]) {
   ok((b.match(/class="x-911"/g) || []).length === 1 && b.indexOf('class="x-911"') < b.indexOf('class="hero"'), `${n}: one 911 band, first`);
