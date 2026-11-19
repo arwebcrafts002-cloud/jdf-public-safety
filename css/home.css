@@ -51,22 +51,10 @@ body main.home .h-lead { margin: 0 0 18px; max-width: 60ch; font-size: clamp(17p
 body main.home .h-body { margin: 0 0 16px; max-width: 62ch; font-size: 17px; line-height: 1.7; color: var(--h-text); }
 body main.home .h-note { margin: 0; max-width: 60ch; font-size: 15.5px; line-height: 1.6; color: var(--h-mute); }
 
-/* ---------- Zone: copy and list on the left, map on the right ---------- */
-body main.home .h-zone-in { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 72px; align-items: center; }
-body main.home .x-zones { display: block; margin-top: 34px; border-top: 1px solid var(--h-line); }
-body main.home .x-zone-btn {
-  display: block; width: 100%; padding: 18px 0 18px 18px; border: 0; border-bottom: 1px solid var(--h-line); border-radius: 0; background: none;
-  box-shadow: inset 3px 0 0 transparent; transition: box-shadow .2s ease, background .2s ease; transform: none;
-}
-body main.home .x-zone-btn:hover { background: none; transform: none; box-shadow: inset 3px 0 0 var(--h-line); }
-body main.home .x-zone-btn[aria-pressed="true"] { background: none; box-shadow: inset 3px 0 0 var(--h-accent); }
-body main.home .x-zone-btn:focus-visible { outline: 3px solid var(--h-accent); outline-offset: 2px; }
-body main.home .x-zone-btn small, body main.home .x-zone-btn small.n, body main.home .x-zone-btn small.p { display: block; padding: 0; border-radius: 0; background: none; color: var(--h-mute); font: 600 13px/1.3 var(--font-main, 'Inter', sans-serif); letter-spacing: 0; text-transform: none; }
-body main.home .x-zone-btn[aria-pressed="true"] small { color: var(--h-accent); }
-body main.home .x-zone-btn strong { margin-top: 4px; font: 700 19px/1.3 var(--font-head, 'Outfit', sans-serif); color: var(--h-navy); }
-body main.home .x-zone-btn span { font-size: 15px; line-height: 1.55; color: var(--h-mute); }
+/* ---------- Coverage: short copy on the left, abstract map on the right ---------- */
+body main.home .h-zone-in { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 72px; align-items: center; }
+body main.home .h-zone .h-lead { margin-bottom: 0; }
 body main.home .x-map { border-radius: 6px; border: 1px solid var(--h-line); box-shadow: none; background: #f5f7fb; }
-body main.home .x-map .lbl { font-size: 10px; letter-spacing: .12em; }
 body main.home .x-map-tip { margin: 0; padding: 14px 18px; min-height: 70px; border: 0; border-top: 1px solid var(--h-line); border-radius: 0; background: #fff; box-shadow: none; font-size: 14px; line-height: 1.5; color: var(--h-text); backdrop-filter: none; }
 body main.home .x-map-tip b { margin-bottom: 2px; font: 700 14px/1.4 var(--font-head, 'Outfit', sans-serif); letter-spacing: 0; text-transform: none; color: var(--h-navy); }
 body main.home .x-map-note { position: static; padding: 0 18px 12px; background: #fff; font-size: 12px; letter-spacing: 0; color: var(--h-mute); }
@@ -125,8 +113,7 @@ body main.home .x-tab i { display: none; }
 body main.home .x-panels { min-height: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
 body main.home .x-panels::before { display: none; }
 body main.home .x-panel { padding: 6px 0 0; }
-body main.home .x-panel .n { font: 600 14px/1 var(--font-main, 'Inter', sans-serif); letter-spacing: 0; color: var(--h-accent); font-variant-numeric: tabular-nums; }
-body main.home .x-panel h3 { margin: 14px 0 16px; font: 800 clamp(28px, 3vw, 40px)/1.1 var(--font-head, 'Outfit', sans-serif); letter-spacing: -.02em; text-transform: none; color: var(--h-navy); }
+body main.home .x-panel h3 { margin: 0 0 16px; font: 800 clamp(28px, 3vw, 40px)/1.1 var(--font-head, 'Outfit', sans-serif); letter-spacing: -.02em; text-transform: none; color: var(--h-navy); }
 body main.home .x-panel p { max-width: 58ch; margin: 0 0 18px; font-size: 18px; line-height: 1.7; color: var(--h-text); }
 body main.home .x-panel p.h-facts { margin: 0; padding-top: 18px; border-top: 1px solid var(--h-warm-line); font-size: 15px; line-height: 1.6; color: var(--h-mute); }
 body main.home .h-facts a { color: var(--h-navy); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
@@ -135,23 +122,49 @@ body .h-stat b { display: block; color: var(--h-accent); font: 800 clamp(52px, 6
 body .h-stat strong { display: block; margin-top: 12px; font: 700 18px/1.3 var(--font-head, 'Outfit', sans-serif); color: var(--h-navy); }
 body .h-stat p { margin: 6px 0 0; max-width: 30ch; font-size: 15px; line-height: 1.6; color: var(--h-mute); }
 
-/* ---------- Mission: the statement in large type, values as a list ---------- */
-body main.home .h-creed-in { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr); gap: 88px; align-items: start; }
-body main.home .h-creed h2 { font: 600 15px/1.3 var(--font-main, 'Inter', sans-serif); letter-spacing: 0; color: var(--h-accent); margin-bottom: 22px; max-width: none; }
-body main.home .h-mission { margin: 0 0 30px; font: 700 clamp(26px, 3vw, 40px)/1.22 var(--font-head, 'Outfit', sans-serif); letter-spacing: -.015em; color: var(--h-navy); text-wrap: pretty; max-width: 30em; }
-body main.home .h-creed .h-body b { color: var(--h-navy); }
-body .h-values { margin: 44px 0 0; padding: 0; border-top: 2px solid var(--h-navy); }
-body .h-values > div { padding: 18px 0; border-bottom: 1px solid var(--h-line); }
-body .h-values dt { font: 700 18px/1.3 var(--font-head, 'Outfit', sans-serif); color: var(--h-navy); }
-body .h-values dd { margin: 3px 0 0; font-size: 15px; line-height: 1.5; color: var(--h-mute); }
+/* ---------- What we stand for: one line, a response diagram, an icon row ----------
+   Icons are Phosphor (regular, MIT), saved as navy SVG files in images/home/. */
+body main.home .h-creed-head { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, .6fr); gap: 0 64px; align-items: end; }
+body main.home .h-creed h2, body main.home .h-mini { grid-column: 1 / -1; margin: 0 0 20px; max-width: none; font: 600 15px/1.3 var(--font-main, 'Inter', sans-serif) !important; letter-spacing: 0; text-transform: none; color: var(--h-accent); }
+body main.home .h-mission { margin: 0; font: 800 clamp(40px, 4.4vw, 62px)/1.02 var(--font-head, 'Outfit', sans-serif); letter-spacing: -.03em; color: var(--h-navy); }
+body main.home .h-mission span { display: block; }
+body main.home .h-mission span:last-child { color: var(--h-accent); }
+body main.home .h-creed-sub { margin: 0 0 6px; max-width: 38ch; font-size: 18px; line-height: 1.6; color: var(--h-text); }
 
-/* ---------- Founders: one line ---------- */
-body .h-founders { padding: 34px 0; background: var(--h-navy); color: #fff; scroll-margin-top: 80px; }
-body .h-founders-in { display: flex; align-items: center; gap: 18px 40px; flex-wrap: wrap; }
-body .h-founders-line { flex: 1 1 420px; margin: 0; font-size: 18px; line-height: 1.5; color: #e2e8f0; }
-body .h-founders-line strong { color: #fff; font: 800 20px/1.3 var(--font-head, 'Outfit', sans-serif); margin-right: 4px; }
-body .h-founders-open { margin: 0; font-size: 15px; color: #cbd5e1; white-space: nowrap; }
-body .h-founders-open b { margin-right: 4px; font: 800 30px/1 var(--font-head, 'Outfit', sans-serif); color: #f6b73c; font-variant-numeric: tabular-nums; vertical-align: -3px; }
+body main.home .h-flow-wrap { margin-top: 80px; padding-top: 36px; border-top: 2px solid var(--h-navy); }
+body main.home .h-mini { margin-bottom: 30px; }
+body .h-flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 32px; }
+body .h-flow li { position: relative; display: grid; align-content: start; gap: 6px; }
+/* the dashed run from one node to the next, ending in a small chevron */
+body .h-flow li::before { content: ""; position: absolute; top: 31px; left: 76px; right: -20px; height: 2px; background: repeating-linear-gradient(90deg, rgba(var(--h-accent-rgb), .7) 0 7px, transparent 7px 13px); }
+body .h-flow li::after { content: ""; position: absolute; top: 27px; right: -20px; width: 8px; height: 8px; border-top: 2px solid var(--h-accent); border-right: 2px solid var(--h-accent); transform: rotate(45deg); }
+body .h-flow li:last-child::before, body .h-flow li:last-child::after { display: none; }
+body .h-node { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 16px; border-radius: 50%; background: #fff; border: 2px solid var(--h-navy); color: var(--h-navy); box-shadow: 0 10px 22px -12px rgba(11, 19, 41, .35); }
+body .h-node img { display: block; width: 30px; height: 30px; }
+body .h-flow .is-911 .h-node { background: var(--h-navy); }
+body .h-flow .is-911 .h-node img { filter: brightness(0) invert(1); }
+body .h-flow b { font: 800 21px/1.2 var(--font-head, 'Outfit', sans-serif); color: var(--h-navy); }
+body .h-flow li > span:last-child { max-width: 26ch; font-size: 15.5px; line-height: 1.55; color: var(--h-mute); }
+
+body main.home .h-respond-wrap { margin-top: 72px; }
+body .h-respond { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 24px 16px; }
+body .h-respond li { display: grid; justify-items: start; align-content: start; gap: 12px; font: 700 16px/1.25 var(--font-head, 'Outfit', sans-serif); color: var(--h-navy); }
+body .h-respond img { display: block; box-sizing: content-box; width: 28px; height: 28px; padding: 14px; border-radius: 14px; background: var(--h-warm); border: 1px solid var(--h-warm-line); }
+body .h-respond-note { margin: 28px 0 0; font-size: 15.5px; line-height: 1.6; color: var(--h-mute); }
+body .h-respond-note a { margin-left: 6px; color: var(--h-navy); font-weight: 700; text-decoration: underline; text-decoration-color: rgba(var(--h-accent-rgb), .55); text-underline-offset: 4px; }
+body .h-respond-note a:hover { color: var(--h-accent); }
+
+/* ---------- Founders: copy, the seat meter, one button ---------- */
+body .h-founders { padding: 44px 0; background: var(--h-navy); color: #fff; scroll-margin-top: 80px; }
+body .h-founders-in { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr) auto; align-items: center; gap: 24px 56px; }
+body main.home .h-founders h2 { margin: 0 0 6px; max-width: none; color: #fff; font: 800 26px/1.15 var(--font-head, 'Outfit', sans-serif); letter-spacing: -.01em; }
+body .h-founders-copy p { margin: 0; max-width: 46ch; font-size: 16.5px; line-height: 1.55; color: #cbd5e1; }
+body .h-founders-seats .f-marks { max-width: 340px; gap: 5px; }
+body main.home .h-founders .f-marks i { background: rgba(255, 255, 255, .17); }
+body main.home .h-founders .f-marks i.is-taken { background: linear-gradient(160deg, #f6c453, #d97706); }
+body .h-founders-open { margin: 12px 0 0; font-size: 14.5px; color: #cbd5e1; }
+body .h-founders-open b { margin-right: 2px; font: 800 22px/1 var(--font-head, 'Outfit', sans-serif); color: #f6b73c; font-variant-numeric: tabular-nums; }
+body .h-founders .btn { white-space: nowrap; }
 
 /* ---------- Get involved ---------- */
 body main.home .h-involve-in { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: 88px; align-items: start; }
@@ -178,11 +191,13 @@ body .h-join-note { color: var(--h-mute); }
 
 /* ---------- Tablet ---------- */
 @media (max-width: 1080px) {
-  body main.home .h-zone-in, body main.home .h-compare-in, body main.home .h-creed-in, body main.home .h-involve-in { grid-template-columns: 1fr; gap: 44px; }
+  body main.home .h-zone-in, body main.home .h-compare-in, body main.home .h-involve-in { grid-template-columns: 1fr; gap: 44px; }
+  body main.home .h-creed-head { grid-template-columns: 1fr; gap: 22px; }
   body main.home .x-tabs { grid-template-columns: 260px 1fr; gap: 36px; }
-  body .h-values { margin-top: 0; }
   body .h-news { position: static; }
   body main.home .h-pull { max-width: 40ch; }
+  body .h-founders-in { grid-template-columns: minmax(0, 1fr) auto; gap: 22px 40px; }
+  body .h-founders-copy { grid-column: 1 / -1; }
 }
 
 /* ---------- Phone and small tablet ---------- */
@@ -195,38 +210,106 @@ body .h-join-note { color: var(--h-mute); }
   body .h-eyebrow { margin-bottom: 12px; font-size: 14px; }
   body .h-hero-sub { margin-bottom: 24px; }
   body main.home .h-sec { padding: 72px 0; }
-    body .h-band picture { position: relative; display: block; height: auto; }
+  body .h-band picture { position: relative; display: block; height: auto; }
   body .h-band-img { position: relative; height: auto; aspect-ratio: 16 / 10; object-position: 60% 50%; display: block; }
   body .h-band::after { display: none; }
   body .h-band-copy { max-width: none; padding: 40px 0 56px; }
   body .h-numbers { margin-top: 60px; gap: 32px; }
+  body .h-respond { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* ---------- Phone ---------- */
 @media (max-width: 760px) {
-  body main.home .h-sec { padding: 60px 0; }
+  body main.home .h-sec { padding: 56px 0; }
   body main.home h2 { font-size: clamp(28px, 7.8vw, 36px) !important; line-height: 1.1 !important; margin-bottom: 16px; }
-  body main.home .h-creed h2 { font-size: 15px !important; line-height: 1.3 !important; }
+  body main.home .h-lead { font-size: 17px; }
   body .h-hero .btn { flex: 1 1 100%; text-align: center; justify-content: center; padding: 17px 20px; }
   body .h-hero-actions { gap: 10px; }
-  body main.home .x-zones { margin-top: 26px; }
-  body main.home .x-map .lbl { font-size: 17px; letter-spacing: .02em; }
-  body main.home .x-threat { margin-top: 28px; gap: 36px; }
-  body main.home .x-num { grid-template-columns: 1fr; gap: 6px; padding: 20px 0; }
-  body main.home .x-dial { width: min(300px, 78vw); }
-  body .h-unreported { margin-top: 36px; font-size: 17.5px; }
-  body main.home .x-tabs { grid-template-columns: 1fr; gap: 28px; margin-top: 28px; }
-  body main.home .x-tablist { grid-template-columns: 1fr; }
-  body main.home .x-tab, body main.home .x-tab[aria-selected="true"] { padding: 15px 0 15px 16px; font-size: 16.5px; min-height: 48px; }
-  body main.home .x-panel p { font-size: 17px; }
-  body .h-numbers { grid-template-columns: 1fr; gap: 0; margin-top: 48px; padding-top: 0; }
-  body .h-stat { padding: 24px 0; border-bottom: 1px solid var(--h-warm-line); }
-  body .h-stat b { font-size: 56px; }
-  body main.home .x-compare-row { grid-template-columns: 1fr; gap: 3px; padding: 16px 0; }
+
+  /* Coverage: copy, then the map straight under it */
+  body main.home .h-zone-in { gap: 28px; }
+  body main.home .x-map-tip { min-height: 0; padding: 12px 14px; }
+  body main.home .x-map-note { padding: 0 14px 10px; }
+
+  /* Threat: number on the left, one short line on the right */
+  body main.home .x-threat { margin-top: 24px; gap: 32px; }
+  body main.home .x-num { grid-template-columns: 98px minmax(0, 1fr); gap: 14px; align-items: start; padding: 18px 0; }
+  body main.home .x-num b { font-size: 36px; }
+  body main.home .x-num small { font-size: 13.5px; }
+  body main.home .x-num p { font-size: 14.5px; line-height: 1.5; }
+  /* the 80% ring sits beside its sentence instead of squeezing the sentence inside it */
+  body main.home .x-dial { width: 100%; aspect-ratio: auto; display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; column-gap: 18px; }
+  body main.home .x-dial svg { grid-area: 1 / 1; width: 120px; height: 120px; }
+  body main.home .x-dial-c { display: contents; }
+  body main.home .x-dial-c b { grid-area: 1 / 1; place-self: center; font-size: 30px; }
+  body main.home .x-dial-c > span { grid-area: 1 / 2; margin: 0; text-align: left; font-size: 14.5px; line-height: 1.5; }
+  body .h-unreported { margin-top: 32px; font-size: 16.5px; }
+  body .h-unreported b { font-size: 26px; }
+  body main.home .x-src { font-size: 12.5px; }
+
+  /* Comparison: name on the left, response and coverage on the right */
+  body main.home .h-pull { font-size: 19px; line-height: 1.45; margin-bottom: 0; }
+  body main.home .h-compare-in { gap: 28px; }
+  body main.home .x-compare-row { grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); gap: 2px 14px; align-items: start; padding: 14px 0; font-size: 14.5px; line-height: 1.4; }
+  body main.home .x-compare-row > b { grid-row: span 2; font-size: 15px; line-height: 1.3; }
+  body main.home .x-compare-row > span:last-child { color: var(--h-mute); }
   body main.home .x-compare-row:first-child { display: none; }
-  body main.home .h-mission { font-size: clamp(23px, 6.4vw, 28px); }
-  body .h-founders-in { gap: 14px; }
-  body .h-founders-line { flex-basis: 100%; font-size: 16.5px; }
-  body .h-founders .btn { flex: 1 1 auto; text-align: center; justify-content: center; }
+  body .h-incumbent { font-size: 14.5px; }
+
+  /* How we protect: the six parts as a two-column switch, the chosen part right under it */
+  body main.home .x-tabs { grid-template-columns: 1fr; gap: 24px; margin-top: 24px; }
+  body main.home .x-tablist { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border-top: 0; }
+  body main.home .x-tab, body main.home .x-tab[aria-selected="true"] {
+    display: flex; align-items: center; min-height: 58px; padding: 10px 12px; border: 1px solid var(--h-warm-line); border-radius: 10px; background: #fff;
+    box-shadow: none; font: 600 14.5px/1.25 var(--font-head, "Outfit", sans-serif); text-align: left; color: var(--h-navy);
+  }
+  body main.home .x-tab[aria-selected="true"] { background: var(--h-navy); border-color: var(--h-navy); color: #fff; font-weight: 700; box-shadow: none; }
+  body main.home .x-panel h3 { font-size: 26px !important; margin-bottom: 12px; }
+  body main.home .x-panel p { font-size: 16px; line-height: 1.65; margin-bottom: 14px; }
+  body main.home .x-panel p.h-facts { padding-top: 14px; font-size: 14px; }
+
+  /* Three numbers across, one short label each */
+  body .h-numbers { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin-top: 40px; padding-top: 24px; }
+  body .h-stat { padding: 0 10px; border-left: 1px solid var(--h-warm-line); }
+  body .h-stat:first-child { padding-left: 0; border-left: 0; }
+  body .h-stat b { font-size: clamp(34px, 10.5vw, 46px); }
+  body .h-stat strong { margin-top: 8px; font-size: 13.5px; line-height: 1.3; }
+  body .h-stat p { display: none; }
+
+  /* What we stand for */
+  body main.home .h-creed h2, body main.home .h-mini { font-size: 14px !important; line-height: 1.3 !important; margin-bottom: 14px; }
+  body main.home .h-mission { font-size: clamp(34px, 10vw, 44px); }
+  body main.home .h-creed-head { gap: 16px; }
+  body main.home .h-creed-sub { font-size: 16.5px; }
+  body main.home .h-flow-wrap { margin-top: 44px; padding-top: 26px; }
+  body main.home .h-mini { margin-bottom: 20px; }
+  body .h-flow { grid-template-columns: 1fr; gap: 0; }
+  body .h-flow li { grid-template-columns: 48px minmax(0, 1fr); column-gap: 16px; row-gap: 2px; padding-bottom: 22px; }
+  body .h-flow li:last-child { padding-bottom: 0; }
+  body .h-node { grid-row: span 2; width: 48px; height: 48px; margin: 0; }
+  body .h-node img { width: 24px; height: 24px; }
+  body .h-flow b { font-size: 18px; padding-top: 3px; }
+  body .h-flow li > span:last-child { max-width: none; font-size: 15px; line-height: 1.5; }
+  body .h-flow li::before { top: 52px; bottom: 4px; left: 23px; right: auto; width: 2px; height: auto; background: repeating-linear-gradient(180deg, rgba(var(--h-accent-rgb), .7) 0 6px, transparent 6px 11px); }
+  body .h-flow li::after { display: none; }
+  body main.home .h-respond-wrap { margin-top: 44px; }
+  body .h-respond { gap: 18px 8px; }
+  body .h-respond li { justify-items: center; gap: 8px; font-size: 13px; text-align: center; }
+  body .h-respond img { width: 24px; height: 24px; padding: 13px; border-radius: 13px; }
+  body .h-respond-note { margin-top: 24px; font-size: 14.5px; }
+  body .h-respond-note a { display: inline-block; margin: 4px 0 0; }
+
+  /* Founders: copy, seat meter and count, then a full-width button */
+  body .h-founders { padding: 36px 0 40px; }
+  body .h-founders-in { grid-template-columns: 1fr; gap: 20px; }
+  body main.home .h-founders h2 { font-size: 24px !important; margin-bottom: 6px; }
+  body .h-founders-copy p { font-size: 15.5px; }
+  body .h-founders-seats .f-marks { max-width: none; gap: 4px; }
+  body .h-founders .btn { width: 100%; text-align: center; justify-content: center; }
+
   body .h-give .btn { flex: 1 1 100%; text-align: center; justify-content: center; }
+  body .h-links li { padding: 14px 0; }
+  body .h-links span { font-size: 14.5px; }
   body .h-news { padding: 26px 22px; }
 }
 
