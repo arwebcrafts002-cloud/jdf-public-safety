@@ -658,6 +658,12 @@
       var aliases = j.addresses.filter(function (a) { return a !== p.email; }).map(function (a) {
         return html`<li>${a} <button type="button" class="link" data-unmerge="${a}">Separate again</button></li>`;
       });
+      // Lane match2: addresses that a donor merge or a member link added to the donor record (donors.alternate_emails).
+      var altRows = [];
+      (j.donors || []).forEach(function (d) { (d.alternate_emails || []).forEach(function (a) { altRows.push({ donor: d.id, email: a }); }); });
+      var alts = altRows.map(function (a) {
+        return html`<li>${a.email} <button type="button" class="link" data-alt-remove="${a.email}" data-alt-donor="${a.donor}">Remove</button></li>`;
+      });
       var d0 = (j.donors || [])[0] || {};
       var ms = p.member_status;
       var memberActions = !p.profile_id ? '' : ms === 'pending' ? html`<button type="button" class="btn sm primary" data-member="approved">Approve and email</button> <button type="button" class="btn sm danger" data-member="blocked">Block</button>`
@@ -697,6 +703,7 @@
               <div class="inline"><button class="btn sm primary" type="submit">Save note</button><span class="small muted">Only staff see this.</span></div></form></div></section>
             <section class="panel" id="pf-merge-panel"><h2>Same person, different email?</h2><div class="panel-b">
               <div id="pf-dups"></div>
+              ${alts.length ? html`<p class="small muted">Other emails this person gave with (a new gift from one of these is matched to this person):</p><ul id="pf-alts" style="margin:4px 0 8px;padding-left:18px;">${alts}</ul>` : ''}
               ${aliases.length ? html`<p class="small muted">Joined to this profile:</p><ul style="margin:4px 0 8px;padding-left:18px;">${aliases}</ul>` : ''}
               <p class="small muted">Type the other email address. Its gifts, messages and tags join this profile, and both histories are kept.</p>
               <form class="inline" id="merge-form"><input type="email" name="other" placeholder="other@example.com" aria-label="The other email address" required><button class="btn sm" type="submit">Join into this profile</button></form>
@@ -882,7 +889,7 @@
     function say(t, bad) { S.toast(t, bad); }
     function again() { return load(true); }
     el.addEventListener('click', function (e) {
-      var t = e.target.closest('[data-tag-del],[data-unmerge],[data-member],[data-open-email],tr[data-email],[data-more],[data-less]');
+      var t = e.target.closest('[data-tag-del],[data-unmerge],[data-alt-remove],[data-member],[data-open-email],tr[data-email],[data-more],[data-less]');
       if (!t) return;
       if (t.hasAttribute('data-more') || t.hasAttribute('data-less')) {
         var kind = t.getAttribute('data-more') || t.getAttribute('data-less'), s = kind === 'gifts' ? gs : es;
@@ -890,6 +897,13 @@
         if (kind === 'gifts') drawGifts(); else loadEmails();
         hash();
       } else if (t.hasAttribute('data-tag-del')) S.people('tag.remove', { email: email, tag: t.getAttribute('data-tag-del') }).then(again, function (err) { say(S.errText(err), true); });
+      else if (t.hasAttribute('data-alt-remove')) {
+        var ae = t.getAttribute('data-alt-remove');
+        if (window.confirm('Remove ' + ae + ' from this person?\n\nA new gift from that address will no longer be matched to this person. Gifts already moved stay where they are.')) {
+          t.disabled = true;
+          S.people('people.alternate_remove', { donor: t.getAttribute('data-alt-donor'), email: ae }).then(function () { dupsForget(); say('Removed ' + ae + '.'); return again(); }, function (err) { say(S.errText(err), true); t.disabled = false; });
+        }
+      }
       else if (t.hasAttribute('data-unmerge')) {
         var un = t.getAttribute('data-unmerge');
         if (window.confirm('Separate ' + un + ' from this profile? Tags and notes that were moved stay here.')) S.people('unmerge', { from: un }).then(function () { dupsForget(); say('Separated.'); return again(); }, function (err) { say(S.errText(err), true); });

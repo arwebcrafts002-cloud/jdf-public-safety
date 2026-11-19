@@ -31,6 +31,10 @@
 'use strict';
 const emailLib = require('./_lib/email.js');
 const TN = require('./training-notify.js').lib;
+const DM = require('./_lib/donor-match.js');
+
+/** donor-match.js wants sb(method, path, body, prefer); the sync has db.rest(path, { method, body, prefer }). */
+const dmSb = (db) => (method, path, body, prefer) => db.rest(path, { method, body, prefer });
 
 const WINDOW_DAYS = 365;
 const DEFAULT_SINCE = '2020-01-01';
@@ -184,29 +188,37 @@ async function importPage({ payments, db, customer, fundsByLabel, write, now }) 
   n.to_insert = rows.length;
   n.no_email = rows.filter((r) => !r.donor_email).length;
 
-  // Donors, one per email: create the missing ones, fill blank names on existing ones. Never overwrite a name.
+  // Donors: one per PERSON, found the way api/_lib/donor-match.js finds them for a new gift (email, including the
+  // addresses of donors a staff merge combined; then the Square customer id; then phone plus name), so a sync never
+  // re-creates someone a merge folded away. Only a person nothing matches is created. Never overwrite a name.
   const emails = Array.from(new Set(rows.map((r) => r.donor_email).filter(Boolean)));
   const donorIds = new Map();
   if (emails.length) {
+    const sb = dmSb(db);
     const found = await db.rest('donors?select=id,email,first_name,last_name,square_customer_id&email=in.' + q(inList(emails)));
     const byEmail = new Map(found.map((d) => [lower(d.email), d]));
-    const create = [];
+    const create = [], sameAs = new Map(), patched = new Set();
     for (const email of emails) {
       const src = rows.find((r) => r.donor_email === email);
       const c = customers.get(src.square_customer_id) || null;
       const f = customerFields(c);
-      const d = byEmail.get(email);
+      let d = byEmail.get(email);
+      if (!d) d = await DM.findDonor(sb, { email, first_name: f.first_name, last_name: f.last_name, phone: c && c.phone_number }, src.square_customer_id);
       if (d) {
         donorIds.set(email, d.id);
         const patch = {};
         if (!d.first_name && !d.last_name && (f.first_name || f.last_name)) { patch.first_name = f.first_name; patch.last_name = f.last_name; }
         if (!d.square_customer_id && src.square_customer_id) patch.square_customer_id = src.square_customer_id;
-        if (Object.keys(patch).length) {
+        if (Object.keys(patch).length && !patched.has(d.id)) {
+          patched.add(d.id);
           n.donors_updated++;
           if (write) await db.rest('donors?id=eq.' + d.id, { method: 'PATCH', prefer: 'return=minimal', body: patch });
         }
       } else {
-        create.push({ email, first_name: f.first_name || null, last_name: f.last_name || null, square_customer_id: src.square_customer_id || null });
+        // Two addresses of one Square customer in the same slice are one new person, not two.
+        const twin = src.square_customer_id && create.find((x) => x.square_customer_id === src.square_customer_id);
+        if (twin) sameAs.set(email, twin.email);
+        else create.push({ email, first_name: f.first_name || null, last_name: f.last_name || null, square_customer_id: src.square_customer_id || null });
       }
     }
     n.donors_created = create.length;
@@ -215,6 +227,7 @@ async function importPage({ payments, db, customer, fundsByLabel, write, now }) 
       (made || []).forEach((d) => donorIds.set(lower(d.email), d.id));
       const missing = create.filter((c) => !donorIds.has(c.email));
       if (missing.length) (await db.rest('donors?select=id,email&email=in.' + q(inList(missing.map((c) => c.email))))).forEach((d) => donorIds.set(lower(d.email), d.id));
+      sameAs.forEach((to, email) => { if (donorIds.has(to)) donorIds.set(email, donorIds.get(to)); });
     }
   }
   for (const r of rows) if (r.donor_email && donorIds.has(r.donor_email)) r.donor_id = donorIds.get(r.donor_email);
@@ -250,7 +263,7 @@ async function importSubscriptionsPage({ page, square, db, customer, write }) {
       if (amount >= 100) {
         n.subscriptions_created++;
         if (write) {
-          const donor = email ? (await db.rest('donors?select=id&email=eq.' + q(email)))[0] : null;
+          const donor = email || s.customer_id ? await DM.findDonor(dmSb(db), { email, first_name: cust && cust.given_name, last_name: cust && cust.family_name, phone: cust && cust.phone_number }, s.customer_id) : null;
           const made = await db.rest('subscriptions?on_conflict=square_subscription_id', { method: 'POST', prefer: 'resolution=ignore-duplicates,return=representation', body: {
             square_subscription_id: s.id, square_customer_id: s.customer_id || null, amount_cents: amount, donor_email: email || null,
             donor_id: donor ? donor.id : null, status: lower(s.status || 'active'),

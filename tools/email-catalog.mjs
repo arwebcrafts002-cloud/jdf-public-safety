@@ -126,6 +126,11 @@ export const CATALOG = [
   // Members
   T('member-approved', 'Member approved for classes', 'Members', 'The member',
     'Staff approve a member under Approvals in the staff area (api/admin-tools.js, sendApproved).', 'live'),
+  // Lane match2: link a second email address to a member's giving.
+  T('link-email-confirm', 'Link another email to a member account', 'Members', 'The other address the member typed (never the member)',
+    'A signed-in member enters another email in My giving under "Gave with another email?" (api/donor-giving.js, link_email_request). Sent to THAT address only; the link works once and expires in 24 hours.', 'live',
+    { member_hint: 's***@example.org', confirm_url: SITE + '/account?link_email=sample' },
+    { note: 'The message says nothing about whether the address has gifts. That is only shown after the link is confirmed.' }),
   // Lane campaign (D9): the ambassador program.
   T('ambassador-new-gift', 'Ambassador: a gift through your link', 'Members', 'The ambassador whose link the gift came through',
     'A gift made through the personal link of an approved ambassador is completed in Square (api/square-webhook.js, api/_lib/ambassadors.js notifyGift). Once per gift, monthly payments included. Shows only the first name of the donor, or "An anonymous donor".', 'live',

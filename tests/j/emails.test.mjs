@@ -46,6 +46,8 @@ const THANKS_SUBJECTS = {
 };
 // Lane preorder: the merch pre-order confirmation (an order confirmation, not a receipt).
 FROZEN['merch-order-confirmation'] = { subject: 'Your JDF merch pre-order {{order_ref}}', tags: ['body_html', 'first_name', 'mailing_address', 'order_date', 'order_ref', 'ship_to', 'shipping', 'signer_name', 'signer_title', 'subtotal', 'tax', 'total'] };
+// Lane match2: confirm linking a second email to a member's giving.
+FROZEN['link-email-confirm'] = { subject: 'Confirm linking this email to a JDF account', tags: ['confirm_url', 'mailing_address', 'member_hint'] };
 // Lane campaign: the ambassador's "a gift through your link" email.
 FROZEN['ambassador-new-gift'] = { subject: '{{donor_name}} just gave {{gift_amount}} through your link', tags: ['account_url', 'campaign_line', 'donor_name', 'first_name', 'gift_amount', 'gift_count', 'gift_type', 'goal', 'mailing_address', 'page_url', 'raised', 'signer_name', 'signer_title'] };
 for (const [n, s] of Object.entries(THANKS_SUBJECTS)) FROZEN['monthly-thanks-' + n] = { subject: s + ' Thank you, {{first_name}}.', tags: THANKS_TAGS };
