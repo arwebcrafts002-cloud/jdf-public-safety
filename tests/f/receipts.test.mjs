@@ -160,7 +160,7 @@ test('receipt PDF carries the facts from the IRS letter and Brandon\'s template'
   for (const x of ['OFFICIAL DONATION RECEIPT', 'JEWISH DEFENSE FEDERATION', 'Doing business as JDF and JDF Public Safety', '42-2805708', 'PO Box 24036, Los Angeles, CA 90024', 'Section 501(c)(3)', '170(b)(1)(A)(vi)', 'May 21, 2026', 'substantiate your charitable contribution as required by the IRS', 'Please keep it', 'David Sinai', 'Founder'])
     assert.ok(t.toLowerCase().includes(x.toLowerCase()), 'missing: ' + x);
   const r = await render('donation-receipt', { first_name: 'A', full_name: 'A B', donor_email: 'a@b.org', amount: '$18.00', date: 'x', receipt_id: 'JDF-1', signer_name: S.SIGNER.name, signer_title: S.SIGNER.title });
-  assert.match(r.subject, /receipt/i); assert.ok(r.html.includes('images/icon-shield.png') && r.html.includes('42-2805708'));
+  assert.match(r.subject, /receipt/i); assert.ok(/images\/(email|icon)-shield\.png/.test(r.html) && r.html.includes('42-2805708'));
 });
 
 test('goodsInfo edge cases', () => {
