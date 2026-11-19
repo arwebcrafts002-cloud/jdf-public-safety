@@ -234,13 +234,122 @@
     refresh().then(function (r) { if (r) load(null); });
   }
 
+  /* ============================================================
+     TEMPLATES TAB (#email/templates): every email the site has, read-only.
+     The list and the previews come from admin-email-previews/ (manifest.json and one <id>.json each), which
+     tools/build-templates.mjs writes from the same emails/*.html files the site sends from, rendered by the
+     same api/_lib/email.js with sample data. Nothing here can send, edit or reach a real person's data.
+     ============================================================ */
+  var el = function (id) { return document.getElementById(id); };   // for the elements this tab builds itself
+  var tpl = { built: false, manifest: null, loading: null, cache: {}, id: '', width: 'desktop' };
+  var STATUS_KIND = { live: 'ok', staff: 'info', template: 'wait', auth: 'muted' };
+  function tplSub() { var m = /^#email\/templates(?:\/([a-z0-9-]+))?/.exec(location.hash); return m ? { id: m[1] || '' } : null; }
+  function buildTabs() {
+    if (tpl.built) return;
+    tpl.built = true;
+    var view = $('#view-email'), head = view.querySelector('.head');
+    var nav = document.createElement('nav');
+    nav.className = 'tabs'; nav.id = 'et-tabs'; nav.setAttribute('aria-label', 'Email sections');
+    nav.innerHTML = '<a href="#email" data-etab="campaigns">Campaigns</a><a href="#email/templates" data-etab="templates">Templates</a>';
+    // Everything the composer owns moves into one box, so the tab can hide it without touching the composer's own hidden states.
+    var box = document.createElement('div'); box.id = 'et-campaigns';
+    var kids = Array.prototype.slice.call(view.children).filter(function (el) { return el !== head; });
+    head.parentNode.insertBefore(nav, head.nextSibling);
+    view.appendChild(box);
+    kids.forEach(function (el) { box.appendChild(el); });
+    var t = document.createElement('div'); t.id = 'et-templates'; t.hidden = true;
+    t.innerHTML = '<p class="small muted et-intro">Every email the site can send, shown with sample data. These previews are built from the same template files the site sends from, so they match what people receive. This page is read-only.</p>' +
+      '<div class="et"><div class="panel et-list" id="et-list" role="navigation" aria-label="Email templates"></div>' +
+      '<div class="panel et-detail" id="et-detail"><p class="empty">Loading the templates.</p></div></div>';
+    view.appendChild(t);
+    t.addEventListener('click', function (e) {
+      var w = e.target.closest ? e.target.closest('[data-et-width]') : null;
+      if (w) { tpl.width = w.getAttribute('data-et-width'); applyWidth(); }
+    });
+  }
+  function showTab(sub) {
+    buildTabs();
+    var on = sub ? 'templates' : 'campaigns';
+    $$('#et-tabs a').forEach(function (a) { if (a.getAttribute('data-etab') === on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    el('et-campaigns').hidden = !!sub; el('et-templates').hidden = !sub;
+    var nw = $('#e-new'); if (nw) nw.hidden = !!sub;
+    var p = $('#view-email .head .sub');
+    if (p) { if (!p.getAttribute('data-campaigns')) p.setAttribute('data-campaigns', p.textContent); p.textContent = sub ? 'Every email the site sends: who gets it, what triggers it, and how it looks.' : p.getAttribute('data-campaigns'); }
+    if (sub) showTemplates(sub.id);
+  }
+  function getJson(path) {
+    return fetch(path, { cache: 'no-cache', credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+  }
+  function showTemplates(id) {
+    if (!tpl.loading) tpl.loading = getJson('admin-email-previews/manifest.json').then(function (m) { tpl.manifest = m; return m; });
+    tpl.loading.then(function (m) {
+      var list = m.emails || [];
+      var cur = list.filter(function (e) { return e.id === id; })[0] || list[0];
+      if (!cur) { el('et-detail').innerHTML = '<p class="empty">No templates were found.</p>'; return; }
+      tpl.id = cur.id;
+      renderTemplateList(m, cur.id);
+      renderTemplateDetail(m, cur);
+    }).catch(function () {
+      tpl.loading = null;
+      el('et-list').innerHTML = '';
+      el('et-detail').innerHTML = '<p class="empty">The template previews could not be loaded. They are built with <code>node tools/build-templates.mjs</code> and deployed with the site.</p>';
+    });
+  }
+  function statusPill(m, e) { return '<span class="pill ' + (STATUS_KIND[e.status] || 'muted') + '">' + esc((m.statuses || {})[e.status] || e.status) + '</span>'; }
+  function renderTemplateList(m, curId) {
+    var groups = (m.groups || []).slice();
+    (m.emails || []).forEach(function (e) { if (groups.indexOf(e.group) < 0) groups.push(e.group); });
+    el('et-list').innerHTML = '<h2>' + esc((m.emails || []).length) + ' emails</h2>' + groups.map(function (g) {
+      var rows = m.emails.filter(function (e) { return e.group === g; });
+      if (!rows.length) return '';
+      return '<div class="et-group"><h3>' + esc(g) + '</h3>' + rows.map(function (e) {
+        return '<a class="et-item" href="#email/templates/' + esc(e.id) + '"' + (e.id === curId ? ' aria-current="true"' : '') + '><span class="et-name">' + esc(e.name) + '</span>' + statusPill(m, e) + '</a>';
+      }).join('') + '</div>';
+    }).join('');
+  }
+  function applyWidth() {
+    var f = el('et-frame'); if (!f) return;
+    f.style.width = tpl.width === 'phone' ? '390px' : '640px';
+    $$('[data-et-width]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-et-width') === tpl.width ? 'true' : 'false'); });
+  }
+  function renderTemplateDetail(m, e) {
+    var row = function (k, v) { return v ? '<div class="et-row"><dt>' + esc(k) + '</dt><dd>' + v + '</dd></div>' : ''; };
+    el('et-detail').innerHTML =
+      '<div class="et-top"><div><h2 class="et-title">' + esc(e.name) + '</h2><p class="small muted">' + esc(e.group) + '</p></div>' + statusPill(m, e) + '</div>' +
+      '<dl class="et-meta">' +
+        row('Subject', esc(e.subject)) +
+        row('Goes to', esc(e.to)) +
+        row(e.status === 'template' ? 'Trigger' : 'Sent when', esc(e.trigger)) +
+        row('Kind', e.status === 'auth' ? 'Account email, sent by the sign-in system (Supabase Auth)' : e.marketing ? 'Marketing: carries an unsubscribe link' : 'Transactional: no unsubscribe link') +
+        row('Template file', '<code>' + esc(e.file) + '</code>') +
+        row('Code', e.code ? '<span class="small muted">' + esc(e.code) + '</span>' : '') +
+        row('Note', esc(e.note)) +
+      '</dl>' +
+      '<div class="et-bar"><span class="small muted">Preview with sample data</span><span class="et-widths" role="group" aria-label="Preview width">' +
+        '<button type="button" class="btn sm" data-et-width="desktop">Desktop</button><button type="button" class="btn sm" data-et-width="phone">Phone</button></span></div>' +
+      '<div class="et-well"><iframe id="et-frame" class="et-frame" title="Preview of ' + esc(e.name) + '" sandbox=""></iframe></div>';
+    applyWidth();
+    var put = function (p) { if (tpl.id === e.id && el('et-frame')) el('et-frame').srcdoc = p.html; };
+    if (tpl.cache[e.id]) return put(tpl.cache[e.id]);
+    getJson('admin-email-previews/' + encodeURIComponent(e.id) + '.json').then(function (p) { tpl.cache[e.id] = p; put(p); })
+      .catch(function () { if (tpl.id === e.id) $('.et-well').innerHTML = '<p class="empty">This preview could not be loaded.</p>'; });
+  }
+
   window.JDFStaffEmail = {
-    // Called each time #email is opened. The first call wires the page up; later calls just refresh the list.
+    // Called each time #email is opened (and on each hash change inside it). The first call wires the page up;
+    // later calls refresh the campaign list, or show the Templates tab for #email/templates[/<id>].
     show: function (h) {
       host = h;
+      var sub = tplSub();
+      showTab(sub);
+      if (sub) return;   // the Templates tab reads static files only: no API call, nothing to refresh
       var U = pagerTools();
       if (U) paging = U.readPage((h && h.q) || {});   // #email?page=2&size=50 (Back and bookmarks)
       if (!started) start(); else refresh();
     },
   };
+  // If the app finished signing in before this file loaded (slow connection, page opened straight on #email),
+  // the Email view is already on screen but nobody called show(). Ask the app to route again.
+  var mailView = $('#view-email');
+  if (mailView && !mailView.hidden && /^#email/.test(location.hash)) window.dispatchEvent(new Event('hashchange'));
 })();

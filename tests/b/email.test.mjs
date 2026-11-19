@@ -57,8 +57,8 @@ for (const n of files) {
   ok(!/\{\{/.test(r.html) && !/\{\{/.test(r.subject) && !/\{\{/.test(r.text), n + ': no unfilled tags');
   ok(!/[–—]/.test(r.html + r.text + r.subject), n + ': no dashes');
   ok(r.text.length > 200 && !/<[a-z]/i.test(r.text), n + ': plain-text part is text');
-  // Lane V: the NEW shield (images/icon-shield.png) in every email, never the old badge or the rejected drafts.
-  ok(r.html.includes('src="https://www.lajdf.com/images/icon-shield.png"') && !r.html.includes('jdf-official-badge') && !r.html.includes('jdf-safety.vercel.app') && !r.html.includes('/images/logo'), n + ': logo url');
+  // The masthead shield comes from tools/email-catalog.mjs (LOGO): the original shield made small (email-shield.png), or the flat one (icon-shield.png). Never the old badge or the rejected drafts.
+  ok(/src=\"https:\/\/www\.lajdf\.com\/images\/(email|icon)-shield\.png\"/.test(r.html) && !r.html.includes('jdf-official-badge') && !r.html.includes('jdf-safety.vercel.app') && !r.html.includes('/images/logo'), n + ': logo url');
   ok(/<title>[^<]+<\/title>/.test(r.html) && r.subject.length > 3, n + ': subject');
   ok(/#0b1329/.test(r.html) && /#d97706/.test(r.html), n + ': brand navy and gold');
   if (E.MARKETING_TEMPLATES.has(n)) ok(r.html.includes('api/email-unsubscribe?t=abc') && /Unsubscribe/.test(r.text), n + ': unsubscribe link');
@@ -254,9 +254,9 @@ let campId;
 /* ---- 6b. templates with placeholders cannot reach the audience ---- */
 {
   const asStaff = { headers: { authorization: 'Bearer staff-token' } };
-  const ph = await E.findPlaceholders('year-end-impact');
-  ok(ph.length >= 1, 'year-end-impact still has a placeholder note: ' + ph.join(' | '));
-  const mk = await call('email-campaign', Object.assign({ method: 'POST', body: { action: 'save', template: 'year-end-impact', subject: 'Year', body_md: 'x', merge: { year: '2026', phase1_percent: '1', phase1_raised: '1', last_gift_date: '1', year_patrol_hours: '1', year_k9_sweeps: '1', year_added_days: '1' } } }, asStaff));
+  const ph = await E.findPlaceholders('campaign-sponsor-a-patrol-day');
+  ok(ph.length >= 1, 'campaign-sponsor-a-patrol-day still has a placeholder note: ' + ph.join(' | '));
+  const mk = await call('email-campaign', Object.assign({ method: 'POST', body: { action: 'save', template: 'campaign-sponsor-a-patrol-day', subject: 'Year', body_md: 'x', merge: { year: '2026', phase1_percent: '1', phase1_raised: '1', last_gift_date: '1', year_patrol_hours: '1', year_k9_sweeps: '1', year_added_days: '1' } } }, asStaff));
   const r = await call('email-campaign', Object.assign({ method: 'POST', body: { action: 'send', id: mk.body.campaign.id, confirm_count: 228 } }, asStaff));
   eq(r.body.error, 'template_placeholders', 'send refused while a placeholder note remains');
   await call('email-campaign', Object.assign({ method: 'POST', body: { action: 'delete', id: mk.body.campaign.id } }, asStaff));

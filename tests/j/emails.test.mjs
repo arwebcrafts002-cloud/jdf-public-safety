@@ -14,7 +14,7 @@ const E = require('../../api/_lib/email.js');
 const T = require('../../api/_lib/templates.js');
 const src = (n) => fs.readFileSync(path.join(root, 'emails', n + '.html'), 'utf8');
 const NAMES = fs.readdirSync(path.join(root, 'emails')).filter((f) => f.endsWith('.html')).map((f) => f.slice(0, -5)).sort();
-const BADGE = 'https://www.lajdf.com/images/icon-shield.png';   // lane V: the NEW shield (551x551), replacing the old badge
+const BADGE = /^https:\/\/www\.lajdf\.com\/images\/(email|icon)-shield\.png$/;   // tools/email-catalog.mjs LOGO: the original shield made small (168x227), or the flat one (square)
 const DASH = new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']');
 
 // Subject and merge tags of every template before the redesign (commit 75544ca). Content stays; only the look changes.
@@ -66,9 +66,11 @@ test('logo: the new JDF shield only, never squashed, with alt text', () => {
     const imgs = all(/<img\b[^>]*>/g, h).map((m) => m[0]).filter((t) => !/signature-david\.png/.test(t));   // plus the signer's signature where there is one
     assert.equal(imgs.length, 1, n + ': one image, the shield');
     const img = imgs[0];
-    assert.ok(img.includes('src="' + BADGE + '"'), n + ': new shield url');
+    const srcUrl = / src="([^"]+)"/.exec(img)[1];
+    assert.match(srcUrl, BADGE, n + ': shield url');
     const w = Number(/ width="(\d+)"/.exec(img)[1]), ht = Number(/ height="(\d+)"/.exec(img)[1]);
-    assert.ok(Math.abs(ht - w) < 0.5, n + ': ' + w + 'x' + ht + ' keeps the square 551x551 shape');
+    const ratio = /email-shield/.test(srcUrl) ? 227 / 168 : 1;
+    assert.ok(Math.abs(ht - w * ratio) < 1, n + ': ' + w + 'x' + ht + ' keeps the shape of the image file, never squashed');
     assert.match(img, /style="[^"]*height:auto/, n + ': height:auto so clients keep the exact ratio');
     assert.match(img, /alt="JDF Public Safety shield"/, n + ': alt text');
     assert.ok(!/images\/logo|logo\.png|jdf-email-header|jdf-official-badge/.test(h), n + ': no rejected draft or old logos');
