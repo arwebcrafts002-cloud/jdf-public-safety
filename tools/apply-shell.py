@@ -150,7 +150,7 @@ def footer(p):
       <div class="smallprint">
         <span>In an emergency, call <a href="tel:911">911</a> first.</span>
         <span>Armed response by KD Security, PPO# 120677</span>
-        <span>&copy; 2026 JDF Public Safety</span>
+        <span>&copy; 2026 JDF Public Safety &nbsp;&middot;&nbsp; <a class="staff-link" href="{p}admin.html" rel="nofollow">Staff sign in</a></span>
       </div>
     </div>
   </footer>'''
@@ -186,7 +186,7 @@ def apply(f):
     head_end = h.index('</head>')
     head = h[:head_end]
     last = list(re.finditer(r'[ \t]*<link rel="stylesheet" href="[^"]+">\n', head))[-1]
-    h = h[:last.end()] + f'  <link rel="stylesheet" href="{p}css/site-shell.css?v=3">\n' + h[last.end():]
+    h = h[:last.end()] + f'  <link rel="stylesheet" href="{p}css/site-shell.css?v=4">\n' + h[last.end():]
     # perf head block (fonts, preconnect, hero preload), placed before the first stylesheet
     h = re.sub(r'[ \t]*<!-- u:perf -->.*?<!-- /u:perf -->\n', '', h, flags=re.S)
     first = re.search(r'[ \t]*<link rel="stylesheet" href="[^"]+">\n', h)

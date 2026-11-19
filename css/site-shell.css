@@ -457,3 +457,4 @@ body .site-header .nav-signin { display: inline-flex; align-items: center; min-h
 body .site-header .nav-signin:hover, body .site-header .nav-signin:focus-visible { border-color: #0b1329; background: #f7f8fb; }
 body .mobile-nav-cta .nav-signin { display: flex; justify-content: center; margin: 0 0 10px; }
 @media (max-width: 1080px) { body .site-header .nav-right .nav-signin { display: none; } }
+body .site-footer .smallprint a.staff-link { color: #475569; font-weight: 500; text-decoration: underline; }
