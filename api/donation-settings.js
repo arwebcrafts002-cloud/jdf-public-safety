@@ -56,7 +56,7 @@ const DEFAULTS = {
     { slug: 'supporter', name: 'Supporter', min_cents: 36000, items: 'Hat, sticker and thank-you card', shirt: false },
     { slug: 'friend', name: 'Friend', min_cents: 18000, items: 'Sticker and thank-you card', shirt: false },
   ],
-  settings: { founders_total: 20, founder_min_cents: 360000, min_cents: 100, max_cents: 5000000, monthly_enabled: true },
+  settings: { founders_total: 18, founder_min_cents: 360000, min_cents: 100, max_cents: 5000000, monthly_enabled: true },
 };
 
 async function get(path) {

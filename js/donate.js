@@ -360,7 +360,7 @@
     merch.hidden = !t;
     if (!t) return;
     var founder = t.slug === 'founder';
-    byId('merch-line').innerHTML = 'This gift reaches the <b>' + t.name + '</b> level' + (founder ? ', limited to the first 20 founding donors' : '') + '. Included: ' + t.items + '.';
+    byId('merch-line').innerHTML = 'This gift reaches the <b>' + t.name + '</b> level' + (founder ? ', limited to the first 18 founding donors' : '') + '. Included: ' + t.items + '.';
     byId('merch-wall').hidden = !founder;
     byId('merch-ship').hidden = optOut.checked;
     byId('merch-size').hidden = !t.shirt;
