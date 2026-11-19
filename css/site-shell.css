@@ -55,13 +55,8 @@ body .site-header .dropdown-desc { display: block; margin-top: 2px; font: 400 12
 body .site-header .dropdown-link:hover .dropdown-title, body .site-header .dropdown-link.active .dropdown-title { color: var(--shell-gold-hi) !important; }
 body .site-header .dropdown-link:hover .dropdown-desc, body .site-header .dropdown-link.active .dropdown-desc { color: #334155 !important; }
 
-/* ---------- Right side: a quiet 911 text link, then Donate (Lane Y) ---------- */
+/* ---------- Right side: Sign in, then Donate ---------- */
 body .site-header .nav-right { display: flex; align-items: center; gap: 18px; flex: none; }
-body .site-header .nav-911 {
-  display: inline-block; padding: 8px 4px; border: 0; background: none; text-decoration: none;
-  color: #b91c1c; font: 700 13px/1 var(--font-head, 'Outfit', sans-serif); letter-spacing: .06em;
-}
-body .site-header .nav-911:hover { color: #7f1d1d; text-decoration: underline; text-underline-offset: 4px; }
 body .site-header .top-cta {
   display: inline-flex; align-items: center; justify-content: center; padding: 13px 26px; border-radius: 10px; border: 0;
   background: linear-gradient(180deg, #f0a52a, #d97706); color: #1a1205; font: 800 15px/1 var(--font-head, 'Outfit', sans-serif); letter-spacing: .02em; text-transform: none; text-decoration: none;
@@ -371,7 +366,6 @@ img[width][height] { height: auto; }
 
 /* Header: every control at least 44 px */
 body .site-header .brand { display: flex; align-items: center; min-width: 44px; min-height: 44px; }
-body .site-header .nav-911 { min-height: 44px; }
 body .site-header .nav-right .top-cta { min-height: 44px; }
 
 @media (max-width: 1080px) {

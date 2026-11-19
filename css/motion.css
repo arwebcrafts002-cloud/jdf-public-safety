@@ -175,7 +175,7 @@
   transition: all .3s var(--x-ease); position: relative; overflow: hidden;
 }
 .x-tab svg { width: 24px; height: 24px; flex: none; fill: none; stroke: var(--x-gold-2); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: stroke .3s; }
-.x-tab:hover { transform: translateX(4px); border-color: var(--gold-border); }
+.x-tab:hover { transform: translateY(-2px); border-color: var(--gold-border); }
 .x-tab:focus-visible { outline: 3px solid var(--x-gold); outline-offset: 2px; }
 .x-tab[aria-selected="true"] { background: var(--x-navy); color: #fff; border-color: var(--x-navy); box-shadow: 0 14px 34px rgba(11, 19, 41, .28); }
 .x-tab[aria-selected="true"] svg { stroke: var(--x-gold); }
@@ -207,6 +207,8 @@
 .x-map .lbl { font: 800 10.5px var(--font-head); letter-spacing: .16em; fill: #8ea0c9; text-transform: uppercase; }
 .x-map .zone { fill: rgba(229, 154, 14, .13); stroke: #e59a0e; stroke-width: 2; stroke-dasharray: 8 7; }
 .x-map .sweep { transform-origin: 325px 215px; opacity: .55; }
+/* 19 Nov: coverage is drawn as a broad soft glow, never a hard outline (do not pinpoint the patrol area) */
+body .x-map .zone.soft { stroke: none; stroke-dasharray: none; fill: url(#xzone); }
 .js-motion .x-map .sweep { animation: x-spin 7s linear infinite; }
 @keyframes x-spin { to { transform: rotate(360deg); } }
 .x-map .unit circle:first-child { fill: rgba(229, 154, 14, .25); }
@@ -232,7 +234,7 @@
   all: unset; box-sizing: border-box; cursor: pointer; width: 100%; padding: 18px 20px; border-radius: 16px;
   border: 1px solid var(--x-line); background: rgba(255, 255, 255, .035); transition: all .3s var(--x-ease);
 }
-.x-zone-btn:hover { background: rgba(255, 255, 255, .07); transform: translateX(-4px); }
+.x-zone-btn:hover { background: rgba(255, 255, 255, .07); transform: translateY(-2px); }
 .x-zone-btn:focus-visible { outline: 3px solid var(--x-gold); outline-offset: 2px; }
 .x-zone-btn[aria-pressed="true"] { border-color: var(--x-gold); background: rgba(229, 154, 14, .1); }
 .x-zone-btn small { display: inline-block; font: 800 10px var(--font-head); letter-spacing: .18em; text-transform: uppercase; color: #060b1a; background: var(--x-gold); padding: 4px 8px; border-radius: 5px; }
@@ -254,7 +256,7 @@
   width: 76px; height: 76px; margin: 0 auto 12px; border-radius: 22px; display: grid; place-content: center;
   background: #fff; border: 1px solid var(--border-light); box-shadow: 0 10px 26px rgba(11, 19, 41, .09); transition: all .3s var(--x-ease);
 }
-.x-stop:hover div { transform: translateY(-6px) rotate(-3deg); border-color: var(--x-gold); box-shadow: 0 18px 36px rgba(217, 119, 6, .22); }
+.x-stop:hover div { transform: translateY(-3px); border-color: var(--x-gold); box-shadow: 0 18px 36px rgba(217, 119, 6, .22); }
 .x-stop svg { width: 32px; height: 32px; fill: none; stroke: var(--brand-navy); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .x-stop b { font: 800 13px var(--font-head); letter-spacing: .12em; text-transform: uppercase; color: var(--brand-navy); }
 .x-route-cap { text-align: center; color: var(--x-gold-2); font: 800 12px var(--font-head); letter-spacing: .18em; text-transform: uppercase; margin-bottom: 46px; }

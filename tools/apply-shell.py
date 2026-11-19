@@ -7,6 +7,7 @@ import glob, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKIP = ('account.html', 'trainings.html')
+MOTION_V = 2
 
 def chev():
     return '<svg class="dropdown-chevron" width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
@@ -15,8 +16,6 @@ MENU = [
     ('link', 'Home', 'index.html'),
     ('drop', 'About', [
         ('About', 'about.html', 'Who we are and who we serve'),
-        ('911 Comes First', 'operational-procedures.html', 'How JDF escalates to 911 and LAPD'),
-        ('Operational Models', 'operational-models.html', 'How community response is organized'),
         ('Advisory Board', 'advisory-board.html', 'Professional guidance and oversight'),
         ('Technology', 'technology.html', 'Dispatch, intel and early warning'),
         ('Photos and Press', 'gallery.html', 'Pictures from the field and news coverage'),
@@ -28,7 +27,7 @@ MENU = [
     ]),
     ('drop', 'Get Involved', [
         ('Donate', 'donate.html', 'Fund patrols, training and equipment'),
-        ('Founders Club', 'founders.html', 'Twenty founding seats'),
+        ('Founders Club', 'founders.html', 'Eighteen founding seats'),
         ('Create an account', 'join.html', 'Register for classes as a member'),
         ('Member sign in', 'account.html', 'Already have an account?'),
         ('Newsletter', './index.html#newsletter', 'Updates by email, confirm first'),
@@ -72,7 +71,6 @@ def header(p):
     out.append(f'''        </nav>
 
         <div class="nav-right">
-          <a href="tel:911" class="nav-911" aria-label="Emergency? Call 911" title="Emergency? Call 911">911</a>
           <a href="{p}account.html" class="nav-signin">Sign in</a>
           <a href="{p}donate.html" class="top-cta">Donate</a>
         </div>
@@ -119,8 +117,6 @@ def footer(p):
           <div class="footer-col">
             <h4>About</h4>
             <a href="{p}about.html">About</a>
-            <a href="{p}operational-procedures.html">911 Comes First</a>
-            <a href="{p}operational-models.html">Operational Models</a>
             <a href="{p}advisory-board.html">Advisory Board</a>
             <a href="{p}technology.html">Technology</a>
             <a href="{p}gallery.html">Photos and Press</a>
@@ -186,7 +182,10 @@ def apply(f):
     head_end = h.index('</head>')
     head = h[:head_end]
     last = list(re.finditer(r'[ \t]*<link rel="stylesheet" href="[^"]+">\n', head))[-1]
-    h = h[:last.end()] + f'  <link rel="stylesheet" href="{p}css/site-shell.css?v=4">\n' + h[last.end():]
+    h = h[:last.end()] + f'  <link rel="stylesheet" href="{p}css/site-shell.css?v=5">\n' + h[last.end():]
+    # cache-busters for the shared motion layer (bump MOTION_V when css/motion.css or js/motion.js changes)
+    h = re.sub(r'(href="/?css/motion\.css)(\?v=\d+)?"', lambda m: '%s?v=%d"' % (m.group(1), MOTION_V), h)
+    h = re.sub(r'(src="/?js/motion\.js)(\?v=\d+)?"', lambda m: '%s?v=%d"' % (m.group(1), MOTION_V), h)
     # perf head block (fonts, preconnect, hero preload), placed before the first stylesheet
     h = re.sub(r'[ \t]*<!-- u:perf -->.*?<!-- /u:perf -->\n', '', h, flags=re.S)
     first = re.search(r'[ \t]*<link rel="stylesheet" href="[^"]+">\n', h)
