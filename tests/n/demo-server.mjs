@@ -78,13 +78,50 @@ async function seed(now) {
   tools.addUser('second', { id: second.id, email: second.email, email_confirmed_at: now.toISOString(), last_sign_in_at: D.iso(D.daysAgo(2)) });
   for (const m of D.members) tools.addUser('m-' + m.profile.id, { id: m.profile.id, email: m.profile.email, email_confirmed_at: m.confirmed ? m.profile.created_at : null, last_sign_in_at: m.confirmed ? m.profile.created_at : null });
 
+  // Lane dedupe: invented duplicates for the People screen. "Brandon Ostfeld" gave with two email addresses (one has a member
+  // account): a same-name pair for staff to check. the fifth demo donor has a second donor record whose address differs only by a capital letter (People already shows one person; two donor records): a certain pair. They live only in the People database, so the other demo screens are unchanged.
+  const mkDonor = (id, email, first, last, phone, days) => ({ id: '33333333-4444-4555-8666-' + id, email, first_name: first, last_name: last, phone, sms_consent: false, created_at: D.iso(D.daysAgo(days)) });
+  const mkGift = (id, donor, days, cents) => ({ id: '55555555-4444-4555-8666-' + id, donor_id: donor.id, donor_email: donor.email, paid_at: D.iso(D.daysAgo(days)), amount_cents: cents, refunded_cents: 0, currency: 'USD', status: 'completed', frequency: 'once', fund: 'general', source: 'website', is_anonymous: false, receipt_url: null, square_payment_id: 'demo-dup-' + id, subscription_id: null, founder_number: null, payment_method: 'card', payment_label: 'Visa ending 4242', fee_cents: 0, fee_covered: false });
+  const mkPerson = (d, gifts, extra) => Object.assign({ email: d.email, name: d.first_name + ' ' + d.last_name, phone: d.phone, tags: ['Donor'], staff_tags: [], founder_number: null, member_status: null, profile_id: null, gifts: gifts.length,
+    lifetime_cents: gifts.reduce((a, g) => a + g.amount_cents, 0), this_year_cents: gifts.reduce((a, g) => a + g.amount_cents, 0), first_gift_at: gifts[gifts.length - 1].paid_at, last_gift_at: gifts[0].paid_at, active_monthly_cents: 0, subscriptions: 0, funds: ['general'],
+    classes: 0, newsletter: false, alerts_opt_in: false, messages: 0, widget_messages: 0, concerns: 0, note: '', merged_from: [], last_message_at: null }, extra || {});
+  const b1 = mkDonor('000000000001', 'brandon.ostfeld@example.org', 'Brandon', 'Ostfeld', '(555) 010-4477', 120), b2 = mkDonor('000000000002', 'bostfeld@example.net', 'Brandon', 'Ostfeld', '', 40);
+  const base = D.donors[4];   // the same address as an existing donor, written with capitals
+  const cDup = mkDonor('000000000003', base.email.charAt(0).toUpperCase() + base.email.slice(1), base.first_name, base.last_name, '', 25);
+  const dupGifts = [mkGift('000000000001', b1, 100, 5000), mkGift('000000000002', b1, 60, 10000), mkGift('000000000003', b2, 12, 2500)].concat([Object.assign(mkGift('000000000004', cDup, 9, 3000), { donor_email: base.email })]);   // People keys gifts by the lower-case address
+  const dupDonors = [b1, b2, cDup];
+  const dupPeople = [mkPerson(b1, dupGifts.filter((g) => g.donor_id === b1.id)), mkPerson(b2, dupGifts.filter((g) => g.donor_id === b2.id), { member_status: 'approved', profile_id: '66666666-4444-4555-8666-000000000001', tags: ['Donor', 'Member: approved'] })]
+    ;
+  // The database function merge_donors (db/dedupe.sql) in miniature, so the demo's Merge buttons do something.
+  const mergeDonorsDemo = (b, t) => {
+    if (b.p_keep === b.p_drop) throw Object.assign(new Error('same_donor'), { code: 'P0001' });
+    const k = t.donors.find((x) => x.id === b.p_keep), d = t.donors.find((x) => x.id === b.p_drop);
+    if (!k || !d) throw Object.assign(new Error('not_found'), { code: 'P0001' });
+    const moved = {};
+    for (const tb of ['donations', 'subscriptions']) { let n = 0; for (const r of t[tb]) if (r.donor_id === d.id) { r.donor_id = k.id; n++; } if (n) moved[tb] = n; }
+    k.alternate_emails = Array.from(new Set((k.alternate_emails || []).concat(d.alternate_emails || [], [d.email.toLowerCase()]))).filter((x) => x !== k.email.toLowerCase());
+    if (!k.phone && d.phone) k.phone = d.phone; else if (d.phone && d.phone !== k.phone) k.alternate_phones = (k.alternate_phones || []).concat([d.phone.replace(/\D/g, '')]);
+    t.donors.splice(t.donors.indexOf(d), 1);
+    const pk = t.people.find((x) => x.email === k.email), pd = t.people.find((x) => x.email === d.email);
+    if (pk && pd) {
+      pk.gifts += pd.gifts; pk.lifetime_cents += pd.lifetime_cents; pk.this_year_cents += pd.this_year_cents; pk.subscriptions += pd.subscriptions; pk.active_monthly_cents += pd.active_monthly_cents;
+      if (pd.last_gift_at && (!pk.last_gift_at || pd.last_gift_at > pk.last_gift_at)) pk.last_gift_at = pd.last_gift_at;
+      if (pd.first_gift_at && (!pk.first_gift_at || pd.first_gift_at < pk.first_gift_at)) pk.first_gift_at = pd.first_gift_at;
+      if (!pk.profile_id && pd.profile_id) { pk.profile_id = pd.profile_id; pk.member_status = pd.member_status; pk.tags = pk.tags.concat(pd.tags.filter((x) => !pk.tags.includes(x))); }
+      pk.merged_from = (pk.merged_from || []).concat([pd.email]);
+      t.people.splice(t.people.indexOf(pd), 1);
+    }
+    t.people_merges.push({ from_email: d.email.toLowerCase(), into_email: k.email.toLowerCase() });
+    return { keep: k.id, drop: d.id, keep_email: k.email, drop_email: d.email, moved, alternate_emails: k.alternate_emails, alternate_phones: k.alternate_phones || [] };
+  };
+
   // admin-people database
   const peopleDb = makePeopleDb({
-    people: D.people, people_merges: [], people_tags: [{ email: D.donors[0].email, tag: 'Board contact' }, { email: D.donors[3].email, tag: 'Event volunteer' }], people_notes: [],
-    donors: D.donors, donations: D.donations, subscriptions: D.subscriptions, profiles: D.profiles, registrations: D.registrations, training_sessions: D.sessions,
+    people: D.people.concat(dupPeople), people_merges: [], people_tags: [{ email: D.donors[0].email, tag: 'Board contact' }, { email: D.donors[3].email, tag: 'Event volunteer' }], people_notes: [],
+    donors: D.donors.concat(dupDonors), donations: D.donations.concat(dupGifts), subscriptions: D.subscriptions, profiles: D.profiles, registrations: D.registrations, training_sessions: D.sessions,
     contact_messages: D.contact.concat(D.widget), concern_reports: D.concerns, subscribers: D.subscribers.map((s) => Object.assign({}, s, { status: s.confirmed_at && !s.unsubscribed_at ? 'confirmed' : s.status })),
     funds: Object.keys(FUND_LABELS).map((slug) => ({ slug, label: FUND_LABELS[slug] })), email_sends: D.sends, training_settings: [{ id: true, address_reveal_hours: 24 }], staff_audit: [],
-  }, { rpcs: { person_key: (b) => String(b.p).toLowerCase() } });
+  }, { rpcs: { person_key: (b) => String(b.p).toLowerCase(), merge_donors: mergeDonorsDemo } });
 
   const campaigns = [
     { id: '99999999-0000-4000-8000-000000000001', name: 'November briefing', template: 'monthly-safety-briefing', subject: 'November safety briefing', body_md: 'Hello {{first_name}},\n\nSample text.', merge: {}, status: 'sent', scheduled_at: null, started_at: D.iso(D.daysAgo(9)), sent_at: D.iso(D.daysAgo(9)), recipient_count: 14, sent_count: 14, failed_count: 0, created_at: D.iso(D.daysAgo(12)), updated_at: D.iso(D.daysAgo(9)) },

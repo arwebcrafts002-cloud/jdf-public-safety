@@ -135,11 +135,9 @@ async function sb(method, path, body, prefer) {
 }
 
 async function upsertDonor(d, squareCustomerId) {
-  const row = { email: d.email, first_name: d.first_name, last_name: d.last_name, phone: d.phone };
-  if (squareCustomerId) row.square_customer_id = squareCustomerId;
-  Object.keys(row).forEach((k) => (row[k] === undefined || row[k] === null) && delete row[k]);
-  const rows = await sb('POST', 'donors?on_conflict=email', row, 'resolution=merge-duplicates,return=representation');
-  return rows[0] && rows[0].id;
+  // Lane dedupe: an existing donor is found by email (or an address merged into it), then Square customer, then phone + name.
+  const donor = await require('./_lib/donor-match.js').ensureDonor(sb, { email: d.email, first_name: d.first_name, last_name: d.last_name, phone: d.phone }, squareCustomerId);
+  return donor && donor.id;
 }
 
 // Level and thank-you-item columns copied from the intent onto the donation (same names in both tables).
