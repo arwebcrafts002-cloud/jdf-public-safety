@@ -126,6 +126,12 @@ export const CATALOG = [
   // Members
   T('member-approved', 'Member approved for classes', 'Members', 'The member',
     'Staff approve a member under Approvals in the staff area (api/admin-tools.js, sendApproved).', 'live'),
+  // Lane campaign (D9): the ambassador program.
+  T('ambassador-new-gift', 'Ambassador: a gift through your link', 'Members', 'The ambassador whose link the gift came through',
+    'A gift made through the personal link of an approved ambassador is completed in Square (api/square-webhook.js, api/_lib/ambassadors.js notifyGift). Once per gift, monthly payments included. Shows only the first name of the donor, or "An anonymous donor".', 'live',
+    { donor_name: 'Sample', gift_amount: '$180', gift_type: 'a gift', raised: '$1,260', gift_count: '7', goal: '$5,000', campaign_line: 'Together, the year-end campaign has raised $000,000 of $250,000.',
+      page_url: SITE + '/give?a=sample-ambassador', account_url: SITE + '/account.html#ambassador', signer_name: 'Leah Rosen', signer_title: 'Donor Relations Coordinator' },
+    { note: 'Every figure in this preview is a sample. The real email shows the own totals of the ambassador, from completed gifts.' }),
   T('report-concern-confirmation', 'Report received', 'Members', 'The person who filed a report',
     'Not wired yet. The report form saves the report and alerts staff, but sends the reporter nothing.', 'template', { reference_id: 'RPT-2026-0457' }),
   // Staff

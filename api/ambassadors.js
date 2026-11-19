@@ -1,0 +1,78 @@
+/**
+ * GET  /api/ambassadors[?a=<slug>]   The year-end page's live figures: the campaign goal, amount raised, gifts, donors,
+ *                                    days left, the ambassador leaderboard, and (with ?a=) that ambassador's public card
+ *                                    when they are approved. No email address, donor name or account id, ever.
+ * POST /api/ambassadors { action, ... }
+ *   attribute  { intentId, slug }    Credits a gift's stored details to an approved ambassador, by slug only, before the
+ *                                    payment is sent (js/donate.js). No sign-in: the intent id is unguessable and only the
+ *                                    donor's own browser has it, and the rules in api/_lib/ambassadors.js attribute()
+ *                                    stop a gift being moved or credited after it is paid.
+ *   me                               The signed-in member's own ambassador record and totals.        (Bearer token)
+ *   apply      { display_name, bio, goal_dollars, photo_url, show_on_leaderboard, slug? }           (Bearer token)
+ *   update     the same fields, any subset                                                            (Bearer token)
+ *
+ * The member actions need a confirmed email and a profile. Staff approve, pause and reject in /api/admin-tools.
+ * POSTs are JSON from our own origin only (the same requestGuard as api/square-pay.js).
+ *
+ * Environment variables: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY. Nothing new.
+ */
+'use strict';
+const A = require('./_lib/ambassadors.js');
+const T = require('./training-notify.js').lib;
+const pay = require('./square-pay.js')._test;
+
+async function member(ctx, req) {
+  const token = String((req.headers && req.headers.authorization) || '').replace(/^Bearer\s+/i, '').trim();
+  if (!token || token.length > 4096) throw new A.Bad(401, 'not_signed_in');
+  const user = await ctx.db.authUser(token);
+  if (!user || !A.UUID.test(String(user.id))) throw new A.Bad(401, 'not_signed_in');
+  if (!user.email_confirmed_at && !user.confirmed_at) throw new A.Bad(403, 'email_not_confirmed');
+  const p = (await ctx.db.rest('profiles?select=id,email,full_name,status,role&id=eq.' + user.id + '&limit=1'))[0];
+  if (!p) throw new A.Bad(403, 'no_profile');
+  return p;
+}
+
+async function handler(req, res, opts) {
+  const env = process.env;
+  const ctx = T.makeCtx(env, opts && opts.ctx);
+  const configured = !!(env.SUPABASE_URL && (env.SUPABASE_SERVICE_ROLE_KEY || (opts && opts.ctx && opts.ctx.db)));
+
+  if (req.method === 'GET') {
+    if (!configured) return res.status(200).json({ ok: true, campaign: null, leaderboard: [], ambassador: null });
+    try {
+      const slug = String((req.query && req.query.a) || '').toLowerCase().slice(0, 40);
+      const out = await A.publicState(ctx.db, A.SLUG_RE.test(slug) ? slug : '', ctx.now());
+      res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120');
+      return res.status(200).json(out);
+    } catch (err) {
+      console.error('ambassadors: public read failed', String(err && err.message).slice(0, 60));
+      return res.status(500).json({ ok: false });
+    }
+  }
+  if (req.method !== 'POST') { res.setHeader('Allow', 'GET, POST'); return res.status(405).json({ ok: false, error: 'method_not_allowed' }); }
+  res.setHeader('Cache-Control', 'no-store');
+  const blocked = pay.requestGuard(req);
+  if (blocked) return res.status(blocked.status).json({ ok: false, error: blocked.error });
+  if (!configured) return res.status(503).json({ ok: false, error: 'not_configured' });
+
+  let body = req.body;
+  if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = null; } }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return res.status(400).json({ ok: false, error: 'bad_json' });
+  const action = String(body.action || '');
+
+  try {
+    if (action === 'attribute') return res.status(200).json(Object.assign({ ok: true }, await A.attribute(ctx.db, body, ctx.now())));
+    if (!['me', 'apply', 'update'].includes(action)) return res.status(400).json({ ok: false, error: 'unknown_action' });
+    const me = await member(ctx, req);
+    if (action === 'me') return res.status(200).json(Object.assign({ ok: true }, await A.memberState(ctx.db, me, ctx.now())));
+    if (action === 'apply') return res.status(200).json(Object.assign({ ok: true }, await A.apply(ctx.db, me, body, ctx.now())));
+    return res.status(200).json(Object.assign({ ok: true }, await A.update(ctx.db, me, body, ctx.now())));
+  } catch (err) {
+    if (err instanceof A.Bad) return res.status(err.status).json(Object.assign({ ok: false, error: err.code }, err.extra));
+    if (A.tableMissing(err) || A.isMissing(err)) return res.status(503).json({ ok: false, error: 'not_configured' });
+    console.error('ambassadors: ' + action.slice(0, 20) + ' failed', String(err && err.message).slice(0, 60));
+    return res.status(502).json({ ok: false, error: 'failed' });
+  }
+}
+
+module.exports = handler;

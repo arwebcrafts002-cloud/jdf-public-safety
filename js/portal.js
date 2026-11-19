@@ -195,7 +195,112 @@
       app.update('profile', me);
       classes(session, me);
       settings(session, me);
+      ambassador(session, me);
     });
+  }
+
+  /* ---------------- Ambassador (lane campaign, D9) -----------
+     A member applies with a display name, a short note, an optional goal and photo link. Staff approve in the staff
+     area. Once approved: the personal link to copy and share, totals, and the same form to edit the page.
+     /api/ambassadors checks the sign-in and the confirmed email, and decides everything; this only draws it. */
+  function ambassador(session, me) {
+    var panel = $('#a-panel');
+    if (!panel) return;
+    var msg = $('#a-msg'), form = $('#a-form'), bio = $('#a-bio'), count = $('#a-bio-count');
+    var current = null;
+    var errText = function (j) {
+      if (j.error === 'email_not_confirmed') return 'Confirm your email address first (check your inbox for the link we sent), then apply here.';
+      if (j.error === 'invalid_fields') {
+        var f = (j.fields || [])[0];
+        return f === 'display_name' ? 'Enter a display name of at least 2 characters.' : f === 'bio' ? 'Keep your note to 600 characters.' : f === 'goal' ? 'Enter a goal in whole dollars, from $10.' : f === 'photo_url' ? 'The photo link must start with https://.' : 'Please check the form.';
+      }
+      if (j.error === 'rejected') return 'This application was not approved. Write to info@lajdf.com with questions.';
+      if (j.error === 'not_allowed') return 'This account cannot apply. Write to info@lajdf.com with questions.';
+      if (j.error === 'exists') return 'You already have an ambassador page.';
+      if (j.error === 'not_configured' || j.status === 404) return 'The ambassador program opens here shortly. Please check back.';
+      return 'That did not work. Please try again, or write to info@lajdf.com.';
+    };
+    var shareText = function (a) { return 'I am raising money for JDF Public Safety\'s year-end campaign. Every gift keeps trained patrol on our streets, for the whole community. Give through my page: ' + a.link; };
+
+    function fill(a) {
+      $('#a-name').value = a ? a.display_name : ((me && me.full_name) || '');
+      bio.value = a ? a.bio : '';
+      $('#a-goal').value = a && a.goal_cents ? Math.round(a.goal_cents / 100) : '';
+      $('#a-photo').value = a && a.photo_url ? a.photo_url : '';
+      $('#a-board').checked = a ? a.show_on_leaderboard !== false : true;
+      count.textContent = String(bio.value.length);
+    }
+
+    function draw(a) {
+      current = a;
+      app.update('ambassador', a);
+      $('#a-loading').hidden = true;
+      $('#a-intro').hidden = !!a;
+      var st = $('#a-state'), live = $('#a-live');
+      live.hidden = !(a && a.status === 'approved');
+      st.hidden = !(a && a.status !== 'approved');
+      form.hidden = !!(a && a.status === 'rejected');
+      $('#a-form-h').textContent = !a ? 'Apply to be an ambassador' : a.status === 'pending' ? 'Your application' : 'Edit your page';
+      $('#a-submit').textContent = !a ? 'Send my application' : 'Save changes';
+      if (a && a.status === 'pending') st.innerHTML = '<span class="p-pill wait">Waiting for approval</span><p>Thank you. JDF staff review every page before it goes live. You can still change your application below. Your link will be <b>' + esc(a.link) + '</b>.</p>';
+      if (a && a.status === 'paused') st.innerHTML = '<span class="p-pill muted">Paused</span><p>Your page is paused, so gifts are not being credited to it right now. Write to <a href="mailto:info@lajdf.com" class="m-text-link">info@lajdf.com</a> to turn it back on.</p>';
+      if (a && a.status === 'rejected') st.innerHTML = '<span class="p-pill bad">Not approved</span><p>This application was not approved. Write to <a href="mailto:info@lajdf.com" class="m-text-link">info@lajdf.com</a> with questions.</p>';
+      if (a && a.status === 'approved') {
+        $('#a-link').value = a.link;
+        $('#a-preview').href = a.link.replace(/^https:\/\/www\.lajdf\.com\//, location.origin + '/');
+        $('#a-wa').href = 'https://wa.me/?text=' + encodeURIComponent(shareText(a));
+        $('#a-sms').href = 'sms:?&body=' + encodeURIComponent(shareText(a));
+        $('#a-mail').href = 'mailto:?subject=' + encodeURIComponent('Help me support JDF Public Safety before December 31') + '&body=' + encodeURIComponent(shareText(a));
+        $('#a-native').hidden = !navigator.share;
+        $('#a-raised').textContent = usd(a.raised_cents);
+        $('#a-gifts').textContent = String(a.gifts);
+        var pct = a.goal_cents ? Math.min(100, a.raised_cents * 100 / a.goal_cents) : 0;
+        var bar = $('#a-bar');
+        bar.hidden = !a.goal_cents;
+        bar.setAttribute('aria-valuenow', String(Math.floor(pct)));
+        bar.querySelector('i').style.width = (pct > 0 ? Math.max(pct, 1.5) : 0) + '%';
+        $('#a-goal-line').textContent = a.goal_cents ? Math.floor(pct) + '% of your ' + usd(a.goal_cents) + ' goal' : 'Add a goal below to show a progress bar on your page.';
+        if (a.bio_hidden) say(msg, 'JDF staff have hidden your note on the public page for now. Write to info@lajdf.com with questions.', true);
+      }
+      fill(a);
+    }
+
+    function load() {
+      return api('/api/ambassadors', { action: 'me' }).then(function (j) {
+        if (!j.ok) { $('#a-loading').hidden = true; $('#a-intro').hidden = false; form.hidden = true; return say(msg, errText(j), true); }
+        draw(j.ambassador || null);
+      });
+    }
+
+    bio.addEventListener('input', function () { count.textContent = String(bio.value.length); });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var btn = $('#a-submit');
+      var body = { action: current ? 'update' : 'apply', display_name: $('#a-name').value.trim(), bio: bio.value, goal_dollars: $('#a-goal').value.trim(), photo_url: $('#a-photo').value.trim(), show_on_leaderboard: $('#a-board').checked };
+      if (body.display_name.length < 2) return say(msg, 'Enter a display name of at least 2 characters.', true);
+      if (body.photo_url && !/^https:\/\//.test(body.photo_url)) return say(msg, 'The photo link must start with https://.', true);
+      btn.disabled = true; say(msg, current ? 'Saving…' : 'Sending your application…');
+      api('/api/ambassadors', body).then(function (j) {
+        btn.disabled = false;
+        if (!j.ok) return say(msg, errText(j), true);
+        var was = current;
+        draw(j.ambassador);
+        say(msg, !was ? 'Thank you. Your application is in, and JDF staff will review it.' : 'Saved. Your page is updated.');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    });
+    $('#a-copy').addEventListener('click', function () {
+      var input = $('#a-link'), done = function () { say(msg, 'Your link is copied. Paste it into a message.'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(input.value).then(done, function () { input.select(); try { document.execCommand('copy'); done(); } catch (err) { say(msg, 'Press and hold the link to copy it.', true); } });
+      else { input.select(); try { document.execCommand('copy'); done(); } catch (err) { say(msg, 'Press and hold the link to copy it.', true); } }
+    });
+    $('#a-native').addEventListener('click', function () {
+      if (current && navigator.share) navigator.share({ title: 'JDF Public Safety', text: shareText(current).replace(/ Give through my page: .*$/, ''), url: current.link }).catch(function () {});
+    });
+
+    // The campaign figures for Home come from the public read; the member's own record from 'me'.
+    fetch('/api/ambassadors').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.ok && j.campaign) app.update('campaign', j.campaign); }).catch(function () {});
+    load();
   }
 
   /* ---------------- My giving (donor section) ----------------

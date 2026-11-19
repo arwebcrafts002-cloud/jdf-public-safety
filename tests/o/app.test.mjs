@@ -28,14 +28,14 @@ test('signed in, the public shell is gone: no shared header, footer, sticky bar 
   assert.match(html, /css\/member-app\.css/);
 });
 
-test('app bar: original shield, "JDF Members", Home, Classes, My giving, Profile, name, Back to site, Sign out; phone tab bar', () => {
+test('app bar: original shield, "JDF Members", Home, Classes, My giving, Ambassador, Profile, name, Back to site, Sign out; phone tab bar', () => {
   const bar = html.slice(html.indexOf('<header class="m-bar"'), html.indexOf('</header>', html.indexOf('<header class="m-bar"')));
   assert.match(bar, /src="images\/icon-shield\.png[^"]*"/);
   assert.match(bar, /<span>JDF Members<\/span>/);
-  assert.deepEqual([...bar.matchAll(/data-route="(\w+)">([^<]+)</g)].map((m) => m[2]), ['Home', 'Classes', 'My giving', 'Profile']);
-  assert.match(bar, /id="m-name"/); assert.match(bar, /<a href="index\.html">Back to site<\/a>/); assert.match(bar, /data-signout>Sign out</);
+  assert.deepEqual([...bar.matchAll(/data-route="(\w+)">([^<]+)</g)].map((m) => m[2]), ['Home', 'Classes', 'My giving', 'Ambassador', 'Profile']);   // lane campaign added Ambassador
+  assert.match(bar, /id="m-name"/); assert.match(bar, /<a href="index\.html"( class="m-back")?>Back to site<\/a>/); assert.match(bar, /data-signout>Sign out</);
   const tabs = html.slice(html.indexOf('<nav class="m-tabs"'), html.indexOf('</nav>', html.indexOf('<nav class="m-tabs"')));
-  assert.deepEqual([...tabs.matchAll(/data-route="(\w+)"/g)].map((m) => m[1]), ['home', 'classes', 'giving', 'profile']);
+  assert.deepEqual([...tabs.matchAll(/data-route="(\w+)"/g)].map((m) => m[1]), ['home', 'classes', 'giving', 'ambassador', 'profile']);
   assert.match(css, /\.m-tabs \{\s*display: grid;[^}]*position: fixed;[^}]*bottom: 0/, 'phone tab bar fixed at the bottom');
   assert.match(css, /\.m-bar \.m-nav \{ display: none; \}/, 'phone hides the top navigation');
 });

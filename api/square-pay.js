@@ -141,7 +141,9 @@ async function upsertDonor(d, squareCustomerId) {
 }
 
 // Level and thank-you-item columns copied from the intent onto the donation (same names in both tables).
-const COPY = ['tier', 'merch_opt_out', 'shirt_size', 'ship_name', 'ship_address1', 'ship_address2', 'ship_city', 'ship_state', 'ship_postal', 'wall_display_name'];
+// Lane campaign: ambassador_id (db/ambassadors.sql) is copied too. It is on the intent only when /api/ambassadors credited
+// the gift to an APPROVED ambassador by slug; a null or missing value is never sent, so this works before that SQL is applied.
+const COPY = ['tier', 'merch_opt_out', 'shirt_size', 'ship_name', 'ship_address1', 'ship_address2', 'ship_city', 'ship_state', 'ship_postal', 'wall_display_name', 'ambassador_id'];
 const copyFrom = (intent) => {
   const o = {};
   COPY.forEach((k) => { if (intent[k] !== undefined && intent[k] !== null) o[k] = intent[k]; });
@@ -497,6 +499,7 @@ async function handler(req, res) {
         status: String(s.status || 'ACTIVE').toLowerCase(), is_anonymous: !!intent.is_anonymous,
         dedication_type: intent.dedication_type, dedication_name: intent.dedication_name,
         donor_email: intent.email, idempotency_key: key, fund: intent.fund || 'general', intent_id: intent.id,
+        ambassador_id: intent.ambassador_id || undefined,   // lane campaign: every month of this gift credits the ambassador
       }, 'resolution=merge-duplicates,return=representation');
       if (rows[0]) await sb('PATCH', 'donation_intents?id=eq.' + intent.id, { matched_subscription: rows[0].id }, 'return=minimal');
     }
