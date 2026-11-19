@@ -307,7 +307,7 @@
     if (DEMO) return Promise.resolve('demo');
     return db.auth.getSession().then(function (r) {
       var s = r.data && r.data.session;
-      if (!s) { location.href = 'account.html'; throw Object.assign(new Error('signed_out'), { code: 'not_signed_in' }); }
+      if (!s) { location.href = 'account.html?next=staff'; throw Object.assign(new Error('signed_out'), { code: 'not_signed_in' }); }
       return s.access_token;
     });
   }
@@ -633,10 +633,10 @@
     if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY || !window.supabase) { showGate('offline'); return; }
     db = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
     db.auth.getSession().then(function (r) {
-      if (!r.data.session) { location.href = 'account.html'; return; }
+      if (!r.data.session) { location.href = 'account.html?next=staff'; return; }
       call('me').then(boot, function (e) {
         if (e.code === 'not_staff') return showGate('denied');
-        if (e.code === 'not_signed_in') { location.href = 'account.html'; return; }
+        if (e.code === 'not_signed_in') { location.href = 'account.html?next=staff'; return; }
         $('#gate-error').textContent = errText(e); showGate('error');
       });
     });

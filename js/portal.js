@@ -31,6 +31,8 @@
   // Lane AE: a receipt email or the thank-you page links here with the address to prefill: account.html?email=x
   // or account.html#signup?email=x. Read it before the client starts, then take it out of the address bar.
   var prefill = prefillEmail(location.search, location.hash);
+  // The staff back end sends signed-out staff here with ?next=staff; after sign-in they go straight back to it.
+  var wantStaff = /[?&]next=staff(&|$)/.test(location.search);
   if (prefill.email) {
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])email=[^&#]*&?/, '$1').replace(/[?&]$/, '') + (prefill.signup ? '#signup' : location.hash.replace(/\?.*$/, ''))); } catch (e) { /* old browser */ }
   }
@@ -121,6 +123,7 @@
         btn.disabled = false;
         if (r.error) return say(msg, /confirm/i.test(r.error.message) ? 'Confirm your email first. Check your inbox for the link we sent.' : 'That email and password do not match an account.', true);
         // Stay on this page: the member app opens in place, on the section the address asked for (#classes, ...).
+        if (wantStaff) { location.href = 'admin.html'; return; }
         say(msg, ''); f.reset();
         start(r.data.session);
       });
