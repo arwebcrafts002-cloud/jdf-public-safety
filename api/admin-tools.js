@@ -1221,6 +1221,9 @@ Object.assign(ACTIONS, require('./_lib/merch.js').adminActions({ Refuse, audit, 
 // year-end campaign settings (goal, dates, offline amount). The actions live in api/_lib/ambassadors.js.
 Object.assign(ACTIONS, require('./_lib/ambassadors.js').adminActions({ Refuse, audit, csvReply, pageOf, wantsPage, matches }));
 
+// Lane voices: testimonials and the upload links for them and the campaign video (api/_lib/media.js, api/_lib/storage.js).
+Object.assign(ACTIONS, require('./_lib/media.js').adminActions({ Refuse, audit }));
+
 async function handler(req, res, opts) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');

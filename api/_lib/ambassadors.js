@@ -131,6 +131,7 @@ function campaignView(c, sum, now) {
     percent: c.goal_cents > 0 ? Math.floor(sum.raised_cents * 100 / Number(c.goal_cents)) : 0,
     starts_at: c.starts_at, ends_at: c.ends_at, days_left: daysLeft(c, now), active: c.active !== false,
     open: c.active !== false && t >= new Date(c.starts_at).getTime() && t <= new Date(c.ends_at).getTime(),
+    video_url: c.video_url || null, poster_url: c.poster_url || null,   // lane voices: the year-end video (db/media.sql)
   };
 }
 
@@ -540,6 +541,10 @@ function adminActions(h) {
     if (b.start_day !== undefined) { if (!ymd.test(String(b.start_day))) bad.push('start'); else body.starts_at = laToUtc(b.start_day, '00:00:00').toISOString(); }
     if (b.end_day !== undefined) { if (!ymd.test(String(b.end_day))) bad.push('end'); else body.ends_at = laToUtc(b.end_day, '23:59:59').toISOString(); }
     if (b.active !== undefined) body.active = b.active === true;
+    // Lane voices: the year-end video and poster, uploaded straight to Storage; here only checked and recorded.
+    const media = await require('./media.js').campaignPatch(ctx, b, c, Refuse);
+    const oldMedia = media._old; delete media._old;
+    Object.assign(body, media);
     const starts = body.starts_at || c.starts_at, ends = body.ends_at || c.ends_at;
     if (!bad.includes('start') && !bad.includes('end') && new Date(ends) <= new Date(starts)) bad.push('end');
     if (bad.length) throw new Refuse(422, 'invalid_fields', { fields: bad });
@@ -550,6 +555,7 @@ function adminActions(h) {
     const detail = {};
     changed.forEach((k) => { detail[k] = { from: c[k] === undefined ? null : c[k], to: body[k] }; });
     await audit(ctx, 'campaign.save', 'campaigns', c.slug, detail);
+    await require('./media.js').dropOld(ctx, oldMedia);
     const now = (hit && hit[0]) || Object.assign({}, c, body);
     return { campaign: campaignStaffView(now, summarize(now, await campaignDonations(ctx.db, now)), ctx.now()) };
   }
@@ -562,5 +568,5 @@ module.exports = {
   money, netCents, counted, inWindow, summarize, leaderboard, publicCard, campaignView, daysLeft, laToUtc, laDay, longDay,
   loadCampaign, campaignDonations, allAmbassadors, ambassadorBySlug, publicState,
   slugify, photoOk, cleanBio, cleanProfile, freeSlug, ownView, memberState, apply, update, attribute, subscriptionAmbassador,
-  giftEmailData, notifyGift, staffView, adminActions, isMissing, tableMissing, pageUrl,
+  giftEmailData, notifyGift, staffView, adminActions, isMissing, tableMissing, pageUrl, mine,
 };

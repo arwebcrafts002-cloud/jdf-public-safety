@@ -136,6 +136,7 @@
       .then(function (j) {
         if (!j || !j.ok) return;
         drawCampaign(j.campaign);
+        if (j.campaign && j.campaign.video_url) video(j.campaign.video_url, j.campaign.poster_url);
         drawBoard(j.leaderboard);
         if (ref.slug && j.campaign) {
           if (j.ambassador) drawAmbassador(j.ambassador);
@@ -152,10 +153,12 @@
   }
 
   /* ---------------- the video slot ---------------- */
-  (function video() {
+  // The address comes from data-src, or (lane voices) from the campaign's video_url that staff upload; with neither, the
+  // "Video coming soon" still stays.
+  function video(override, posterUrl) {
     var fig = $('g-video');
-    var src = fig && String(fig.getAttribute('data-src') || '').trim();
-    if (!src) return;
+    var src = override || (fig && String(fig.getAttribute('data-src') || '').trim());
+    if (!src || !fig || fig.classList.contains('is-live')) return;
     var title = fig.getAttribute('data-title') || 'Video';
     var yt = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})/.exec(src);
     var vm = /vimeo\.com\/(?:video\/)?(\d{5,12})/.exec(src);
@@ -164,16 +167,18 @@
       el = doc.createElement('iframe');
       el.src = yt ? 'https://www.youtube-nocookie.com/embed/' + yt[1] + '?rel=0' : 'https://player.vimeo.com/video/' + vm[1];
       el.title = title; el.loading = 'lazy'; el.allow = 'fullscreen; picture-in-picture'; el.setAttribute('allowfullscreen', '');
-    } else if (/^(\/|images\/|videos\/|https:\/\/)[^\s"'<>]+\.(mp4|webm)$/i.test(src)) {
+    } else if (/^(\/|images\/|videos\/|https:\/\/)[^\s"'<>]+\.(mp4|webm|mov)$/i.test(src)) {
       el = doc.createElement('video');
       el.src = src; el.controls = true; el.playsInline = true; el.preload = 'metadata';
-      var poster = fig.querySelector('img'); if (poster) el.poster = poster.currentSrc || poster.src;
+      var poster = fig.querySelector('img');
+      if (posterUrl && /^https:\/\//.test(posterUrl)) el.poster = posterUrl; else if (poster) el.poster = poster.currentSrc || poster.src;
       el.setAttribute('aria-label', title);
     } else return;
     fig.innerHTML = '';
     fig.appendChild(el);
     fig.classList.add('is-live');
-  })();
+  }
+  video();
 
   /* ---------------- sticky give bar ---------------- */
   (function sticky() {

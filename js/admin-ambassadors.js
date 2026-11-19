@@ -21,7 +21,7 @@
     title: 'title', offline: 'offline amount', offline_donors: 'offline donor count', start: 'start day', end: 'end day (after the start)' };
   var errText = function (e) {
     if (e && e.code === 'invalid_fields' && e.info && e.info.fields) return 'Check the ' + e.info.fields.map(function (f) { return FIELD[f] || f; }).join(', ') + '.';
-    return ERR[e && e.code] || S.errText(e);
+    return ERR[e && e.code] || (S.media ? S.media.errText(e) : S.errText(e));
   };
   var dollars = function (c) { return c ? String(Math.round(c / 100)) : ''; };
 
@@ -167,11 +167,35 @@
           <label class="f">Starts (Los Angeles, from 00:00)<input name="start" type="date" required></label>
           <label class="f">Ends (Los Angeles, until 23:59)<input name="end" type="date" required></label>
           <label class="full"><input type="checkbox" name="active"> Campaign is on (shown as running on the year-end page)</label>
+          <div class="f full"><label for="cs-video">Year-end video (MP4 or MOV, 50 MB at most)</label><input id="cs-video" type="file" accept="video/mp4,video/quicktime,.mp4,.mov">
+            <span class="small muted" id="cs-video-s">No video yet. The year-end page shows "Video coming soon" until one is uploaded.</span>
+            <button type="button" class="link bad" id="cs-video-x" hidden>Remove the video</button></div>
+          <div class="f full"><label for="cs-poster">Video poster picture (JPG, PNG or WebP)</label><input id="cs-poster" type="file" accept="image/jpeg,image/png,image/webp">
+            <span class="small muted" id="cs-poster-s">Optional: the still shown before the video plays.</span></div>
           <div class="full"><button class="btn primary" type="submit">Save</button> <span id="cs-msg" class="small" role="status" aria-live="polite"></span></div>
         </form>
         <p class="small muted" style="margin-top:10px;">The amount raised on the year-end page is every completed gift made on the website between the start and end days, after refunds and without processing fees a donor chose to cover, plus the offline amount here. Enter checks, wires and stock only once they have cleared, and only the total: no names. Every change is recorded in the audit log.</p>
       </div></section>`);
-    var form = $('#cs-form'), msg = $('#cs-msg');
+    var form = $('#cs-form'), msg = $('#cs-msg'), media = { video_path: '', poster_path: '', clear_video: false, clear_poster: false };
+    // Year-end video and poster: sent straight to file storage when chosen; saved with the rest of the form (js/admin-testimonials.js has the helper).
+    function pick(inputId, statusId, kind, key) {
+      $(inputId).addEventListener('change', function (ev) {
+        var file = ev.target.files && ev.target.files[0], st = $(statusId), btn = form.querySelector('[type="submit"]');
+        if (!file) return;
+        if (!S.media) { st.textContent = 'Uploads are not available on this page.'; return; }
+        btn.disabled = true; st.textContent = 'Uploading…';
+        S.media.upload(kind, file, function (p) { st.textContent = 'Uploading… ' + Math.round(p * 100) + '%'; }).then(function (r) {
+          media[key] = r.path; media[key === 'video_path' ? 'clear_video' : 'clear_poster'] = false;
+          st.textContent = 'Uploaded ' + file.name + ' (' + S.media.size(file.size) + '). Save to put it on the year-end page.';
+        }, function (e) { ev.target.value = ''; st.textContent = S.media.errText(e); }).then(function () { btn.disabled = false; });
+      });
+    }
+    pick('#cs-video', '#cs-video-s', 'campaign_video', 'video_path');
+    pick('#cs-poster', '#cs-poster-s', 'campaign_poster', 'poster_path');
+    $('#cs-video-x').addEventListener('click', function () {
+      media.clear_video = true; media.video_path = ''; $('#cs-video').value = ''; $('#cs-video-x').hidden = true;
+      $('#cs-video-s').textContent = 'The video will be removed when you save. The year-end page goes back to "Video coming soon".';
+    });
     function stats(c) {
       put($('#cs-stats'), [
         ['Raised', u.money0(c.raised_cents), c.percent + '% of ' + u.money0(c.goal_cents)],
@@ -184,6 +208,10 @@
       var e = form.elements;
       e.title.value = c.title; e.goal.value = Math.round(c.goal_cents / 100); e.offline.value = (c.offline_cents / 100).toFixed(2);
       e.donors.value = c.offline_donors; e.start.value = c.start_day; e.end.value = c.end_day; e.active.checked = c.active !== false;
+      media.video_path = media.poster_path = ''; media.clear_video = media.clear_poster = false;
+      $('#cs-video-s').textContent = c.video_url ? 'A video is uploaded and showing on the year-end page. Choose a file to replace it.' : 'No video yet. The year-end page shows "Video coming soon" until one is uploaded.';
+      $('#cs-video-x').hidden = !c.video_url;
+      $('#cs-poster-s').textContent = c.poster_url ? 'A poster picture is uploaded. Choose a file to replace it.' : 'Optional: the still shown before the video plays.';
       stats(c);
     }
     S.call('campaign.get').then(function (r) {
@@ -195,7 +223,8 @@
       var e = form.elements, btn = form.querySelector('[type="submit"]');
       btn.disabled = true; msg.textContent = 'Saving…';
       S.call('campaign.save', { title: e.title.value, goal_dollars: e.goal.value, offline_dollars: e.offline.value, offline_donors: e.donors.value === '' ? '' : Number(e.donors.value),
-        start_day: e.start.value, end_day: e.end.value, active: e.active.checked }).then(function (r) {
+        start_day: e.start.value, end_day: e.end.value, active: e.active.checked,
+        video_path: media.video_path || undefined, poster_path: media.poster_path || undefined, clear_video: media.clear_video || undefined }).then(function (r) {
         btn.disabled = false;
         if (r.unchanged) { msg.textContent = 'Nothing changed.'; return; }
         msg.textContent = 'Saved. The year-end page shows it within about a minute.';

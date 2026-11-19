@@ -10,6 +10,9 @@
  *   me                               The signed-in member's own ambassador record and totals.        (Bearer token)
  *   apply      { display_name, bio, goal_dollars, photo_url, show_on_leaderboard, slug? }           (Bearer token)
  *   update     the same fields, any subset                                                            (Bearer token)
+ *   photo_upload { type, size }      A one-time upload link for the member's OWN photo (jpeg, png or webp, 5 MB).    (Bearer token)
+ *   photo_save   { path }            After the browser's upload: checks the file and records its public address.     (Bearer token)
+ *   The public GET also returns the campaign's video_url and poster_url (staff set them, db/media.sql).
  *
  * The member actions need a confirmed email and a profile. Staff approve, pause and reject in /api/admin-tools.
  * POSTs are JSON from our own origin only (the same requestGuard as api/square-pay.js).
@@ -20,6 +23,7 @@
 const A = require('./_lib/ambassadors.js');
 const T = require('./training-notify.js').lib;
 const pay = require('./square-pay.js')._test;
+const M = require('./_lib/media.js');
 
 async function member(ctx, req) {
   const token = String((req.headers && req.headers.authorization) || '').replace(/^Bearer\s+/i, '').trim();
@@ -62,9 +66,14 @@ async function handler(req, res, opts) {
 
   try {
     if (action === 'attribute') return res.status(200).json(Object.assign({ ok: true }, await A.attribute(ctx.db, body, ctx.now())));
-    if (!['me', 'apply', 'update'].includes(action)) return res.status(400).json({ ok: false, error: 'unknown_action' });
+    if (!['me', 'apply', 'update', 'photo_upload', 'photo_save'].includes(action)) return res.status(400).json({ ok: false, error: 'unknown_action' });
     const me = await member(ctx, req);
     if (action === 'me') return res.status(200).json(Object.assign({ ok: true }, await A.memberState(ctx.db, me, ctx.now())));
+    if (action === 'photo_upload') return res.status(200).json(Object.assign({ ok: true }, await M.memberPhotoUrl(ctx, await A.mine(ctx.db, me.id), body, A.Bad)));
+    if (action === 'photo_save') {
+      const out = await M.memberPhotoSave(ctx, await A.mine(ctx.db, me.id), body, A.Bad);
+      return res.status(200).json(Object.assign({ ok: true }, await A.memberState(ctx.db, me, ctx.now()), { photo_url: out.photo_url }));
+    }
     if (action === 'apply') return res.status(200).json(Object.assign({ ok: true }, await A.apply(ctx.db, me, body, ctx.now())));
     return res.status(200).json(Object.assign({ ok: true }, await A.update(ctx.db, me, body, ctx.now())));
   } catch (err) {

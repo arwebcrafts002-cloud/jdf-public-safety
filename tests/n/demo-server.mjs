@@ -22,6 +22,8 @@ const peopleHandler = require('../../api/admin-people.js');
 const campaignHandler = require('../../api/email-campaign.js');
 const ambassadorsHandler = require('../../api/ambassadors.js');   // lane campaign
 const E = require('../../api/_lib/email.js');
+const testimonialsHandler = require('../../api/testimonials.js');   // lane voices
+import { makeFakeStorage } from '../voices/fake-storage.mjs';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.json': 'application/json' };
 
@@ -79,7 +81,7 @@ async function seed(now) {
       .map((m, i) => ({ slug: m[0], name: m[1], description: m[2], price_cents: m[3], preorder_open: m[4], has_sizes: m[5].length > 0, sizes: m[5], sort: (i + 1) * 10, active: true })),
     merch_settings: [{ id: true, merch_tax_rate_bps: 0, merch_shipping_cents: 600 }],
     campaigns: [{ slug: 'year-end-2026', title: 'Year-end campaign 2026', goal_cents: 25000000, starts_at: campaignStart.toISOString(), ends_at: '2027-01-01T07:59:59.000Z', offline_cents: 0, offline_donors: 0, active: true, updated_at: campaignStart.toISOString() }],
-    ambassadors: ambRows, donation_intents: [],
+    ambassadors: ambRows, donation_intents: [], testimonials: [],
     merch_orders: [
       [1, 'paid', 0, [['hat', 'Supporter hat', null, 1, 3000], ['shirt', 'Supporter shirt', 'L', 2, 2500]]], [2, 'paid', 3, [['shirt', 'Supporter shirt', 'M', 1, 2500]]],
       [4, 'fulfilled', 8, [['hat', 'Supporter hat', null, 2, 3000]]], [6, 'paid', 11, [['shirt', 'Supporter shirt', 'XL', 1, 2500], ['shirt', 'Supporter shirt', 'S', 1, 2500]]],
@@ -148,7 +150,7 @@ async function seed(now) {
     { id: '99999999-0000-4000-8000-000000000001', name: 'November briefing', template: 'monthly-safety-briefing', subject: 'November safety briefing', body_md: 'Hello {{first_name}},\n\nSample text.', merge: {}, status: 'sent', scheduled_at: null, started_at: D.iso(D.daysAgo(9)), sent_at: D.iso(D.daysAgo(9)), recipient_count: 14, sent_count: 14, failed_count: 0, created_at: D.iso(D.daysAgo(12)), updated_at: D.iso(D.daysAgo(9)) },
     { id: '99999999-0000-4000-8000-000000000002', name: 'December briefing', template: 'monthly-safety-briefing', subject: 'December safety briefing', body_md: 'Draft text.', merge: {}, status: 'draft', scheduled_at: null, started_at: null, sent_at: null, recipient_count: 0, sent_count: 0, failed_count: 0, created_at: D.iso(D.daysAgo(1)), updated_at: D.iso(D.daysAgo(1)) },
   ];
-  return { D, tools, peopleDb, campaigns, send: makeSender() };
+  return { D, tools, peopleDb, campaigns, send: makeSender(), storage: makeFakeStorage({ autoUpload: true }).storage };
 }
 
 function wrap(res) {
@@ -179,10 +181,11 @@ export async function start(port = 0) {
         req.body = body ? JSON.parse(body) : {};
         req.query = Object.fromEntries(url.searchParams);
         const w = wrap(res);
-        if (url.pathname === '/api/admin-tools') return await toolsHandler(req, w, { ctx: { db: W.tools, send: W.send, now: () => new Date() } });
+        if (url.pathname === '/api/admin-tools') return await toolsHandler(req, w, { ctx: { db: W.tools, send: W.send, now: () => new Date(), storage: W.storage } });
         if (url.pathname === '/api/admin-people') return await peopleHandler(req, w, { ctx: { db: W.peopleDb }, requireStaff: staffReq });
         if (url.pathname === '/api/email-campaign') return await campaignHandler(req, w);
-        if (url.pathname === '/api/ambassadors') return await ambassadorsHandler(req, w, { ctx: { db: W.tools, now: () => new Date() } });
+        if (url.pathname === '/api/ambassadors') return await ambassadorsHandler(req, w, { ctx: { db: W.tools, now: () => new Date(), storage: W.storage } });
+        if (url.pathname === '/api/testimonials') return await testimonialsHandler(req, w, { ctx: { db: W.tools } });
         res.statusCode = 404; return res.end('{"ok":false,"error":"not_in_demo"}');
       }
       let file = decodeURIComponent(url.pathname);
