@@ -15,7 +15,12 @@
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/motion.css?v=2">
   <link rel="stylesheet" href="css/widget.css">
+<<<<<<< HEAD
   <link rel="stylesheet" href="css/site-shell.css?v=5">
+=======
+  <link rel="stylesheet" href="css/pages.css?v=1">
+  <link rel="stylesheet" href="css/site-shell.css?v=4">
+>>>>>>> lane/content
   <!-- seo -->
   <link rel="canonical" href="https://www.lajdf.com/community-network">
   <meta property="og:type" content="website">
@@ -166,65 +171,50 @@
     <!-- WHO WE SERVE -->
     <section class="section" aria-labelledby="serve-heading">
       <div class="container">
-        <p class="kicker">Who we serve</p>
-        <h2 id="serve-heading">Everyone who walks these streets</h2>
-        <p class="lead">Patrol, K-9 and dispatch serve every street in Zone 1, whoever walks it.</p>
-        <div class="grid three" style="margin-top:32px;">
-          <div class="card">
-            <div class="card-icon"><svg class="lucide-icon" width="26" height="26" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/></svg></div>
-            <h3>Families and businesses</h3>
-            <p>Children walking to school, families shopping for groceries, neighbors commuting to work, with bicycle ambassadors and marked units on the foot-traffic streets.</p>
-          </div>
-          <div class="card">
-            <div class="card-icon"><svg class="lucide-icon" width="26" height="26" viewBox="0 0 24 24"><path d="M12 3 20 17H4Z"/><path d="M12 21 4 7h16Z"/></svg></div>
-            <h3>Congregations</h3>
-            <p>A unit outside as services begin, and supplemental coverage on Shabbat and the High Holidays.</p>
-          </div>
-          <div class="card">
-            <div class="card-icon"><svg class="lucide-icon" width="26" height="26" viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.500V16c3 2.500 9 2.500 12 0v-4.500"/></svg></div>
-            <h3>Schools</h3>
-            <p>Certified K-9 teams sweep schools, and patrol covers the walk to and from campus.</p>
-          </div>
+        <div class="pg-head">
+          <h2 id="serve-heading">Everyone who walks these streets</h2>
+          <p>Patrol, K-9 and dispatch serve every street in Zone 1, whoever walks it.</p>
         </div>
+        <ul class="pg-cols">
+          <li><h3>Families and businesses</h3><p>Children walking to school, families shopping for groceries, neighbors commuting to work, with bicycle ambassadors and marked units on the foot-traffic streets.</p></li>
+          <li><h3>Congregations</h3><p>A unit outside as services begin, and supplemental coverage on Shabbat and the High Holidays.</p></li>
+          <li><h3>Schools</h3><p>Certified K-9 teams sweep schools, and patrol covers the walk to and from campus.</p></li>
+        </ul>
       </div>
     </section>
 
     <!-- HOW AN INSTITUTION GETS INVOLVED -->
-    <section class="x-dark x-grid-bg" aria-labelledby="join-heading">
+    <section class="section alt" aria-labelledby="join-heading">
       <div class="container">
-        <p class="kicker" data-reveal>For synagogues, schools and organizations</p>
-        <h2 id="join-heading" data-reveal>How your institution gets involved</h2>
-        <div class="x-three" data-stagger>
-          <div class="x-mvv"><small>Step 1</small><p><b style="font:800 22px/1.2 var(--font-head);color:#fff;display:block;margin-bottom:8px;">Get in touch</b>Tell us who you are and where you are. <a href="contact.html" style="color:#e59a0e;font-weight:700;">Contact JDF</a> or call (213) 260-0061.</p></div>
-          <div class="x-mvv"><small>Step 2</small><p><b style="font:800 22px/1.2 var(--font-head);color:#fff;display:block;margin-bottom:8px;">Share your calendar</b>Services, school hours and events. Ask about K-9 sweeps and special event coverage.</p></div>
-          <div class="x-mvv"><small>Step 3</small><p><b style="font:800 22px/1.2 var(--font-head);color:#fff;display:block;margin-bottom:8px;">Pass on the hotline</b>Share the Public Safety Hotline with your members, and remind them that 911 comes first.</p></div>
-        </div>
-        <div class="x-chips" style="margin-top:34px;" data-reveal>
-          <span>Zone 1 today: Pico-Robertson and Beverlywood</span><span>Next: Beverly Hills, Century City, West LA</span><span>Planned: San Fernando Valley</span>
+        <div class="pg-duo">
+          <div>
+            <h2 id="join-heading">How your institution gets involved</h2>
+            <p class="pg-body" style="margin-top:14px;">For synagogues, schools and organizations.</p>
+            <p class="pg-note">Zone 1 today: Pico-Robertson and Beverlywood. Next: Beverly Hills, Century City, West LA. Planned: San Fernando Valley.</p>
+          </div>
+          <ol class="pg-steps" style="grid-template-columns:minmax(0,1fr);margin-top:0;">
+            <li><b>Get in touch</b><span>Tell us who you are and where you are. <a href="contact.html">Contact JDF</a> or call (213) 260-0061.</span></li>
+            <li><b>Share your calendar</b><span>Services, school hours and events. Ask about K-9 sweeps and special event coverage.</span></li>
+            <li><b>Pass on the hotline</b><span>Share the Public Safety Hotline with your members, and remind them that 911 comes first.</span></li>
+          </ol>
         </div>
       </div>
     </section>
 
-    <!-- SECTION ALT: Split (img left, text right) -->
+    <!-- FUNDED TOGETHER -->
     <section class="section">
-      <div class="container split">
-        <div class="split-img">
-          <img src="images/network-team-hands.jpg?v=140" alt="Community network team hands together" loading="lazy" srcset="images/sm/network-team-hands.jpg 800w, images/network-team-hands.jpg?v=140 1376w" sizes="(max-width: 700px) calc(100vw - 40px), (max-width: 1100px) 50vw, 560px" width="1376" height="768" decoding="async">
-        </div>
-        <div class="split-text">
-          <p class="kicker">Funded together</p>
+      <div class="container pg-split is-wide-photo">
+        <img src="images/network-team-hands.jpg?v=140" alt="Community members with their hands together" loading="lazy" srcset="images/sm/network-team-hands.jpg 800w, images/network-team-hands.jpg?v=140 1376w" sizes="(max-width: 900px) calc(100vw - 40px), 640px" width="1376" height="768" decoding="async">
+        <div>
           <h2>Shared coverage works because it is shared</h2>
-          <p>Institutions that each hire one guard for one door get no shared patrol, canine or dispatch. Pooling support behind one public safety nonprofit covers the streets between every building.</p>
-          <div class="split-actions">
-            <a href="support.html" class="btn gold">Ways to support</a>
-            <a href="report-concern.html" class="btn outline">Report a concern</a>
-          </div>
+          <p class="pg-body">Institutions that each hire one guard for one door get no shared patrol, canine or dispatch. Pooling support behind one public safety nonprofit covers the streets between every building.</p>
+          <p class="pg-actions"><a href="support.html" class="btn gold">Ways to support</a> <a class="pg-textlink" href="report-concern.html">Report a concern</a></p>
         </div>
       </div>
     </section>
 
     <!-- PARTNERS AND VOICES: one line each until they are real -->
-    <section class="section" aria-label="Partners and community voices">
+    <section class="section alt" aria-label="Partners and community voices">
       <div class="container">
         <p class="x-oneline">Partners will be listed here once each has approved it.</p>
         <p class="x-oneline">Voices from the neighborhood will be added here once they are recorded.</p>

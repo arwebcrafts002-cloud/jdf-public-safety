@@ -264,7 +264,7 @@
 .f-seatline { margin-top: 34px; padding-top: 22px; border-top: 1px solid var(--f-line); max-width: 460px; }
 .f-seatline-t { margin: 0 0 12px; font: 700 15px var(--font-head); letter-spacing: .04em; color: #94a3b8; }
 .f-seatline-t b { font: 900 30px/1 var(--font-head); color: #fff; font-variant-numeric: tabular-nums; margin-right: 4px; }
-.f-marks { display: grid; grid-template-columns: repeat(20, 1fr); gap: 5px; }
+.f-marks { display: grid; grid-template-columns: repeat(var(--f-n, 18), 1fr); gap: 5px; }
 .f-marks i { display: block; aspect-ratio: 3 / 4; clip-path: var(--f-shield); background: rgba(255, 255, 255, .16); }
 .f-marks i.is-taken { background: linear-gradient(160deg, var(--f-gold-hi), var(--f-gold-2)); }
 .f-seatline .f-seat-note { margin-top: 12px; }

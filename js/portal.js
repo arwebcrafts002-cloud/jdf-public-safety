@@ -224,7 +224,7 @@
       $('#g-month-total').textContent = live.length ? usd(live.reduce(function (n, s) { return n + Number(s.amount_cents || 0); }, 0)) : 'None';
       $('#g-month-label').innerHTML = live.length ? (live.some(function (s) { return s.paused; }) ? 'a month, paused' : 'a month') : '<a href="donate.html" style="color:var(--m-gold-text);font-weight:700;">Start a monthly gift</a>';
 
-      var seat = d.founder_number ? '<p class="m-founder"><b>Founders Club</b><span>Seat No. ' + esc(d.founder_number) + ' of 20. Thank you.</span></p>' : '';
+      var seat = d.founder_number ? '<p class="m-founder"><b>Founders Club</b><span>Seat No. ' + esc(d.founder_number) + ' of 18. Thank you.</span></p>' : '';
       $('#g-body').innerHTML = seat + (d.gifts.length ? '' : '<p class="p-empty">No gifts are linked to ' + esc(d.email) + ' yet. If you gave with a different email address, write to <a href="mailto:info@lajdf.com" style="color:var(--m-gold-text);font-weight:700;">info@lajdf.com</a>.</p>');
       $('#g-body').hidden = !$('#g-body').innerHTML;
 

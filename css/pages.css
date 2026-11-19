@@ -1,0 +1,143 @@
+/* ============================================================
+   JDF PUBLIC SAFETY: INNER PAGES (pg-)
+   Text-led layouts for the inner pages. No cards, no icon tiles, no pills:
+   type, spacing and a few rules do the work. Loaded after site-shell.css.
+   One radius for photos (the site's), hairlines only where they separate
+   real groups, and every multi-column layout names its phone fallback.
+   ============================================================ */
+:root { --pg-ink: #0b1329; --pg-text: #1e293b; --pg-muted: #475569; --pg-line: #e2e8f0; --pg-gold: #b45309; }
+
+/* ---------- Section header: heading, then one paragraph under it ---------- */
+.pg-head { max-width: 720px; }
+body .pg-head h2 { margin: 0; }
+.pg-head p { margin: 14px 0 0; font-size: 18px; line-height: 1.65; color: var(--pg-text); }
+.pg-body { margin: 0; max-width: 64ch; font-size: 17px; line-height: 1.7; color: var(--pg-text); }
+.pg-body + .pg-body { margin-top: 16px; }
+.pg-body a, .pg-note a, .pg-list a, .pg-ledger a, .pg-groups a, .pg-steps a { color: var(--pg-ink); font-weight: 700; text-decoration: underline; text-decoration-color: rgba(180, 83, 9, .7); text-underline-offset: 3px; }
+.pg-note { margin: 28px 0 0; max-width: 64ch; font-size: 15px; line-height: 1.6; color: var(--pg-muted); }
+.pg-actions { margin: 28px 0 0; display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; }
+.pg-textlink { font-weight: 700; color: var(--pg-ink); text-decoration: underline; text-decoration-color: rgba(180, 83, 9, .7); text-underline-offset: 4px; }
+
+/* ---------- Two unequal columns: a heading block beside the content ---------- */
+.pg-duo { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px 72px; align-items: start; }
+.pg-duo.is-even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.pg-duo > * { min-width: 0; }
+
+/* ---------- A statement set large (mission) ---------- */
+.pg-statement { margin: 0; font: 600 clamp(22px, 2.5vw, 31px)/1.38 var(--font-head, 'Outfit', sans-serif); letter-spacing: -.01em; color: var(--pg-ink); text-wrap: pretty; }
+.pg-label { display: block; margin: 0 0 10px; font: 700 15px/1.3 var(--font-head, 'Outfit', sans-serif); color: var(--pg-gold); }
+
+/* ---------- Plain list, two columns, spacing only ---------- */
+.pg-list { list-style: none; margin: 36px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 72px; }
+.pg-list.is-one { grid-template-columns: minmax(0, 1fr); gap: 22px; margin-top: 24px; }
+.pg-list li { min-width: 0; }
+.pg-list b, .pg-list h3 { display: block; margin: 0; font: 700 19px/1.3 var(--font-head, 'Outfit', sans-serif); letter-spacing: 0; text-transform: none; color: var(--pg-ink); }
+.pg-list span, .pg-list p { display: block; margin: 5px 0 0; max-width: 46ch; font-size: 16px; line-height: 1.6; color: var(--pg-muted); }
+.pg-list em { font-style: normal; font-weight: 600; color: var(--pg-gold); }
+
+/* ---------- Ledger: name on the left, a paragraph on the right ---------- */
+.pg-ledger { list-style: none; margin: 40px 0 0; padding: 0; display: grid; gap: 34px; }
+.pg-ledger li { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 6px 56px; align-items: baseline; }
+.pg-ledger h3, .pg-ledger b { margin: 0; font: 700 21px/1.25 var(--font-head, 'Outfit', sans-serif); letter-spacing: -.005em; text-transform: none; color: var(--pg-ink); }
+.pg-ledger p { margin: 0; max-width: 72ch; font-size: 16.5px; line-height: 1.7; color: var(--pg-text); }
+.pg-ledger.is-ruled { gap: 0; margin-top: 8px; }
+.pg-ledger.is-ruled li { padding: 16px 0; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); gap: 4px 28px; }
+.pg-ledger.is-ruled li + li { border-top: 1px solid var(--pg-line); }
+.pg-ledger.is-ruled b { font-size: 17px; }
+.pg-ledger.is-ruled p { font-size: 16px; color: var(--pg-muted); }
+
+/* ---------- Groups: one label, the items that belong to it ---------- */
+.pg-groups { margin: 40px 0 0; display: grid; gap: 0; }
+.pg-group { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 12px 56px; padding: 30px 0; border-top: 1px solid var(--pg-line); }
+.pg-group:first-child { border-top: 2px solid var(--pg-ink); }
+.pg-group > h3 { margin: 0; font: 700 17px/1.3 var(--font-head, 'Outfit', sans-serif); letter-spacing: 0; text-transform: none; color: var(--pg-gold); }
+.pg-group ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 48px; }
+.pg-group li b { display: block; font: 700 18px/1.3 var(--font-head, 'Outfit', sans-serif); color: var(--pg-ink); }
+.pg-group li span { display: block; margin-top: 4px; font-size: 15.5px; line-height: 1.6; color: var(--pg-muted); }
+
+/* ---------- Three text columns under one rule ---------- */
+.pg-cols { list-style: none; margin: 36px 0 0; padding: 26px 0 0; border-top: 2px solid var(--pg-ink); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 56px; }
+.pg-cols h3, .pg-cols b { display: block; margin: 0 0 8px; font: 700 20px/1.25 var(--font-head, 'Outfit', sans-serif); letter-spacing: 0; text-transform: none; color: var(--pg-ink); }
+.pg-cols p, .pg-cols span { display: block; margin: 0; font-size: 16px; line-height: 1.65; color: var(--pg-muted); }
+
+/* ---------- Steps: the numeral is type, not a badge ---------- */
+.pg-steps { list-style: none; margin: 32px 0 0; padding: 0; counter-reset: pg; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px 48px; }
+.pg-steps li { counter-increment: pg; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 16px; align-items: start; align-content: start; }
+.pg-steps li::before { content: counter(pg); grid-row: 1 / span 2; font: 800 44px/.9 var(--font-head, 'Outfit', sans-serif); color: var(--pg-gold); font-variant-numeric: tabular-nums; }
+.pg-steps b { display: block; font: 700 19px/1.25 var(--font-head, 'Outfit', sans-serif); color: var(--pg-ink); }
+.pg-steps span { display: block; margin-top: 5px; font-size: 15.5px; line-height: 1.6; color: var(--pg-muted); }
+
+/* ---------- Photo beside text ---------- */
+.pg-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px 64px; align-items: center; }
+.pg-split.is-wide-photo { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+.pg-split.is-flip > :first-child { order: 2; }
+.pg-split img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 14px; }
+body .pg-split h2 { margin: 0 0 14px; }
+.pg-points { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 14px; max-width: 60ch; }
+.pg-points li { font-size: 16px; line-height: 1.65; color: var(--pg-muted); }
+.pg-points b { color: var(--pg-ink); font-weight: 700; }
+
+/* ---------- Questions: a ruled list, not a stack of boxes ---------- */
+body .x-faq.pg-faq { max-width: 780px; margin: 28px 0 0; gap: 0; border-top: 2px solid var(--pg-ink); }
+body .x-faq.pg-faq details { border: 0; border-bottom: 1px solid var(--pg-line); border-radius: 0; background: none; padding: 0; box-shadow: none; }
+body .x-faq.pg-faq summary { padding: 18px 0; font-weight: 700; font-size: 17.5px; }
+body .x-faq.pg-faq p { max-width: 64ch; font-size: 16px; line-height: 1.65; color: var(--pg-muted); }
+body .x-faq.pg-faq p a { color: var(--pg-ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- Giving block on the Support page ---------- */
+.pg-give h3 { margin: 0 0 8px; font: 700 20px/1.3 var(--font-head, 'Outfit', sans-serif); text-transform: none; letter-spacing: 0; color: var(--pg-ink); }
+.pg-give .btn { margin-top: 22px; }
+.pg-fine { margin: 22px 0 0; max-width: 60ch; font-size: 13.5px; line-height: 1.6; color: var(--pg-muted); }
+
+/* ---------- Merch: mock-ups without frames or tags ---------- */
+body .pg-merch { margin-top: 44px; gap: 36px 28px; }
+body .pg-merch .f-item { background: none; border: 0; border-radius: 0; padding: 0; text-align: left; box-shadow: none; }
+body .pg-merch .f-item:hover { box-shadow: none; transform: none; }
+body .pg-merch .f-item svg { height: 190px; margin: 0 0 18px; animation: none; filter: drop-shadow(0 14px 16px rgba(11, 19, 41, .16)); }
+body .pg-merch .f-item p { margin-inline: 0; max-width: 30ch; }
+.m-notify[data-pg] { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px 72px; align-items: start; }
+.m-notify[data-pg] h3 { margin: 0 0 8px; font: 700 22px/1.25 var(--font-head, 'Outfit', sans-serif); text-transform: none; letter-spacing: 0; color: var(--pg-ink); }
+.m-notify[data-pg] p { margin: 0; font-size: 16px; line-height: 1.6; color: var(--pg-muted); }
+.pg-notify-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.pg-notify-row input[type="email"] { flex: 1 1 240px; min-width: 0; box-sizing: border-box; font: inherit; font-size: 16px; color: var(--pg-ink); background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 13px 14px; }
+.pg-notify-row input[type="email"]:focus { outline: none; border-color: #e59a0e; box-shadow: 0 0 0 3px rgba(229, 154, 14, .2); }
+.m-notify[data-pg] .m-notify-msg { margin-top: 10px; min-height: 1.4em; font-size: 14.5px; }
+.m-notify[data-pg] .m-hp { position: absolute !important; left: -9999px !important; width: 1px !important; height: 1px !important; }
+
+/* ---------- Founders Wall ---------- */
+.pg-wall { list-style: none; margin: 34px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 40px; max-width: 980px; }
+.pg-wall[hidden] { display: none; }
+.pg-wall li { display: flex; align-items: baseline; gap: 14px; padding: 16px 0; border-top: 1px solid rgba(11, 19, 41, .16); }
+.pg-wall li b { white-space: nowrap; font: 800 15px/1 var(--font-head, 'Outfit', sans-serif); color: var(--pg-gold); font-variant-numeric: tabular-nums; }
+.pg-wall li span { font: 600 18px/1.3 var(--font-head, 'Outfit', sans-serif); color: var(--pg-ink); overflow-wrap: anywhere; }
+.pg-wall li.is-anon span { font-weight: 500; font-style: italic; color: var(--pg-muted); }
+body .f-wall-sec.pg-wall-sec { text-align: left; }
+body .f-wall-sec.pg-wall-sec .lead { margin-inline: 0; max-width: 60ch; }
+
+/* ---------- Founder level: the list reads as a list ---------- */
+body .f-hero .eyebrow.pg-plain { all: unset; display: block; margin: 0 0 14px; font: 700 15px/1.3 var(--font-head, 'Outfit', sans-serif); color: var(--pg-gold); }
+
+/* ---------- Phones and small tablets ---------- */
+@media (max-width: 900px) {
+  .pg-duo, .pg-duo.is-even, .pg-split, .pg-split.is-wide-photo, .m-notify[data-pg] { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .pg-split.is-flip > :first-child { order: 0; }
+  .pg-cols, .pg-steps { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .pg-ledger li, .pg-group { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .pg-ledger { gap: 26px; }
+  .pg-group { padding: 24px 0; gap: 14px; }
+}
+@media (max-width: 640px) {
+  .pg-list, .pg-group ul { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .pg-ledger.is-ruled li { grid-template-columns: minmax(0, 1fr); }
+  .pg-head p, .pg-body { font-size: 16.5px; }
+  .pg-steps li::before { font-size: 38px; }
+  body .pg-merch .f-item svg { height: 170px; }
+}
+
+/* Screen-reader-only text (also defined in founders.css; repeated so every inner page has it) */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pg-notify-row .btn { border: 0; cursor: pointer; }
+body .pg-merch .m-avail { margin: 8px 0 0; padding: 0; border: 0; font-size: 13.5px; line-height: 1.5; max-width: 30ch; }
+body .m-notify[data-pg] { max-width: none; margin: 56px 0 0; padding: 34px 0 0; border: 0; border-top: 2px solid var(--pg-ink); border-radius: 0; background: none; }
+body .m-notify[data-pg] p { margin: 0; }
+body .m-notify[data-pg] .m-notify-msg { margin-top: 10px; }

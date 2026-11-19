@@ -15,7 +15,12 @@
   <link rel="stylesheet" href="css/widget.css">
   <link rel="stylesheet" href="css/founders.css">
   <link rel="stylesheet" href="css/home.css?v=1">
+<<<<<<< HEAD
   <link rel="stylesheet" href="css/site-shell.css?v=5">
+=======
+  <link rel="stylesheet" href="css/pages.css?v=1">
+  <link rel="stylesheet" href="css/site-shell.css?v=4">
+>>>>>>> lane/content
   <!-- seo -->
   <link rel="canonical" href="https://www.lajdf.com/merch">
   <meta property="og:type" content="website">
@@ -155,12 +160,11 @@
       <div class="container">
         <div class="f-hero-in">
           <div>
-            <p class="eyebrow" data-reveal>Coming soon</p>
+            <p class="eyebrow pg-plain" data-reveal>Coming soon</p>
             <h1 data-reveal>Supporter <span>merch</span></h1>
-            <p class="f-lead" data-reveal>A hat, a shirt, a sticker and a patch set for people who stand with JDF Public Safety. These items are not for sale yet. The pictures below are design mock-ups, and the final items may differ once they are produced.</p>
+            <p class="f-lead" data-reveal>A hat, a shirt, a sticker and a patch set for people who stand with JDF Public Safety. Nothing is for sale yet. Leave your email and we will tell you when ordering opens.</p>
             <div class="f-hero-actions" data-reveal>
-              <a href="join.html" class="btn gold">Create an account</a>
-              <a href="#notify" class="btn outline">Or get the newsletter</a>
+              <a href="#notify" class="btn gold">Tell me when it opens</a>
               <a href="donate.html" class="btn outline">Donate</a>
             </div>
           </div>
@@ -172,12 +176,11 @@
     <!-- ======== PRODUCT CARDS (coming soon only) ======== -->
     <section class="section alt f-sec" aria-labelledby="merch-heading">
       <div class="container">
-        <h2 id="merch-heading">Made to be worn around the neighborhood</h2>
-        <p class="lead">Nothing here can be ordered today. Leave your email below and we will tell you when it opens.</p>
-        <div class="f-merch f-merch-4" data-stagger>
+        <h2 id="merch-heading">Made to be worn.</h2>
+        <p class="lead">Four supporter items are planned. The pictures are design mock-ups, and the final items may differ once they are produced.</p>
+        <div class="f-merch f-merch-4 pg-merch" data-stagger>
 
           <div class="f-item" style="--n:0">
-            <span class="f-tag">Coming soon</span><span class="f-mock">Mock-up</span>
             <svg viewBox="0 0 300 230" role="img" aria-label="Mock-up of a navy JDF supporter hat with the shield logo on the front">
               <defs><linearGradient id="fh1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b2c63"/><stop offset="1" stop-color="#0b1329"/></linearGradient></defs>
               <path d="M52 150C50 84 96 40 158 40c58 0 98 42 100 104 0 6-4 10-10 10H62c-6 0-10-2-10-4Z" fill="url(#fh1)"/>
@@ -193,7 +196,6 @@
 
 
           <div class="f-item" style="--n:1">
-            <span class="f-tag">Coming soon</span><span class="f-mock">Mock-up</span>
             <svg viewBox="0 0 300 230" role="img" aria-label="Mock-up of a navy JDF supporter T-shirt with the shield logo on the chest">
               <defs><linearGradient id="ft1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16244f"/><stop offset="1" stop-color="#0b1329"/></linearGradient></defs>
               <path d="M104 18 58 34 14 78l34 34 26-20v118h152V92l26 20 34-34-44-44-46-16c-6 20-22 30-46 30s-40-10-46-30Z" fill="url(#ft1)"/>
@@ -208,7 +210,6 @@
 
 
           <div class="f-item" style="--n:2">
-            <span class="f-tag">Coming soon</span><span class="f-mock">Mock-up</span>
             <svg viewBox="0 0 300 230" role="img" aria-label="Mock-up of a round JDF supporter sticker">
               <g transform="rotate(-7 150 115)">
                 <circle cx="150" cy="115" r="100" fill="#fff"/>
@@ -226,7 +227,6 @@
 
 
           <div class="f-item" style="--n:3">
-            <span class="f-tag">Coming soon</span><span class="f-mock">Mock-up</span>
             <svg viewBox="0 0 300 230" role="img" aria-label="Mock-up of a navy JDF supporter patch with the shield logo and a gold border">
               <defs><linearGradient id="fpa1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2c63"/><stop offset="1" stop-color="#0b1329"/></linearGradient></defs>
               <path d="M70 26h160c8 0 14 6 14 14v78c0 44-38 76-94 92C94 194 56 162 56 118V40c0-8 6-14 14-14Z" fill="url(#fpa1)" stroke="#e59a0e" stroke-width="5"/>
@@ -239,16 +239,20 @@
           </div>
 
         </div>
-        <form class="m-notify" id="notify" novalidate>
-          <h3>Tell me when merch is available</h3>
-          <p>One email when it opens. You confirm your address first, and you can unsubscribe any time.</p>
-          <div class="m-notify-row">
-            <label class="sr-only" for="notify-email">Email address</label>
-            <input id="notify-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
-            <input type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true" class="m-hp">
-            <button type="submit" class="btn gold">Notify me</button>
+        <form class="m-notify" id="notify" data-pg novalidate>
+          <div>
+            <h3>Tell me when merch is available</h3>
+            <p>One email when ordering opens. You confirm your address first, and you can unsubscribe any time.</p>
           </div>
-          <p class="m-notify-msg" role="status" aria-live="polite"></p>
+          <div>
+            <div class="pg-notify-row">
+              <label class="sr-only" for="notify-email">Email address</label>
+              <input id="notify-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+              <input type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true" class="m-hp">
+              <button type="submit" class="btn gold">Notify me</button>
+            </div>
+            <p class="m-notify-msg" role="status" aria-live="polite"></p>
+          </div>
         </form>
         <script>
         (function () {
@@ -271,7 +275,7 @@
           });
         })();
         </script>
-        <p class="lead f-note">Questions about merch? Write to <a href="mailto:info@lajdf.com">info@lajdf.com</a> or use the <a href="contact.html">contact page</a>.</p>
+        <p class="pg-note">Questions about merch? Write to <a href="mailto:info@lajdf.com">info@lajdf.com</a> or use the <a href="contact.html">contact page</a>.</p>
       </div>
     </section>
 
