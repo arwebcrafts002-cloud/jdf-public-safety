@@ -69,16 +69,20 @@ body.has-sticky .w-root { bottom: 86px; }
 .w-again { all: unset; cursor: pointer; font-weight: 700; color: #0b1329; text-decoration: underline; margin-top: 4px; }
 
 @media (max-width: 560px) {
-  .w-root { right: 14px; bottom: 14px; }
+  .w-root { right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); }
   body.has-sticky .w-root { bottom: 80px; }
-  .w-fab { width: 64px; height: 64px; padding: 3px; }
-  .w-fab i { right: 1px; bottom: 3px; width: 15px; height: 15px; }
-  .w-teaser::after { right: 25px; }
+  .w-fab { width: 56px; height: 56px; padding: 3px; }
+  .w-fab i { right: 0; bottom: 2px; width: 14px; height: 14px; border-width: 2.5px; }
+  .w-teaser::after { right: 21px; }
   .w-root.is-open { left: 8px; right: 8px; bottom: 8px; }
   .w-panel { width: 100%; max-height: calc(100vh - 16px); }
   .w-teaser { max-width: 250px; }
 }
-@media (prefers-reduced-motion: reduce) { .w-fab, .w-root.is-away { transition: none; } }
+/* Lane mobile (19 Nov): on phones the button steps aside while you scroll down (reading), comes back when you
+   scroll up or stop, and stays aside while a link, button or field sits under it (js/widget.js adds .is-tucked). */
+.w-root { transition: transform .25s ease, opacity .2s ease; }
+.w-root.is-tucked:not(.is-open) { transform: translateY(calc(100% + 24px)); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .w-fab, .w-root, .w-root.is-away { transition: none; } }
 
 /* 13 Nov: simpler panel. Photo only on the button and the header; topic dropdown; contact details asked last. */
 .w-teaser-open { font-size: 14px; line-height: 1.4; }

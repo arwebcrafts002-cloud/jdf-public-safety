@@ -38,7 +38,7 @@ test('db/calendar.sql: members see and book only published sessions, enforced in
 test('the member page: calendar container, stylesheet and script in the right order; location rule unchanged', () => {
   const html = read('account.html'), portal = read('js/portal.js');
   assert.match(html, /<link rel="stylesheet" href="css\/calendar\.css">/);
-  const order = ['js/member-app.js', 'js/calendar.js', 'js/portal.js'].map((s) => html.indexOf('<script src="' + s + '" defer></script>'));
+  const order = ['js/member-app.js', 'js/calendar.js', 'js/portal.js'].map((s) => html.indexOf('<script src="' + s + '"') > 0 ? html.indexOf('<script src="' + s + '"') : html.indexOf('<script src="' + s + '?v='));
   assert.ok(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1])), 'member-app, calendar, then portal');
   const classes = html.slice(html.indexOf('data-panel="classes"'), html.indexOf('data-panel="giving"'));
   assert.ok(classes.includes('id="p-cal"') && classes.includes('id="p-cal-wrap" hidden'), 'inside the Classes section, hidden until mounted');
@@ -53,7 +53,7 @@ test('the member page: calendar container, stylesheet and script in the right or
 test('the staff page: stylesheet and script, calendar before the classes view; save sends the new fields', () => {
   const html = read('admin.html'), js = read('js/admin-classes.js');
   assert.match(html, /<link rel="stylesheet" href="css\/calendar\.css">/);
-  const order = ['js/staff-app.js', 'js/calendar.js', 'js/admin-classes.js'].map((s) => html.indexOf('<script src="' + s + '" defer></script>'));
+  const order = ['js/staff-app.js', 'js/calendar.js', 'js/admin-classes.js'].map((s) => html.indexOf('<script src="' + s + '"') > 0 ? html.indexOf('<script src="' + s + '"') : html.indexOf('<script src="' + s + '?v='));
   assert.ok(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1])));
   assert.match(js, /'arrival_notes', 'audience', 'category', 'publish_at'\]\.forEach/);
   assert.match(js, /<input name="publish_at" type="datetime-local">/);

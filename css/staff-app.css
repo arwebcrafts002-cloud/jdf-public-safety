@@ -456,3 +456,27 @@ dialog.dlg::backdrop { background: rgba(11, 19, 41, .55); }
   .et-widths .btn { min-height: 40px; }
 }
 
+
+/* ============================================================
+   Lane mobile (19 Nov): toolbars wrap inside the screen; tables scroll inside their own box and show a soft edge
+   shadow when there is more to the side; slightly tighter cells so the Donations table fits at 1280.
+   ============================================================ */
+.tbl-wrap {
+  background:
+    linear-gradient(to right, var(--panel) 30%, rgba(255, 255, 255, 0)) left center / 32px 100% no-repeat local,
+    linear-gradient(to left, var(--panel) 30%, rgba(255, 255, 255, 0)) right center / 32px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(11, 19, 41, .16), transparent) left center / 12px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(11, 19, 41, .16), transparent) right center / 12px 100% no-repeat scroll,
+    var(--panel);
+}
+.quick { flex-wrap: wrap; }
+@media (max-width: 1440px) {
+  .tbl th, .tbl td { padding-left: 9px; padding-right: 9px; }
+}
+@media (max-width: 860px) {
+  .toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .toolbar > .quick, .toolbar > .seg, .toolbar > div:not(.grow) { grid-column: 1 / -1; min-width: 0; }
+  .toolbar > .quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .toolbar > .quick .btn { width: 100%; padding: 0 8px; }
+  .toolbar input[type="date"] { min-width: 0; }
+}

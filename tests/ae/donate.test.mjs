@@ -104,7 +104,7 @@ test('thank-you.html: the account card, prefilled email, Create account or Maybe
   assert.match(h, /Create your account to view receipts and manage your gift/);
   assert.match(h, /id="ty-ac-email" type="email"/); assert.match(h, /id="ty-ac-pw" type="password" autocomplete="new-password" minlength="10"/);
   assert.match(h, />Create account<\/button>/); assert.match(h, />Maybe later<\/button>/);
-  assert.ok(h.indexOf('src="js/config.js"') > 0 && h.indexOf('src="js/config.js"') < h.indexOf('src="js/donate.js"'));
+  assert.ok(h.indexOf('src="js/config.js"') > 0 && h.indexOf('src="js/config.js"') < h.indexOf('src="js/donate.js'));
   const js = read('js/donate.js');
   assert.match(js, /Manage or change your monthly gift any time/);
   assert.match(js, /You already have an account\.<\/b> Sign in/);

@@ -423,7 +423,7 @@ body .site-header .nav-right .top-cta { min-height: 44px; }
 
 /* Bottom bar: one fixed element at a time. The Ask us button is merged into the bar while the bar shows. */
 body.has-sticky .x-sticky a { min-height: 46px; display: flex; align-items: center; justify-content: center; padding: 8px 4px; }
-body.has-sticky .x-sticky .s-ask { border: 1px solid rgba(229,154,14,.55); color: #fff; }
+body.has-sticky .x-sticky .s-ask { border: 1px solid rgba(229,154,14,.55); color: var(--z-ink, #0b1329); background: #fff; }  /* lane mobile: was white on the white bar, so "Ask us" read as an empty box */
 body.has-sticky { padding-bottom: env(safe-area-inset-bottom); }
 .x-sticky { bottom: calc(12px + env(safe-area-inset-bottom)); }
 @media (max-width: 980px) {
@@ -452,3 +452,13 @@ body .site-header .nav-signin:hover, body .site-header .nav-signin:focus-visible
 body .mobile-nav-cta .nav-signin { display: flex; justify-content: center; margin: 0 0 10px; }
 @media (max-width: 1080px) { body .site-header .nav-right .nav-signin { display: none; } }
 body .site-footer .smallprint a.staff-link { color: #475569; font-weight: 500; text-decoration: underline; }
+
+/* Lane mobile (19 Nov): inner-page heroes on phones. The photo is a real band at the top (every hero photo is
+   16:9, so the band is 56vw tall) that fades into the white text area under it, instead of a ghost behind the text. */
+@media (max-width: 760px) {
+  body .hero[style*="background-image"] { background-size: 100% auto !important; background-position: center top !important; background-color: #fff; padding-top: calc(56vw - 28px) !important; }
+  body .hero[style*="background-image"]::before { background: linear-gradient(to bottom, rgba(255,255,255,0) 0, rgba(255,255,255,0) calc(56vw - 96px), rgba(255,255,255,.88) calc(56vw - 30px), #fff calc(56vw - 6px), #fff 100%); }
+  body .hero[style*="background-image"] .hero-content { padding-top: 0 !important; }
+  /* "pretty" was already on (main p) and is what made the last four lines ragged on phones: plain wrapping fills each line. */
+  body .hero .hero-copy, body main .hero p.hero-copy { text-wrap: wrap; }
+}

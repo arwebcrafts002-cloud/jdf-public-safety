@@ -695,6 +695,19 @@
     if (window.scrollY > top) window.scrollTo({ top: top, behavior: 'smooth' });
   }
 
+  /* Phones: the step's main button only sticks to the bottom of the screen once the gift card has reached the top
+     of the screen. On the first screen it stays in place, so it never sits on the Give once / Monthly switch. */
+  (function dock() {
+    var on = null;
+    function check() {
+      var yes = form.getBoundingClientRect().top < 140;
+      if (yes !== on) { on = yes; form.classList.toggle('x-dock', yes); }
+    }
+    window.addEventListener('scroll', check, { passive: true });
+    window.addEventListener('resize', check);
+    check();
+  })();
+
   /* ---------- review: change the gift right here (lane AE) ----------
      "Change" opens a panel with the SAME once/monthly switch, gift buttons and Other amount as step 1: they are
      moved into the panel while it is open and moved back when it closes, so there is one set of controls and one

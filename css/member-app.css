@@ -431,3 +431,10 @@
 }
 .m-me a.m-staff { background: var(--m-ink); color: #fff; font: 600 14px var(--font-main); padding: 7px 14px; border-radius: var(--m-r-ctl); text-decoration: none; white-space: nowrap; }
 .m-me a.m-staff:hover { background: var(--m-gold); color: #fff; }
+
+/* Lane mobile (19 Nov): the last row of every page clears the bottom tab bar (bar 60px + safe area + room), and a
+   link reached by keyboard or an anchor is scrolled clear of the bar too. */
+@media (max-width: 860px) {
+  .m-body, .m-body.is-member { padding-bottom: calc(60px + 28px + env(safe-area-inset-bottom)); }
+  html:has(.m-tabs) { scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+}

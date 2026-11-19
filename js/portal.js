@@ -33,6 +33,14 @@
   var prefill = prefillEmail(location.search, location.hash);
   // The staff back end sends signed-out staff here with ?next=staff; after sign-in they go straight back to it.
   var wantStaff = /[?&]next=staff(&|$)/.test(location.search);
+  // Arriving from /admin: say this is the staff door (wording only; sign-in works the same).
+  if (wantStaff) {
+    var gate = document.querySelector('.m-gate[data-view="auth"]');
+    var setText = function (sel, t) { var el = gate && gate.querySelector(sel); if (el) el.textContent = t; };
+    setText('.m-eyebrow', 'JDF staff');
+    setText('h1', 'Staff sign in.');
+    setText('.m-gate-art p', 'Sign in with your staff email to open the JDF back end: donations, people, classes and messages.');
+  }
   if (prefill.email) {
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])email=[^&#]*&?/, '$1').replace(/[?&]$/, '') + (prefill.signup ? '#signup' : location.hash.replace(/\?.*$/, ''))); } catch (e) { /* old browser */ }
   }

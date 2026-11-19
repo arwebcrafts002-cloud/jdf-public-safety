@@ -98,7 +98,7 @@
 .x-secure { margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--border-light); justify-content: flex-start; color: var(--slate-600); font-size: 13.5px; line-height: 1.5; }
 .x-secure svg { stroke: var(--x-gold-2); width: 17px; height: 17px; flex: none; }
 .d-trust { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.d-trust li { font: 600 12.5px/1 var(--font-main); color: var(--slate-700); padding: 8px 12px; border-radius: 999px; background: var(--slate-50); border: 1px solid var(--border-light); }
+.d-trust li { font: 600 12.5px/1.4 var(--font-main); color: var(--slate-700); padding: 8px 12px; border-radius: 999px; background: var(--slate-50); border: 1px solid var(--border-light); }
 .d-trust li:first-child { padding-left: 12px; }
 .d-911 { margin: 16px 0 0; font-size: 13px; line-height: 1.55; color: var(--slate-600); }
 .d-911 a { color: #b91c1c; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
@@ -141,7 +141,7 @@
   .x-amts { grid-template-columns: repeat(2, 1fr); }
   .x-amt b { font-size: 22px; }
   .x-side-card { padding: 22px 20px; border-radius: 16px; }
-  .d-trust li { font-size: 12px; }
+  .d-trust li { font-size: 12px; line-height: 1.45; padding: 7px 12px; border-radius: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .x-amt, .x-freq::before { transition: none; } }
 
@@ -224,6 +224,28 @@
   .x-summary > div { gap: 12px; }
   .x-summary b { overflow-wrap: anywhere; text-align: right; }
 }
+
+/* Lane mobile (19 Nov): phones.
+   The step button sticks only once the card reaches the top of the screen (js/donate.js adds .x-dock), so on the
+   first screen it never covers the Give once / Monthly switch. */
+@media (max-width: 760px) {
+  .x-give-card:not(.x-dock) .x-pane .x-btn-give { position: static; box-shadow: 0 1px 0 rgba(255, 255, 255, .35) inset, 0 12px 24px -8px rgba(217, 119, 6, .55); }
+}
+/* Review summary: labels get their own column and break only between words; values wrap between words, and only the
+   email may break anywhere. */
+@media (max-width: 560px) {
+  .x-summary > div:not(.tot) { display: grid; grid-template-columns: minmax(0, 7.6em) minmax(0, 1fr); align-items: baseline; gap: 4px 14px; }
+  .x-summary > div:not(.tot) > span { overflow-wrap: normal; word-break: normal; hyphens: none; line-height: 1.35; }
+  .x-summary > div:not(.tot) > b { overflow-wrap: break-word; word-break: normal; text-align: right; line-height: 1.4; min-width: 0; }
+  .x-summary #s-email { overflow-wrap: anywhere; }
+  .x-summary { padding: 6px 16px; }
+}
+/* Square card form: once Square's own field has mounted it brings its border and spacing, so our box steps back
+   (no second frame, no empty band under the fields). The loading state keeps the box. */
+.d-card-box:has(iframe) { min-height: 0 !important; padding: 0 !important; border: 0 !important; background: none; }
+.d-card-box:has(iframe) > div { margin-bottom: 0 !important; }
+/* Square keeps an empty line under the fields for its error text; it only takes room once there is a message. */
+.d-card-box .sq-card-message:empty { display: none; }
 
 
 /* ---- payment method, cover the fee (lane AB) ---- */
