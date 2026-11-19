@@ -13,13 +13,29 @@ ok(/<main id="main" class="calm home">/.test(idx), 'home: scoped main.home');
 ok(/class="h-hero-mark">[\s\S]{0,400}<img src="images\/jdf-shield-800\.png"[^>]* alt="JDF Public Safety shield"/.test(idx) && fs.existsSync('images/jdf-shield-800.png') && /@media \(max-width: \d+px\) \{[^@]*body \.h-hero-mark \{ display: none; \}/.test(rd('css/home.css')), 'hero: shield is jdf-shield-800, hidden on phones');
 ok(/href="give\.html" class="btn gold">Donate</.test(idx) && /href="#protect"[^>]*>How we protect</.test(idx), 'hero: shield, Donate, How we protect');
 ok(!/Protecting our community|Strengthening our future/.test(idx), 'hero: old headline gone');
-// mission, vision and values word for word from the deck
-const text = flat(idx);
+// 20 Nov (Brandon: "way too much text" on a phone): Home carries a short mission line, a response diagram and an
+// icon row of what JDF responds to. The mission, vision and values word for word from the deck live on About.
+const text = flat(idx), about = flat(rd('about.html'));
 for (const w of ['To protect lives, deter crime, and strengthen the resilience of the communities we serve through visible, professional, and coordinated public safety operations that complement the work of law enforcement rather than attempting to replace it.',
   'To be recognized as one of the leading nonprofit community protection organizations in the United States: continuously staffed, professionally accountable, and trusted equally by the residents we protect and by the law enforcement agencies and public agencies we work alongside every day.']) {
-  ok(text.includes(w), 'mission/vision verbatim on Home'); ok(deck.includes(w), 'mission/vision matches deck');
+  ok(about.includes(w), 'mission/vision verbatim on About'); ok(deck.includes(w), 'mission/vision matches deck');
 }
-for (const v of ['Presence over reaction', 'Coordination, never substitution', 'Accountability to the donor', 'Professional standards']) ok(text.includes(v), 'value: ' + v);
+for (const v of ['Presence over reaction', 'Coordination, never substitution', 'Accountable and professional']) ok(about.includes(v), 'value on About: ' + v);
+ok(/class="h-mission"[^>]*><span>Protect lives\.<\/span> <span>Deter crime\.<\/span> <span>Strengthen the community\.<\/span>/.test(idx) && /never in place of it/.test(text) && /href="about\.html">Our full mission and values</.test(idx), 'home: short mission line, never replaces law enforcement, link to the full mission');
+const flow = idx.slice(idx.indexOf('class="h-flow"'), idx.indexOf('</ol>', idx.indexOf('class="h-flow"')));
+ok(['Presence', 'Detection', 'Dispatch', '911 and LAPD'].every((s, i, a) => flow.indexOf('<b>' + s + '</b>') > (i ? flow.indexOf('<b>' + a[i - 1] + '</b>') : 0)), 'home: response diagram Presence, Detection, Dispatch, 911 and LAPD in order');
+// D3: general community safety, not only counter-terror
+const respond = flat(idx.slice(idx.indexOf('class="h-respond"'), idx.indexOf('</ul>', idx.indexOf('class="h-respond"')))).replace(/&#8209;/g, '-');
+for (const r of ['Home break-ins', 'Car break-ins', 'Theft', 'Vandalism', 'Harassment', 'Hate incidents', 'Suspicious activity']) ok(respond.includes(r), 'what we respond to: ' + r);
+ok(/break-ins, theft, vandalism, harassment and hate incidents/.test(text), 'hero: general-safety framing (D3)');
+for (const f of fs.readdirSync('images/home').filter(x => x.endsWith('.svg'))) ok(/Phosphor Icons[^\n]*MIT/.test(rd('images/home/' + f)) && idx.includes('images/home/' + f), 'icon credited and used: ' + f);
+// D2 and D1: no neighborhood names, street boundaries, zones or founder name in the page body or head (the shared footer belongs to tools/apply-shell.py)
+const noFooter = idx.slice(0, idx.indexOf('<footer'));
+for (const bad of [/Pico/, /Beverlywood/, /Beverly Hills/, /Century City/, /Roxbury/, /La Cienega/, /Olympic/, /Robertson/, /I-10/, /Fernando Valley/, /Zone 1/, /data-zone/, /x-zone-btn/, /Sinai/, /David/]) ok(!bad.test(noFooter), 'home: no ' + bad.source);
+// Founders strip: seat meter (18 marks, 3 taken) and no stale price
+const fz = idx.slice(idx.indexOf('id="founders"'), idx.indexOf('</section>', idx.indexOf('id="founders"')));
+ok(/class="f-marks" data-f-marks/.test(fz) && (fz.match(/<i class="is-taken"><\/i>/g) || []).length === 3 && (fz.match(/<i><\/i>/g) || []).length === 15 && /<b data-f-open>15<\/b>/.test(fz), 'founders strip: 18-seat meter, 3 taken, 15 open fallback');
+ok(!/\$3,600|3,600/.test(fz) && (!/\$/.test(fz) || /\$18,000/.test(fz)), 'founders strip: no price, or $18,000');
 // no financials from the deck
 for (const bad of ['249,000', '332,050', '782,060', '9.58', '1,200,844', '89.2', '89%', '32,364', '647,276', 'raise', 'sponsorship']) ok(!new RegExp(bad, 'i').test(idx), 'no deck financials on Home: ' + bad);
 // facts used are in the deck
