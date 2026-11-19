@@ -2,13 +2,13 @@
    JDF PUBLIC SAFETY: FOUNDERS CLUB
    One honest source of truth for the seat count and the founder amount: GET /api/donation-settings
    (founders_taken() and giving_levels in the database). The numbers in the page are only the fallback.
-   Do not raise FOUNDERS_TAKEN to create urgency: the count is only worth something if it is true.
+   Seats 1 to 3 are held as anonymous founders (Brandon, 19 Nov 2026); gifts take seats from No. 4.
    ============================================================ */
 (function () {
   'use strict';
 
   var FOUNDERS_TOTAL = 18;
-  var FOUNDERS_TAKEN = 0;
+  var FOUNDERS_TAKEN = 3;   // Brandon, 19 Nov 2026: seats 1 to 3 are taken, listed as anonymous (donation_settings.founders_reserved)
   /* Founders Wall: a taken seat reads "Anonymous founder" unless that founder has agreed, in writing, to a name.
      Add an approved name by seat number, for example { 1: 'The Example Family' }. Never add a name without permission. */
   var FOUNDER_NAMES = {};

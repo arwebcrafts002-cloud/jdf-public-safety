@@ -77,6 +77,7 @@ declare
   v_min      integer := 360000;
   v_sum      bigint;
   v_email    text;
+  v_reserved integer := 0;
 begin
   perform pg_advisory_xact_lock(hashtext('jdf_founder_number'));
 
@@ -84,6 +85,11 @@ begin
     execute 'select founders_total, founder_min_cents from donation_settings limit 1' into v_total, v_min;
     v_total := coalesce(v_total, 20);
     v_min := coalesce(v_min, 360000);
+    -- seats held back by JDF (db/founders-reserved.sql); numbering for gifts starts after them
+    if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'donation_settings' and column_name = 'founders_reserved') then
+      execute 'select coalesce(founders_reserved, 0) from donation_settings limit 1' into v_reserved;
+      v_reserved := coalesce(v_reserved, 0);
+    end if;
   end if;
 
   select * into d from donations where id = p_donation and status = 'completed' for update;
@@ -114,7 +120,7 @@ begin
   end if;
 
   select n into v_next
-  from generate_series(1, least(v_total, 20)) as n   -- the founder_number column allows 1 to 20
+  from generate_series(v_reserved + 1, least(v_total, 20)) as n   -- the founder_number column allows 1 to 20
   where not exists (select 1 from donations x where x.founder_number = n)
   order by n
   limit 1;
@@ -141,6 +147,7 @@ create or replace function founders_taken() returns integer
 language sql stable security definer set search_path = public as $$
   select count(*)::int from donations where founder_number is not null;
 $$;
+-- NOTE: db/founders-reserved.sql replaces this function to add the held seats. Always run it after this file.
 
 -- QA L6: the public seat counter calls this with the publishable key (anon), so it needs an explicit grant.
 -- It returns only a count.
