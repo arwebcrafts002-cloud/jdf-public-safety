@@ -234,3 +234,36 @@ test('staff.list: staff accounts only', async () => {
   assert.deepEqual(r.body.staff.map((s) => s.email), ['staffy@example.com']);
   assert.equal(r.body.staff[0].is_me, true);
 });
+
+test('staff.add and staff.remove: staff only, promote an existing account, invite a new address, never yourself', async () => {
+  const w = world();
+  for (const a of ['staff.add', 'staff.remove']) {
+    assert.equal((await call(w, a, { email: 'x@example.com' }, 't-ok')).status, 403, a + ' member');
+    assert.equal((await call(w, a, { email: 'x@example.com' }, null)).status, 401, a + ' visitor');
+  }
+  assert.equal((await call(w, 'staff.add', { email: 'not an email' })).status, 400);
+  // an existing, confirmed member is promoted in place
+  let r = await call(w, 'staff.add', { email: ' Alma@Example.com ' });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.invited, false);
+  assert.equal(r.body.email_confirmed, true);
+  let list = (await call(w, 'staff.list')).body.staff;
+  assert.deepEqual(list.map((s) => s.email).sort(), ['alma@example.com', 'staffy@example.com']);
+  assert.equal((await call(w, 'staff.add', { email: 'alma@example.com' })).body.unchanged, true);
+  // staff cannot remove their own access; removing someone else returns them to a member
+  const me = list.find((s) => s.is_me), alma = list.find((s) => !s.is_me);
+  assert.equal((await call(w, 'staff.remove', { id: me.id })).status, 409);
+  assert.equal((await call(w, 'staff.remove', { id: alma.id })).status, 200);
+  list = (await call(w, 'staff.list')).body.staff;
+  assert.deepEqual(list.map((s) => s.email), ['staffy@example.com']);
+  // a new address is invited through Supabase Auth, then marked staff
+  const invites = [];
+  w.db.authPost = async (path, body) => { invites.push({ path, body }); const id = uuid(); w.db.tables.profiles.push({ id, email: body.email, full_name: '', phone: '', status: 'pending', role: 'member', created_at: NOW.toISOString() }); return { id, email: body.email }; };
+  r = await call(w, 'staff.add', { email: 'new@example.com', full_name: 'New Person' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.invited, true);
+  assert.equal(invites.length, 1);
+  assert.match(invites[0].path, /^invite\?redirect_to=.*account\.html%3Fnext%3Dstaff$/);
+  const np = w.db.tables.profiles.find((p) => p.email === 'new@example.com');
+  assert.equal(np.role, 'staff'); assert.equal(np.status, 'approved'); assert.equal(np.full_name, 'New Person');
+});

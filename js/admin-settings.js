@@ -28,13 +28,44 @@
 
   /* ------------------------------------------------------------ staff */
   function staff(box) {
-    put(box, html`<section class="panel"><h2>Staff accounts</h2><div class="tbl-wrap" style="border:0"><table class="tbl"><thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Last sign-in</th></tr></thead><tbody id="stf">${u.skeleton(3, 4)}</tbody></table></div>
-      <p class="small muted" style="padding:10px 14px;">Staff accounts are added and removed in the database, not here, so that nobody can give themselves access from the website.</p></section>`);
-    S.call('staff.list').then(function (r) {
-      put($('#stf'), r.staff.length ? r.staff.map(function (m) {
-        return html`<tr><td><b>${m.name || 'No name given'}</b>${m.is_me ? html` ${u.pill('you', 'info')}` : ''}</td><td>${m.email}</td><td>${u.pill(m.status, m.status === 'approved' ? 'ok' : 'bad')}</td><td>${m.last_sign_in_at ? u.when(m.last_sign_in_at) : html`<span class="muted">Not recorded</span>`}</td></tr>`;
-      }) : html`<tr><td colspan="4" class="empty">No staff accounts found.</td></tr>`);
-    }, function (e) { put($('#stf'), html`<tr><td colspan="4" class="empty">${S.errText(e)}</td></tr>`); });
+    put(box, html`<section class="panel"><h2>Staff accounts</h2>
+      <form id="stf-add" class="toolbar" autocomplete="off" style="padding:12px 14px 4px;">
+        <label class="f">Name<input type="text" name="full_name" maxlength="120" placeholder="Full name"></label>
+        <label class="f grow">Email<input type="email" name="email" maxlength="254" required placeholder="name@example.com"></label>
+        <button class="btn primary" type="submit" style="align-self:flex-end">Add staff</button>
+      </form>
+      <p id="stf-msg" class="small" role="status" aria-live="polite" style="padding:0 14px 8px;"></p>
+      <div class="tbl-wrap" style="border:0"><table class="tbl"><thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead><tbody id="stf">${u.skeleton(3, 5)}</tbody></table></div>
+      <p class="small muted" style="padding:10px 14px;">Staff can see every donor, member and message, and can add or remove other staff. If the email already has an account, it gets staff access right away. If not, the person is emailed an invitation to choose a password. Every change here is recorded with who made it.</p></section>`);
+    var msg = $('#stf-msg'), form = $('#stf-add');
+    function load() {
+      S.call('staff.list').then(function (r) {
+        put($('#stf'), r.staff.length ? r.staff.map(function (m) {
+          return html`<tr><td><b>${m.name || 'No name given'}</b>${m.is_me ? html` ${u.pill('you', 'info')}` : ''}</td><td>${m.email}</td><td>${u.pill(m.status, m.status === 'approved' ? 'ok' : 'bad')}</td><td>${m.last_sign_in_at ? u.when(m.last_sign_in_at) : html`<span class="muted">Has not signed in yet</span>`}</td><td>${m.is_me ? '' : html`<button type="button" class="btn sm danger" data-remove="${m.id}" data-who="${m.name || m.email}">Remove staff access</button>`}</td></tr>`;
+        }) : html`<tr><td colspan="5" class="empty">No staff accounts found.</td></tr>`);
+      }, function (e) { put($('#stf'), html`<tr><td colspan="5" class="empty">${S.errText(e)}</td></tr>`); });
+    }
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var email = form.elements.email.value.trim(), name = form.elements.full_name.value.trim(), btn = form.querySelector('[type="submit"]');
+      if (!window.confirm('Give ' + email + ' staff access?\n\nThey will be able to see donors, members and messages, and manage the site.')) return;
+      btn.disabled = true; msg.textContent = 'Adding…';
+      S.call('staff.add', { email: email, full_name: name }).then(function (r) {
+        btn.disabled = false;
+        msg.textContent = r.unchanged ? email + ' is already staff.'
+          : r.invited ? 'Invitation emailed to ' + email + '. They choose a password from the link, then land in the staff back end.'
+          : r.email_confirmed ? email + ' now has staff access. They sign in with their existing password.'
+          : email + ' now has staff access, but must confirm their email address before it works.';
+        form.reset(); load();
+      }, function (err) { btn.disabled = false; msg.textContent = S.errText(err); });
+    });
+    $('#stf').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-remove]'); if (!b) return;
+      if (!window.confirm('Remove staff access for ' + b.getAttribute('data-who') + '?\n\nThey keep their member account.')) return;
+      b.disabled = true;
+      S.call('staff.remove', { id: b.getAttribute('data-remove') }).then(function () { msg.textContent = 'Staff access removed.'; load(); }, function (err) { b.disabled = false; msg.textContent = S.errText(err); });
+    });
+    load();
   }
 
   /* ------------------------------------------------------------ donation settings */

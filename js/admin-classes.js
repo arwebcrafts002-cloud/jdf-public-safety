@@ -311,7 +311,7 @@
       </form>
       <div class="tbl-wrap"><table class="tbl"><thead id="ap-head"></thead><tbody id="ap-rows"></tbody></table></div>
       <div id="ap-pager"></div>
-      <p class="small muted" style="margin-top:10px;">Approve only after the person has confirmed their email. Approving sends them the approved email with a link to the schedule. Unblocking returns an account to "waiting for approval"; seats cancelled by a block are not restored. Staff accounts are managed in the database.</p>`);
+      <p class="small muted" style="margin-top:10px;">Approve only after the person has confirmed their email. Approving sends them the approved email with a link to the schedule. Unblocking returns an account to "waiting for approval"; seats cancelled by a block are not restored. Staff accounts are managed under Settings, Staff.</p>`);
 
     var form = $('#ap-filters'), head = $('#ap-head'), body = $('#ap-rows');
     function head_() {

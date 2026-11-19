@@ -278,6 +278,14 @@ function makeDb(env) {
     return text ? JSON.parse(text) : null;
   }
 
+  // POST to Supabase Auth with the server key, e.g. authPost('invite?redirect_to=...', { email }).
+  async function authPost(path, body) {
+    const res = await fetch(base + '/auth/v1/' + path, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, sbHeaders(key)), body: JSON.stringify(body || {}) });
+    const text = await res.text();
+    if (!res.ok) throw dbError(res.status, text);
+    return text ? JSON.parse(text) : null;
+  }
+
   // Every auth user, for the member list (email confirmed? last sign-in?).
   async function authUsers() {
     const out = [];
@@ -290,7 +298,7 @@ function makeDb(env) {
     return out;
   }
 
-  return { rest, restAll, authUser, authAdmin, authUsers };
+  return { rest, restAll, authUser, authAdmin, authUsers, authPost };
 }
 
 /* ------------------------------------------------------------------ */

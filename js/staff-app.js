@@ -338,7 +338,7 @@
     table_missing: 'This part of the database is not set up yet', column_missing: 'The database needs an update before this works',
     invalid: 'Some fields need attention', has_registrations: 'Members are registered for this session. Cancel it instead of turning it back into a draft.',
     session_cancelled: 'This session was cancelled and can no longer be edited.', self: 'You cannot change your own account here.',
-    staff_account: 'Staff accounts are changed in the database, not here.', email_not_confirmed: 'This member has not confirmed their email address yet, so they cannot be approved.',
+    staff_account: 'This is a staff account. Remove staff access first, under Settings, Staff.', bad_email: 'That does not look like an email address.', invite_failed: 'The invitation could not be sent. Try again in a minute.', email_not_confirmed: 'This member has not confirmed their email address yet, so they cannot be approved.',
     bad_url: 'Use a Square checkout link that starts with https://checkout.square.site/ or https://square.link/.', one_fund_needed: 'Keep at least one fund on.',
     general_fund_needed: '"Where it is needed most" must stay on.', too_many_rows: 'Too many rows for one file. Narrow the filters.',
     columns_unknown: 'The settings table has columns this screen does not recognise yet.', linked_row_missing: 'That class type no longer exists. Reload the page.',

@@ -27,7 +27,7 @@
 
   if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY || !window.supabase) { show('offline'); return; }
   // Read this before the client starts: supabase-js clears the address hash during startup.
-  var isRecovery = /type=recovery/.test(location.hash);
+  var isRecovery = /type=(recovery|invite)/.test(location.hash);   // an invited staff member also chooses a password first
   // Lane AE: a receipt email or the thank-you page links here with the address to prefill: account.html?email=x
   // or account.html#signup?email=x. Read it before the client starts, then take it out of the address bar.
   var prefill = prefillEmail(location.search, location.hash);

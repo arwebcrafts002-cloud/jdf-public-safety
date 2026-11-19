@@ -1131,6 +1131,45 @@ async function staffList(ctx) {
     last_sign_in_at: (auth[p.id] || {}).last_sign_in_at || null, is_me: p.id === ctx.staff.id })) };
 }
 
+// Give an email address staff access. An existing account is promoted; a new address is invited by email
+// (Supabase Auth sends the invitation, the person chooses a password, then lands in the staff back end).
+// Every change is written to staff_audit with who made it.
+async function staffAdd(ctx, b) {
+  const email = String(b.email || '').trim().toLowerCase();
+  const name = String(b.full_name || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (email.length > 254 || !/^[^@\s<>"]+@[^@\s<>"]+\.[^@\s<>"]+$/.test(email)) throw new Refuse(400, 'bad_email');
+  const find = () => ctx.db.rest('profiles?select=id,email,full_name,role,status&email=eq.' + encodeURIComponent(email));
+  let p = (await find())[0], invited = false;
+  if (p && p.role === 'staff' && p.status === 'approved') return { unchanged: true };
+  if (!p) {
+    const redirect = T.siteUrl(ctx.env) + '/account.html?next=staff';
+    const u = await ctx.db.authPost('invite?redirect_to=' + encodeURIComponent(redirect), { email, data: { full_name: name } });
+    invited = true;
+    const id = u && (u.id || (u.user && u.user.id));
+    p = (await find())[0] || (id ? { id, email } : null);
+    if (!p || !T.UUID.test(String(p.id))) throw new Refuse(502, 'invite_failed');
+  }
+  const patch = { role: 'staff', status: 'approved', approved_at: ctx.now().toISOString() };
+  if (name && !p.full_name) patch.full_name = name;
+  await ctx.db.rest('profiles?id=eq.' + p.id, { method: 'PATCH', prefer: 'return=minimal', body: patch });
+  let confirmed = false;
+  if (!invited) { try { const u = await ctx.db.authAdmin('users/' + p.id); confirmed = !!(u && u.email_confirmed_at); } catch (e) { /* shown as not confirmed */ } }
+  await audit(ctx, 'staff.add', 'profiles', p.id, { email, invited });
+  return { invited, email_confirmed: confirmed };
+}
+
+// Take staff access away. The person keeps their member account.
+async function staffRemove(ctx, b) {
+  if (!T.UUID.test(String(b.id))) throw new Refuse(400, 'bad_id');
+  if (b.id === ctx.staff.id) throw new Refuse(409, 'self');
+  const p = (await ctx.db.rest('profiles?select=id,email,role&id=eq.' + b.id))[0];
+  if (!p) throw new Refuse(404, 'not_found');
+  if (p.role !== 'staff') return { unchanged: true };
+  await ctx.db.rest('profiles?id=eq.' + b.id, { method: 'PATCH', prefer: 'return=minimal', body: { role: 'member' } });
+  await audit(ctx, 'staff.remove', 'profiles', b.id, { email: p.email || '' });
+  return {};
+}
+
 /* ------------------------------------------------------------------ */
 /* Endpoint                                                           */
 /* ------------------------------------------------------------------ */
@@ -1170,6 +1209,8 @@ const ACTIONS = {
   'inbox.list': inboxList,
   'inbox.mark': inboxMark,
   'staff.list': staffList,
+  'staff.add': staffAdd,
+  'staff.remove': staffRemove,
 };
 
 async function handler(req, res, opts) {
