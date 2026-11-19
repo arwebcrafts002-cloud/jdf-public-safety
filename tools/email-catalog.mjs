@@ -6,6 +6,9 @@
 // Sample data is invented on purpose: "Sample Donor", example.org addresses, 555 phone numbers, and a class
 // address placeholder. Never put a real person, a real figure or a real class location in this file.
 
+import { createRequire } from 'node:module';
+const MERCH = createRequire(import.meta.url)('../api/_lib/merch.js');   // the item rows of the merch confirmation (sample preview)
+
 /* ------------------------------------------------------------------ the masthead (one definition) */
 // The shield is the original JDF shield, made small for mail (images/email-shield.png, 168 x 227, shown at 62 x 84).
 // To change the logo in every email: change LOGO here, run `node tools/build-templates.mjs`, commit.
@@ -69,7 +72,7 @@ const MONTHLY = { amount: '$36.00', frequency: 'Monthly gift', account_cta: 'Vie
 //         'template'   designed and ready, but no code sends it yet
 //         'auth'       sent by Supabase Auth (sign-in system); its HTML is pasted into the Supabase dashboard by hand
 export const STATUS_LABEL = { live: 'Live', staff: 'Live, staff-sent', template: 'Template only', auth: 'Supabase Auth' };
-export const GROUPS = ['Donations', 'Newsletter', 'Training', 'Members', 'Staff', 'Account sign-in'];
+export const GROUPS = ['Donations', 'Merch', 'Newsletter', 'Training', 'Members', 'Staff', 'Account sign-in'];
 
 const T = (id, name, group, to, trigger, status, data, extra) => Object.assign({ id, file: 'emails/' + id + '.html', name, group, to, trigger, status, data: data || {} }, extra || {});
 const THANKS = [
@@ -89,6 +92,12 @@ export const CATALOG = [
     'A gift takes a Founders seat (api/square-webhook.js), once per gift, in addition to the receipt.', 'live', { amount: '$3,600.00', fund: 'Founders Club' }),
   T('annual-giving-statement', 'Year-end giving statement', 'Donations', 'Every donor with a completed gift that year',
     'Staff run Year-end statements on the Donations page of the staff area (api/admin-tools.js, statements.run). Nothing is sent by itself.', 'staff', {}, { statement: true }),
+  // Merch
+  T('merch-order-confirmation', 'Merch pre-order confirmation', 'Merch', 'The buyer',
+    'A merch pre-order is paid on the Merch page (api/merch-order.js; api/square-webhook.js sends it if the checkout request was cut off). Once per order. It is an order confirmation, not a tax receipt.', 'live',
+    { order_ref: 'M-4F2A91C7', order_date: 'November 19, 2026', subtotal: '$70.00', shipping: '$6.00', tax: '', total: '$76.00', ship_to: 'Sample Buyer, 123 Example Street, Los Angeles, CA 90035',
+      body_html: MERCH.itemsHtml([{ name: 'Supporter hat', size: null, qty: 1, unit_cents: 3000 }, { name: 'Supporter shirt', size: 'L', qty: 2, unit_cents: 2000 }]) },
+    { note: 'The items, prices and shipping in this preview are samples. Real prices are set under Merch in the staff area.' }),
   // Newsletter
   T('newsletter-confirm', 'Newsletter: confirm your email', 'Newsletter', 'The person who signed up',
     'Someone joins the email list on the home page or the merch page, or ticks the updates box when giving (api/email-subscribe.js and api/intake.js, startSubscription).', 'live'),
@@ -121,7 +130,7 @@ export const CATALOG = [
     'Not wired yet. The report form saves the report and alerts staff, but sends the reporter nothing.', 'template', { reference_id: 'RPT-2026-0457' }),
   // Staff
   T('internal-staff-notification', 'Staff alert', 'Staff', 'Staff inboxes (STAFF_NOTIFY_TO)',
-    'A gift is completed, a bank payment fails, a donor asks to change a monthly gift, or a member registers for a class (api/square-webhook.js, api/donor-subscription.js, api/training-notify.js). Contact messages and concern reports send staff a separate plain table email from api/intake.js.', 'live', { category: '', location: '', session_name: '', dedication: '' }),
+    'A gift is completed, a merch pre-order is paid, a bank payment fails, a donor asks to change a monthly gift, or a member registers for a class (api/square-webhook.js, api/merch-order.js, api/donor-subscription.js, api/training-notify.js). Contact messages and concern reports send staff a separate plain table email from api/intake.js.', 'live', { category: '', location: '', session_name: '', dedication: '' }),
 ];
 
 /* ------------------------------------------------------------------ Supabase Auth emails */

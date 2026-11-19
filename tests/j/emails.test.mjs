@@ -44,13 +44,15 @@ const THANKS_SUBJECTS = {
   '08': 'Before anything happens.', '09': 'Coverage that follows the calendar.', '10': 'Funded together, protecting everyone.',
   '11': 'Trained to help until help arrives.', '12': 'One neighborhood, done properly.',
 };
+// Lane preorder: the merch pre-order confirmation (an order confirmation, not a receipt).
+FROZEN['merch-order-confirmation'] = { subject: 'Your JDF merch pre-order {{order_ref}}', tags: ['body_html', 'first_name', 'mailing_address', 'order_date', 'order_ref', 'ship_to', 'shipping', 'signer_name', 'signer_title', 'subtotal', 'tax', 'total'] };
 for (const [n, s] of Object.entries(THANKS_SUBJECTS)) FROZEN['monthly-thanks-' + n] = { subject: s + ' Thank you, {{first_name}}.', tags: THANKS_TAGS };
 
 const RECEIPTS = ['donation-receipt', 'monthly-donor-welcome', 'annual-giving-statement', ...Object.keys(THANKS_SUBJECTS).map((n) => 'monthly-thanks-' + n)];
 const firstRow = (html, at) => html.slice(at, html.indexOf('</tr>', at) + 5); // what dropEmptyRows sees as "the row"
 const all = (re, s) => [...s.matchAll(re)];
 
-test('28 templates, built into templates.js, with the same subjects and merge tags as before', () => {
+test('29 templates, built into templates.js, with the same subjects and merge tags as before', () => {
   assert.deepEqual(NAMES, Object.keys(FROZEN).sort());
   for (const n of NAMES) {
     const h = src(n);

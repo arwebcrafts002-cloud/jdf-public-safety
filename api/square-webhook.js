@@ -85,6 +85,7 @@ async function sb(method, path, body, prefer) {
 const S = require('./_lib/statement.js');   // receipt wording, signer, goods and fair-market-value text (lane F)
 const PM = require('./_lib/pay-method.js');  // how the donor paid, in words (lane AD)
 const RP = require('./_lib/receipt-pdf.js'); // the official receipt as a PDF, and the signed download link (lane V)
+const MERCH = require('./_lib/merch.js'); // merch pre-orders: purchases, kept out of the donation path (lane preorder)
 
 /** Brandon, 12 Nov 2026: the thank-you items are token benefits (a sticker and card, and for Founders the numbered coin,
     lapel pin and Founders Wall plaque; hats, shirts and patches moved to the Merch page). Until the accountant says
@@ -427,6 +428,9 @@ async function alertFailedTransfer(donation, payment) {
 
 async function onPayment(payment) {
   if (!payment || !payment.id) return;
+  // Lane preorder: a merch pre-order is a purchase. If this payment belongs to one, it is settled there and never
+  // reaches the donation path below (no donation row, no tax receipt). See api/_lib/merch.js.
+  if (await MERCH.onPaymentEvent(sb, send, payment)) return;
   const status = STATUS[String(payment.status || '').toUpperCase()] || 'pending';
   const existing = (await sb('GET', 'donations?select=id,status,refunded_cents&square_payment_id=eq.' + encodeURIComponent(payment.id)))[0];
 
@@ -511,7 +515,10 @@ async function onRefund(refund) {
   if (!refund || !refund.payment_id) return;
   if (String(refund.status || '').toUpperCase() !== 'COMPLETED') return;
   const rows = await sb('GET', 'donations?select=id,amount_cents,refunded_cents&square_payment_id=eq.' + encodeURIComponent(refund.payment_id));
-  if (!rows[0]) return;                       // not one of ours (QA H3): nothing was stored for it
+  if (!rows[0]) {                             // not a donation (QA H3). Lane preorder: it may be a merch order's refund.
+    await MERCH.onRefundEvent(sb, refund, (fallback) => refundedTotal(refund.payment_id, fallback));
+    return;
+  }
   const thisRefund = refund.amount_money ? Number(refund.amount_money.amount) : rows[0].amount_cents;
   // The payment's refunded_money is the total of all refunds. If it cannot be read, fall back to the largest
   // figure known so far, so two partial refunds never overwrite each other with the smaller number.

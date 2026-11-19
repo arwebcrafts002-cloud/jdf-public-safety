@@ -62,15 +62,18 @@ test('db/funds.sql: hats, shirts and patches are off every level; founders keep 
   assert.ok(!/true, \d+\)/.test(first), 'no level asks for a shirt size');
 });
 
-test('merch.html: coming soon, Supporter wording, no prices, no checkout, 911 shell intact', () => {
+test('merch.html: as written it is coming soon, Supporter wording, no prices; the pre-order form is hidden; 911 shell intact', () => {
   const html = read('merch.html'), main = body(html);
   assert.match(main, /Coming soon/); assert.match(main, /Supporter hat/); assert.match(main, /Supporter shirt/); assert.match(main, /Supporter sticker/); assert.match(main, /Supporter patch set/);
   assert.ok(!/\$\s?\d/.test(main), 'no prices'); assert.ok(!/add to cart|checkout|buy now/i.test(main), 'no checkout');
-  // Lane T: the only form is the "tell me when merch is available" newsletter sign-up, and the only script is its handler.
-  assert.equal((main.match(/<form/g) || []).length, 1); assert.match(main, /<form class="m-notify"/); assert.match(main, /\/api\/email-subscribe/);
+  // Lane T: the "tell me when merch is available" newsletter sign-up, and the only inline script is its handler.
+  // Lane preorder: one more form, the pre-order checkout, inside a section that is hidden until staff set a price and
+  // open pre-orders (js/merch.js shows it only when /api/merch-order says an item can be ordered). No price is in the HTML.
+  assert.equal((main.match(/<form/g) || []).length, 2); assert.match(main, /<form class="m-notify"/);
+  assert.match(main, /<section class="mx-order" id="preorder"[^>]* hidden>[\s\S]*<form class="mx-col mx-form"[\s\S]*<\/section>/); assert.match(main, /\/api\/email-subscribe/);
   assert.equal((main.match(/<script/g) || []).length, 1);
   assert.match(html, /Call 911/i); assert.ok(!/—/.test(html));
-  assert.ok(!/js\/(donate|square-pay|config)\.js/.test(html), 'no payment scripts on a coming-soon page');
+  assert.ok(!/js\/donate\.js/.test(html), 'the donation script is not on the merch page');
 });
 
 test('founders.html: hats, shirts and patches are not part of any level; coin, pin and plaque are', () => {
