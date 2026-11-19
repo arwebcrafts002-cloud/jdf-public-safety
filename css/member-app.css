@@ -522,3 +522,4 @@
   .a-figrow .m-figure { font-size: 28px; }
 }
 @media (prefers-reduced-motion: reduce) { .m-prog i { transition: none; } }
+.a-form .m-two .m-field { align-content: start; }
