@@ -6,21 +6,25 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const api = require('../../api/donation-settings.js');
 
-test('defaults: six presets, $18 and $36 keep their names, fund slugs exist in the default funds', () => {
+test('defaults: seven presets (no $18 or $36), consistent labels, fund slugs exist in the default funds', () => {
   const v = api.publicView({ settings: api.DEFAULTS.settings, funds: api.DEFAULTS.funds, levels: api.DEFAULTS.levels, presets: api.DEFAULTS.presets, foundersTaken: null });
-  assert.equal(v.presets.length, 6);
-  assert.deepEqual(v.presets.map((p) => p.amount), [18, 36, 180, 618, 1800, 3600]);
-  assert.equal(v.presets[0].label, 'Chai');
-  assert.equal(v.presets[1].label, 'Double chai');
+  assert.equal(v.presets.length, 7);
+  assert.deepEqual(v.presets.map((p) => p.amount), [180, 360, 618, 1800, 3600, 18000, 52000]);
+  assert.ok(!v.presets.some((p) => /chai/i.test(p.label)));
+  assert.equal(api.DEFAULTS.settings.founder_min_cents, 1800000);
+  assert.equal(v.levels.find((l) => l.slug === 'founder').min, 18000);
   const slugs = v.funds.map((f) => f.slug);
   for (const p of v.presets) assert.ok(slugs.includes(p.fund), p.fund);
-  for (const s of ['classes', 'fuel', 'team', 'dispatch']) assert.ok(slugs.includes(s), s);
+  for (const s of ['classes', 'patrol', 'dispatch']) assert.ok(slugs.includes(s), s);
 });
 
-test('no invented costs or em dashes in preset copy; the $90 hour line is not in presets', () => {
+test('no em dashes in preset copy; the only dollar figure is the published $90 patrol hour', () => {
   const text = JSON.stringify(api.DEFAULTS.presets) + fs.readFileSync(new URL('../../db/funds.sql', import.meta.url), 'utf8').split('Lane Q')[1];
   assert.ok(!/—/.test(text));
-  assert.ok(!/costs|\$\d/.test(text.replace(/--.*$/gm, '')));
+  assert.ok(!/\$(?!90 per deployed patrol hour)\d/.test(text.replace(/--.*$/gm, '')));
+  const sql = fs.readFileSync(new URL('../../db/giving-20nov.sql', import.meta.url), 'utf8');
+  assert.ok(!/—/.test(sql));
+  assert.match(sql, /founder_min_cents = 1800000/); assert.match(sql, /max_cents = 10000000/);
 });
 
 test('cleanPresets: drops bad rows, sorts, falls back to defaults when empty or missing table', () => {
@@ -32,15 +36,15 @@ test('cleanPresets: drops bad rows, sorts, falls back to defaults when empty or 
   ]);
   assert.deepEqual(out.map((p) => p.label), ['A', 'B']);
   assert.equal(out[0].fund, 'general');
-  assert.equal(api.cleanPresets(null).length, 6);
-  assert.equal(api.cleanPresets([]).length, 6);
+  assert.equal(api.cleanPresets(null).length, 7);
+  assert.equal(api.cleanPresets([]).length, 7);
 });
 
 test('loadCatalog without a database returns default presets', async () => {
   delete process.env.SUPABASE_URL;
   api._resetCache();
   const c = await api.loadCatalog({ fresh: true });
-  assert.equal(c.presets.length, 6);
+  assert.equal(c.presets.length, 7);
 });
 
 test('loadCatalog: missing gift_presets table (db error) keeps defaults, other parts still load', async () => {
@@ -54,7 +58,7 @@ test('loadCatalog: missing gift_presets table (db error) keeps defaults, other p
   try {
     api._resetCache();
     const c = await api.loadCatalog({ fresh: true });
-    assert.equal(c.presets.length, 6);
+    assert.equal(c.presets.length, 7);
     assert.equal(c.funds.length, 1);
   } finally { globalThis.fetch = real; delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_ROLE_KEY; api._resetCache(); }
 });
@@ -67,7 +71,7 @@ test('db/funds.sql: gift_presets has RLS, anon read, staff-only write, explicit 
   assert.match(sql, /grant insert, update, delete on gift_presets to authenticated/);
   assert.match(sql, /create policy gift_presets_staff on gift_presets for all to authenticated using \(is_staff\(\)\)/);
   assert.doesNotMatch(sql, /grant[^;]*insert[^;]*gift_presets to anon/);
-  for (const s of ['classes', 'fuel', 'team', 'dispatch']) assert.match(sql, new RegExp("'" + s + "'"));
+  for (const s of ['classes', 'patrol', 'dispatch']) assert.match(sql, new RegExp("'" + s + "'"));
 });
 
 test('donate.html: every id js/square-pay.js uses is still present, 3 steps remain', () => {

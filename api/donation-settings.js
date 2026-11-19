@@ -40,23 +40,24 @@ const DEFAULTS = {
     { slug: 'dispatch', label: 'Dispatch, 24/7' },
     { slug: 'founders', label: 'Founders Club' },
   ],
-  // Donate-page gift buttons. No costs are stated; labels describe what a gift supports.
+  // Donate-page gift buttons. Impact lines use the published cost of about $90 per deployed patrol hour.
   presets: [
-    { amount_cents: 1800, label: 'Chai', sub: null, fund: 'general', impact: 'A small gift that goes where it is needed most.' },
-    { amount_cents: 3600, label: 'Double chai', sub: null, fund: 'general', impact: 'A gift that goes where it is needed most.' },
-    { amount_cents: 18000, label: 'Patrol hours', sub: null, fund: 'patrol', impact: null },
-    { amount_cents: 61800, label: 'Sponsor a community class', sub: null, fund: 'classes', impact: 'Sponsors a community class or self-defense session for neighbors.' },
-    { amount_cents: 180000, label: 'Keep a patrol truck on the road', sub: null, fund: 'fuel', impact: 'Keeps our patrol vehicles fueled and running.' },
-    { amount_cents: 360000, label: 'Support our team', sub: null, fund: 'team', impact: 'Supports the people who patrol and respond in the field.' },
+    { amount_cents: 18000, label: 'Two hours of armed patrol', sub: null, fund: 'patrol', impact: 'About 2 hours of armed patrol, at about $90 per deployed patrol hour.' },
+    { amount_cents: 36000, label: 'Four hours of armed patrol', sub: null, fund: 'patrol', impact: 'About 4 hours of armed patrol, at about $90 per deployed patrol hour.' },
+    { amount_cents: 61800, label: 'Sponsor a self-defense class', sub: null, fund: 'classes', impact: 'Sponsors a self-defense class for neighbors.' },
+    { amount_cents: 180000, label: 'Twenty hours of armed patrol', sub: null, fund: 'patrol', impact: 'About 20 hours of armed patrol, at about $90 per deployed patrol hour.' },
+    { amount_cents: 360000, label: 'Forty hours of armed patrol', sub: null, fund: 'patrol', impact: 'About 40 hours of armed patrol, at about $90 per deployed patrol hour.' },
+    { amount_cents: 1800000, label: 'Claim a Founders Club seat', sub: null, fund: 'patrol', impact: 'A Founders Club seat, about 200 hours of armed patrol at about $90 per deployed patrol hour.' },
+    { amount_cents: 5200000, label: 'A patrol unit for a season', sub: null, fund: 'patrol', impact: 'About 575 hours of armed patrol, roughly a patrol unit for a season, at about $90 per deployed patrol hour.' },
   ],
   levels: [
-    { slug: 'founder', name: 'Founders Club', min_cents: 360000, items: 'Numbered challenge coin, lapel pin, Founders Wall plaque, plus hat, shirt, patch set and sticker', shirt: true },
+    { slug: 'founder', name: 'Founders Club', min_cents: 1800000, items: 'Numbered challenge coin, lapel pin, Founders Wall plaque, plus hat, shirt, patch set and sticker', shirt: true },
     { slug: 'shield', name: 'Shield', min_cents: 180000, items: 'Supporter patch set, shirt, hat, sticker and card, and your name on the supporters page', shirt: true },
     { slug: 'guardian', name: 'Guardian', min_cents: 61800, items: 'Shirt, hat, sticker and thank-you card', shirt: true },
     { slug: 'supporter', name: 'Supporter', min_cents: 36000, items: 'Hat, sticker and thank-you card', shirt: false },
     { slug: 'friend', name: 'Friend', min_cents: 18000, items: 'Sticker and thank-you card', shirt: false },
   ],
-  settings: { founders_total: 18, founder_min_cents: 360000, min_cents: 100, max_cents: 5000000, monthly_enabled: true },
+  settings: { founders_total: 18, founder_min_cents: 1800000, min_cents: 100, max_cents: 10000000, monthly_enabled: true },
 };
 
 async function get(path) {

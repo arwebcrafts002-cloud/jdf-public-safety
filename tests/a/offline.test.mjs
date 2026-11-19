@@ -34,18 +34,19 @@ test('amount validation: accepts good amounts, rejects bad ones', () => {
   assert.equal(c('1,800', cat), 180000);
   assert.equal(c('$618.50', cat), 61850);
   assert.equal(c(1, cat), 100);
-  assert.equal(c(50000, cat), 5000000);
-  for (const bad of [0, 0.99, -5, 50000.01, 1e9, NaN, '', 'abc', null, undefined, 10.005, Infinity]) assert.equal(c(bad, cat), null, 'should reject ' + bad);
+  assert.equal(c(52000, cat), 5200000);
+  assert.equal(c(100000, cat), 10000000);
+  for (const bad of [0, 0.99, -5, 100000.01, 1e9, NaN, '', 'abc', null, undefined, 10.005, Infinity]) assert.equal(c(bad, cat), null, 'should reject ' + bad);
 });
 
 test('intake: level and fund are recomputed on the server, browser values ignored', () => {
   const row = intake._test.row;
   const meta = {};
-  const r1 = row('donation_intent', { ...donor, amount: 3600, frequency: 'once', tier: 'friend', fund: 'k9' }, meta, cat);
+  const r1 = row('donation_intent', { ...donor, amount: 18000, frequency: 'once', tier: 'friend', fund: 'k9' }, meta, cat);
   assert.equal(r1.tier, 'founder'); assert.equal(r1.fund, 'k9');                    // explicit fund kept
-  const r2 = row('donation_intent', { ...donor, amount: 3600, frequency: 'once' }, meta, cat);
+  const r2 = row('donation_intent', { ...donor, amount: 18000, frequency: 'once' }, meta, cat);
   assert.equal(r2.fund, 'founders');                                                // default fund becomes founders
-  const r3 = row('donation_intent', { ...donor, amount: 3600, frequency: 'monthly', tier: 'founder' }, meta, cat);
+  const r3 = row('donation_intent', { ...donor, amount: 18000, frequency: 'monthly', tier: 'founder' }, meta, cat);
   assert.equal(r3.tier, null); assert.equal(r3.fund, 'general');                    // monthly never takes a level
   const r4 = row('donation_intent', { ...donor, amount: 20, fund: 'nonsense' }, meta, cat);
   assert.equal(r4.fund, 'general'); assert.equal(r4.tier, null);
@@ -60,7 +61,7 @@ test('intake: level and fund are recomputed on the server, browser values ignore
 test('intake: over the limit gets a plain message; success returns intentId and token', async () => {
   const w = world();
   try {
-    const big = await makeIntent(w, { amount: 60000 });
+    const big = await makeIntent(w, { amount: 110000 });
     assert.equal(big.code, 422); assert.match(big.body.message, /\(213\) 260-0061/);
     const ok = await makeIntent(w);
     assert.equal(ok.code, 200); assert.ok(ok.body.intentId); assert.ok(ok.body.token);
@@ -356,7 +357,7 @@ test('donation-settings: public view has no donor data and falls back to default
     const r = await call(settings, { method: 'GET', headers: {} });
     assert.equal(r.code, 200);
     assert.ok(r.body.funds.some((f) => f.slug === 'k9'));
-    assert.equal(r.body.limits.max, 50000);
+    assert.equal(r.body.limits.max, 100000);
     assert.equal(r.body.founders.total, 18); assert.equal(r.body.founders.open, 18); // 18 founding seats (19 Nov)
     w.db.t.donations.push({ id: 'x', founder_number: 1 }, { id: 'y', founder_number: 2 });
     settings._resetCache();

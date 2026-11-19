@@ -327,11 +327,11 @@
   })();
   setSignedIn(readSession());
 
-  /* Giving levels. Placeholders pending David's approval. The level is always
+  /* Giving levels. Placeholders pending approval. The level is always
      worked out from the amount; a tier name in the page address is ignored.
      api/intake.js recomputes the level on the server from giving_levels. */
   var TIERS = [
-    { slug: 'founder',   min: 3600, name: 'Founders Club', items: 'Numbered challenge coin, lapel pin, Founders Wall plaque, plus hat, shirt, patch set and sticker', shirt: true },
+    { slug: 'founder',   min: 18000, name: 'Founders Club', items: 'Numbered challenge coin, lapel pin, Founders Wall plaque, plus hat, shirt, patch set and sticker', shirt: true },
     { slug: 'shield',    min: 1800, name: 'Shield',        items: 'Supporter patch set, shirt, hat, sticker and card, and your name on the supporters page', shirt: true },
     { slug: 'guardian',  min: 618,  name: 'Guardian',      items: 'Shirt, hat, sticker and thank-you card', shirt: true },
     { slug: 'supporter', min: 360,  name: 'Supporter',     items: 'Hat, sticker and thank-you card', shirt: false },

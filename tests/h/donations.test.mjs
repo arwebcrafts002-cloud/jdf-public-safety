@@ -186,7 +186,8 @@ test('intake: the founder level and monthly rule still hold with database levels
 test('intake: with no database the built-in defaults still give the same levels as before', () => {
   const cat = { ...settings.DEFAULTS, source: 'defaults', foundersTaken: null };
   const t = intake._test.tierFor;
-  assert.equal(t(360000, 'once', cat), 'founder');
+  assert.equal(t(1800000, 'once', cat), 'founder');
+  assert.equal(t(360000, 'once', cat), 'shield');
   assert.equal(t(180000, 'once', cat), 'shield');
   assert.equal(t(61800, 'once', cat), 'guardian');
   assert.equal(t(36000, 'once', cat), 'supporter');

@@ -342,8 +342,8 @@ function founderCandidates(rows, min) {
 }
 
 async function minimumCents(db) {
-  try { const s = (await db.rest('donation_settings?select=founder_min_cents,founders_total&limit=1'))[0]; if (s) return { min: s.founder_min_cents || 360000, total: s.founders_total == null ? 18 : s.founders_total }; } catch (e) { /* table optional */ }
-  return { min: 360000, total: 18 };
+  try { const s = (await db.rest('donation_settings?select=founder_min_cents,founders_total&limit=1'))[0]; if (s) return { min: s.founder_min_cents || 1800000, total: s.founders_total == null ? 18 : s.founders_total }; } catch (e) { /* table optional */ }
+  return { min: 1800000, total: 18 };
 }
 
 async function foundersPreview(db) {
