@@ -24,6 +24,31 @@
   var SQUARE_CHECKOUT_URL = 'https://checkout.square.site/merchant/MLJ5PH61AXA6B/checkout/ELKW6BQBBVY4ELAI3QT67YUJ'; // built-in last resort
   var hostedCheckoutUrl = '';      // the staff's link, once /api/donation-settings has answered
   var INTAKE_URL = '/api/intake';
+
+  /* Lane campaign: an ambassador's link (donate.html?a=<slug> or give.html?a=<slug>) is remembered for this visit and,
+     in localStorage, for 30 days. Only the slug is kept and sent; /api/ambassadors checks it belongs to an APPROVED
+     ambassador before the gift is credited. js/give.js writes the same key. */
+  var AMB_KEY = 'jdf_ambassador', AMB_RE = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
+  function ambassadorRef() {
+    var q = '';
+    try { q = String(new URLSearchParams(location.search).get('a') || '').toLowerCase(); } catch (e) { q = ''; }
+    if (AMB_RE.test(q)) {
+      try { sessionStorage.setItem(AMB_KEY, q); } catch (e) { /* storage off */ }
+      try { localStorage.setItem(AMB_KEY, JSON.stringify({ s: q, until: Date.now() + 30 * 86400e3 })); } catch (e) { /* storage off */ }
+      return q;
+    }
+    try { var s = sessionStorage.getItem(AMB_KEY); if (AMB_RE.test(s || '')) return s; } catch (e) { /* storage off */ }
+    try { var l = JSON.parse(localStorage.getItem(AMB_KEY) || 'null'); if (l && AMB_RE.test(l.s || '') && l.until > Date.now()) return l.s; } catch (e) { /* storage off */ }
+    return '';
+  }
+  var AMBASSADOR = ambassadorRef();
+  /* Credits the stored gift to the ambassador before payment. Never blocks or fails a gift: at most 2.5 seconds. */
+  function attribute(it) {
+    if (!AMBASSADOR || !it || it.credited === AMBASSADOR || !window.fetch) return Promise.resolve(it);
+    var done = fetch('/api/ambassadors', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'attribute', intentId: it.id, slug: AMBASSADOR }) })
+      .then(function () { it.credited = AMBASSADOR; }, function () {});
+    return Promise.race([done, new Promise(function (r) { setTimeout(r, 2500); })]).then(function () { return it; });
+  }
   var COST_PER_PATROL_HOUR = 90.5; // FY2026 budgeted cost of one deployed hour
 
   /* The staff's hosted checkout link is used only if it is a plain https link on a Square checkout host
@@ -853,7 +878,7 @@
     return fetch(INTAKE_URL, { method: 'POST', headers: intakeHeaders(), body: sig })
       .then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (j) {
-          if (res.ok && j.ok && j.intentId) { intent = { sig: sig, id: j.intentId, token: j.token }; return intent; }
+          if (res.ok && j.ok && j.intentId) { intent = { sig: sig, id: j.intentId, token: j.token }; return attribute(intent); }
           var e = new Error(j.message || 'storage');
           if (res.status === 422) e.message = j.message || 'Please check the amount and your details.'; else e.fallback = true;
           throw e;

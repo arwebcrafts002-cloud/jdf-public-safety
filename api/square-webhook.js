@@ -86,6 +86,8 @@ const S = require('./_lib/statement.js');   // receipt wording, signer, goods an
 const PM = require('./_lib/pay-method.js');  // how the donor paid, in words (lane AD)
 const RP = require('./_lib/receipt-pdf.js'); // the official receipt as a PDF, and the signed download link (lane V)
 const MERCH = require('./_lib/merch.js'); // merch pre-orders: purchases, kept out of the donation path (lane preorder)
+const AMB = require('./_lib/ambassadors.js'); // lane campaign: gifts through an ambassador's link
+const ambDb = { rest: (path, o) => sb((o && o.method) || 'GET', path, o && o.body, o && o.prefer) };
 
 /** Brandon, 12 Nov 2026: the thank-you items are token benefits (a sticker and card, and for Founders the numbered coin,
     lapel pin and Founders Wall plaque; hats, shirts and patches moved to the Merch page). Until the accountant says
@@ -335,6 +337,9 @@ async function linkDonation(donation, payment) {
         is_anonymous: subs[0].is_anonymous, dedication_type: subs[0].dedication_type, dedication_name: subs[0].dedication_name,
         donor_email: donation.donor_email || subs[0].donor_email,
       });
+      // Lane campaign: a monthly gift started through an ambassador's link keeps crediting them.
+      const amb = donation.ambassador_id ? null : await AMB.subscriptionAmbassador(ambDb, subs[0].id);
+      if (amb) patch.ambassador_id = amb;
     }
   }
   // 3. The hosted checkout link: match what the donor typed by email, amount and time.
@@ -353,7 +358,7 @@ async function linkDonation(donation, payment) {
       donor_email: donation.donor_email || intent.email,
       is_anonymous: intent.is_anonymous, dedication_type: intent.dedication_type, dedication_name: intent.dedication_name,
     });
-    ['tier', 'merch_opt_out', 'shirt_size', 'ship_name', 'ship_address1', 'ship_address2', 'ship_city', 'ship_state', 'ship_postal', 'wall_display_name']
+    ['tier', 'merch_opt_out', 'shirt_size', 'ship_name', 'ship_address1', 'ship_address2', 'ship_city', 'ship_state', 'ship_postal', 'wall_display_name', 'ambassador_id']
       .forEach((k) => { if (intent[k] !== undefined && intent[k] !== null) patch[k] = intent[k]; });
     // Cover the fee: only when the intent's own figures agree with what Square took (gift + fee).
     if (intent.fee_covered === true && Number(intent.fee_cents) > 0 && Number(intent.amount_cents) + Number(intent.fee_cents) === donation.amount_cents) {
@@ -495,6 +500,8 @@ async function onPayment(payment) {
     }
   }
   await notifyOnce(donation, payment, seat);
+  // Lane campaign: "someone just gave through your link", once per gift. Never throws, never blocks the receipt.
+  if (donation.ambassador_id) await AMB.notifyGift(ambDb, send, donation);
 }
 
 /* ---------------------------------------------------------------- refunds, invoices, subscriptions */

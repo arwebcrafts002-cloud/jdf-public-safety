@@ -802,6 +802,36 @@
    "note": ""
   },
   {
+   "id": "ambassador-new-gift",
+   "name": "Ambassador: a gift through your link",
+   "group": "Members",
+   "to": "The ambassador whose link the gift came through",
+   "subject": "Sample just gave $180 through your link",
+   "subject_template": "{{donor_name}} just gave {{gift_amount}} through your link",
+   "trigger": "A gift made through the personal link of an approved ambassador is completed in Square. Once per gift, monthly payments included. Shows only the first name of the donor, or \"An anonymous donor\".",
+   "code": "api/square-webhook.js, api/_lib/ambassadors.js notifyGift",
+   "status": "live",
+   "file": "emails/ambassador-new-gift.html",
+   "marketing": false,
+   "tags": [
+    "account_url",
+    "campaign_line",
+    "donor_name",
+    "first_name",
+    "gift_amount",
+    "gift_count",
+    "gift_type",
+    "goal",
+    "mailing_address",
+    "page_url",
+    "raised",
+    "signer_name",
+    "signer_title"
+   ],
+   "source": "ff01e7bf55b0be2f",
+   "note": "Every figure in this preview is a sample. The real email shows the own totals of the ambassador, from completed gifts."
+  },
+  {
    "id": "report-concern-confirmation",
    "name": "Report received",
    "group": "Members",

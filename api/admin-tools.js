@@ -1217,6 +1217,10 @@ const ACTIONS = {
 // api/_lib/merch.js and use this file's own staff check, audit log, CSV and paging helpers.
 Object.assign(ACTIONS, require('./_lib/merch.js').adminActions({ Refuse, audit, csvReply, pageOf, wantsPage, dateRange, inRange, matches, UUID: T.UUID }));
 
+// Lane campaign: the staff Ambassadors screen (applications, approve / pause / reject, edit or hide a bio) and the
+// year-end campaign settings (goal, dates, offline amount). The actions live in api/_lib/ambassadors.js.
+Object.assign(ACTIONS, require('./_lib/ambassadors.js').adminActions({ Refuse, audit, csvReply, pageOf, wantsPage, matches }));
+
 async function handler(req, res, opts) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
