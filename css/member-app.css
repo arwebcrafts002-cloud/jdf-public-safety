@@ -429,3 +429,5 @@
   .m-wrap, .m-card, .m-panel { overflow-wrap: anywhere; }
   .m-body table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 }
+.m-me a.m-staff { background: var(--m-ink); color: #fff; font: 600 14px var(--font-main); padding: 7px 14px; border-radius: var(--m-r-ctl); text-decoration: none; white-space: nowrap; }
+.m-me a.m-staff:hover { background: var(--m-gold); color: #fff; }

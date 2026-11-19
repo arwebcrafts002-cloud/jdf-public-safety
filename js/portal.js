@@ -179,6 +179,11 @@
     giving(session);
     profile(session.user.id).then(function (p) { return p; }, function () { return null; }).then(function (p) {
       var me = p || { status: 'pending', email: session.user.email };
+      // A staff account is also a member. Arriving from the staff side goes straight back there; otherwise show the way in.
+      if (me.role === 'staff') {
+        if (wantStaff) { location.replace('admin.html'); return; }
+        var sl = $('#m-staff-link'); if (sl) sl.hidden = false;
+      }
       app.update('profile', me);
       classes(session, me);
       settings(session, me);
