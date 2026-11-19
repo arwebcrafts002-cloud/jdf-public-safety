@@ -321,3 +321,11 @@ body.g-page {
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) { .g-sticky { transition: none; } }
 
 @media print { .g-top, .g-sticky { display: none; } }
+
+/* Lane mobile (19 Nov): on wide screens the hero sits inside the same content width as the header (logo on the
+   left, Give now on the right), so the photo stops where the header stops. Phones keep the full-bleed photo. */
+@media (min-width: 761px) {
+  .g-hero { max-width: 1240px; margin: 0 auto; padding: 0 var(--g-pad); gap: clamp(28px, 4vw, 56px); min-height: min(660px, calc(100dvh - 65px)); }
+  .g-hero-text { justify-self: start; padding-left: 0; padding-right: 0; }
+  .g-hero-photo { margin: 28px 0; border-radius: 14px; }
+}
