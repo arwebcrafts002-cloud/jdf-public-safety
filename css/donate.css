@@ -42,6 +42,8 @@
 .x-amt { padding: 18px 8px 14px; border-radius: 12px; border: 1.5px solid var(--slate-200); background: #fff; }
 .x-amt b { font-size: 24px; letter-spacing: -.01em; }
 .x-amt span { line-height: 1.25; text-wrap: balance; font-size: 12px; font-weight: 600; color: var(--slate-500); letter-spacing: 0; margin-top: 6px; }
+/* Seven tiles in three columns: the last (top anchor) takes the full row. */
+.x-amts .x-amt:last-child:nth-child(3n+1) { grid-column: 1 / -1; }
 .x-amt:hover { transform: translateY(-2px); border-color: var(--slate-300); box-shadow: 0 10px 22px -8px rgba(11, 19, 41, .18); }
 .x-amt[aria-pressed="true"], .js-motion .x-amt[aria-pressed="true"] { animation: none; transform: none; background: #fffbeb; border-color: var(--x-gold-2); box-shadow: 0 0 0 3px rgba(217, 119, 6, .16); }
 .x-amt[aria-pressed="true"] b { color: var(--brand-navy); }
@@ -139,6 +141,7 @@
   .x-steps span { font-size: 11px; gap: 6px; letter-spacing: .04em; }
   .x-steps span i { width: 20px; height: 20px; }
   .x-amts { grid-template-columns: repeat(2, 1fr); }
+  .x-amts .x-amt:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .x-amt b { font-size: 22px; }
   .x-side-card { padding: 22px 20px; border-radius: 16px; }
   .d-trust li { font-size: 12px; line-height: 1.45; padding: 7px 12px; border-radius: 14px; }
@@ -336,6 +339,7 @@
   .d-btn-sec { width: 100%; }
   .d-edit { padding: 16px 14px 14px; }
   .d-edit .x-amts { grid-template-columns: repeat(2, 1fr); }
+  .d-edit .x-amts .x-amt:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .d-tot { gap: 10px; }
   .d-ac, .d-ac.is-monthly { padding: 20px 16px 18px; }
   .d-ac-actions .btn { width: 100%; }
