@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Year-end campaign flyer | JDF Public Safety</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&display=swap">
+  <link rel="stylesheet" href="css/flyer.css?v=1">
+  <link rel="icon" href="favicon.ico">
+</head>
+<body class="f-page">
+  <!-- Printable flyer for the year-end campaign. flyer.html is US Letter; flyer.html?format=square is 1080x1080 for
+       WhatsApp status and Instagram; flyer.html?a=<slug> adds the ambassador's name and personal link. js/flyer.js
+       draws the QR code (js/vendor/qrcode.js, offline) and reads the public ambassador card from GET /api/ambassadors. -->
+  <div class="f-bar">
+    <button type="button" class="f-print" id="f-print">Print or save as PDF</button>
+    <p class="f-tip">In the print window, choose "Save as PDF" or your printer, paper size Letter, margins None, and turn on "Background graphics".</p>
+  </div>
+
+  <div class="f-stage" id="f-stage">
+    <main class="f-sheet" id="f-sheet">
+      <header class="f-top">
+        <img class="f-shield" src="images/jdf-shield-800.png" width="800" height="800" alt="JDF Public Safety shield">
+        <div class="f-brand"><b>JDF Public Safety</b><span>Jewish Defense Federation</span></div>
+        <p class="f-kicker">Year-end campaign</p>
+      </header>
+
+      <section class="f-main">
+        <div class="f-copy">
+          <h1 class="f-h">Help us reach <em>$250,000</em> by December 31.</h1>
+          <p class="f-lead">Your gift keeps trained patrol and 24/7 dispatch on the street for our whole community.</p>
+          <ul class="f-facts">
+            <li><b>About $90</b><span>pays for one deployed patrol hour.</span></li>
+            <li><b>$180</b><span>is about 2 hours on the street.</span></li>
+            <li><b>$1,800</b><span>is about 20 hours.</span></li>
+          </ul>
+        </div>
+
+        <div class="f-qrcol">
+          <div class="f-qrbox"><div class="f-qr" id="f-qr" role="img" aria-label="QR code that opens the giving page"></div></div>
+          <p class="f-scan">Scan to give</p>
+          <p class="f-url" id="f-url">www.lajdf.com/give</p>
+          <p class="f-by" id="f-by" hidden></p>
+        </div>
+      </section>
+
+      <footer class="f-foot">
+        <p class="f-911">In an emergency, call 911 first.</p>
+        <p class="f-tax">Jewish Defense Federation is a 501(c)(3) nonprofit, EIN 42-2805708. Gifts are tax-deductible to the extent permitted by law.</p>
+        <p class="f-site">www.lajdf.com</p>
+      </footer>
+    </main>
+  </div>
+
+  <script src="js/vendor/qrcode.js?v=1"></script>
+  <script src="js/flyer.js?v=1"></script>
+</body>
+</html>
