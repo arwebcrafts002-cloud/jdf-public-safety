@@ -46,7 +46,7 @@
     "signer_title",
     "tax_statement"
    ],
-   "source": "3f5c73d4cea9161e",
+   "source": "10bc3734463061dc",
    "note": ""
   },
   {
@@ -77,7 +77,7 @@
     "signer_title",
     "tax_statement"
    ],
-   "source": "806fa27029d59a43",
+   "source": "0500ae0999bdc6c3",
    "note": ""
   },
   {
@@ -106,7 +106,7 @@
     "signer_title",
     "tax_statement"
    ],
-   "source": "cde3e3ed25c28edb",
+   "source": "40ef25df146e4fb4",
    "note": ""
   },
   {
@@ -135,7 +135,7 @@
     "signer_title",
     "tax_statement"
    ],
-   "source": "8c30a4347843ea73",
+   "source": "1a37951ca317ff5d",
    "note": ""
   },
   {
@@ -164,7 +164,7 @@
     "signer_title",
     "tax_statement"
    ],
-   "source": "46ca41e0c4103d71",
+   "source": "0ed89a1cda5cb1bf",
    "note": ""
   },
   {
@@ -193,7 +193,7 @@
     "signer_title",
     "tax_statement"
    ],
-   "source": "26ac3108b5a7305c",
+   "source": "4dbaa17730d0be36",
    "note": ""
   },
   {
@@ -222,7 +222,7 @@
     "signer_title",
     "tax_statement"
    ],
-   "source": "e9aafacc73c160ff",
+   "source": "65876f5a57f54f12",
    "note": ""
   },
   {
@@ -251,7 +251,7 @@
     "signer_title",
     "tax_statement"
    ],
-   "source": "f46e4f834fe883d6",
+   "source": "67e9d003203ee8d2",
    "note": ""
   },
   {
@@ -280,7 +280,7 @@
     "signer_title",
     "tax_statement"
    ],
-   "source": "594d2cbd130405dd",
+   "source": "b469544b854828f9",
    "note": ""
   },
   {
@@ -309,7 +309,7 @@
     "signer_title",
     "tax_statement"
    ],
-   "source": "553832e6f2f83bb5",
+   "source": "feec5831534dc52a",
    "note": ""
   },
   {
@@ -338,7 +338,7 @@
     "signer_title",
     "tax_statement"
    ],
-   "source": "b39b345469a5cc96",
+   "source": "1ae36db08b863d2b",
    "note": ""
   },
   {
@@ -367,7 +367,7 @@
     "signer_title",
     "tax_statement"
    ],
-   "source": "131e97a151bb55f6",
+   "source": "ace8862e74529e82",
    "note": ""
   },
   {
@@ -396,7 +396,7 @@
     "signer_title",
     "tax_statement"
    ],
-   "source": "f28a84eb17a283d0",
+   "source": "69565598b313f083",
    "note": ""
   },
   {
@@ -418,7 +418,7 @@
     "signer_name",
     "signer_title"
    ],
-   "source": "e8a1092f1a0a543f",
+   "source": "c75fbb660d6fb21c",
    "note": ""
   },
   {
@@ -451,7 +451,7 @@
     "total_amount",
     "year"
    ],
-   "source": "cb9f7e925449dbdb",
+   "source": "9e6cdea9c951ba21",
    "note": ""
   },
   {
@@ -480,7 +480,7 @@
     "tax",
     "total"
    ],
-   "source": "b39ce856f1f30040",
+   "source": "e28935283aea987a",
    "note": "The items, prices and shipping in this preview are samples. Real prices are set under Merch in the staff area."
   },
   {
@@ -500,7 +500,7 @@
     "first_name",
     "mailing_address"
    ],
-   "source": "4f3b9d73a6381927",
+   "source": "457deaa2ecbdf0e8",
    "note": ""
   },
   {
@@ -525,7 +525,7 @@
     "training_url",
     "unsubscribe_url"
    ],
-   "source": "a4f4178e12c679d0",
+   "source": "d055e89a4742e80b",
    "note": ""
   },
   {
@@ -533,8 +533,8 @@
    "name": "Monthly safety briefing",
    "group": "Newsletter",
    "to": "Confirmed subscribers",
-   "subject": "December safety briefing: Pico-Robertson and Beverlywood",
-   "subject_template": "{{month}} safety briefing: Pico-Robertson and Beverlywood",
+   "subject": "December safety briefing from JDF Public Safety",
+   "subject_template": "{{month}} safety briefing from JDF Public Safety",
    "trigger": "Staff write it on the Email page and send or schedule it.",
    "code": "api/email-campaign.js; scheduled sends go out through api/email-cron.js",
    "status": "staff",
@@ -562,7 +562,7 @@
     "training_url",
     "unsubscribe_url"
    ],
-   "source": "be175d330df2d8df",
+   "source": "e451dde01efba0e2",
    "note": "The zeros are placeholders. Staff type the real figures on the Email page before anything is sent."
   },
   {
@@ -589,8 +589,8 @@
     "signer_title",
     "unsubscribe_url"
    ],
-   "source": "0b330096a5b85a51",
-   "note": "The zeros are placeholders. Staff type the real figures on the Email page before anything is sent. This template still carries a placeholder line about the price of a sponsored patrol day, so the site refuses to send it until David gives the real numbers."
+   "source": "11729f4b1f82c7e5",
+   "note": "The zeros are placeholders. Staff type the real figures on the Email page before anything is sent. This template still carries a placeholder line about the price of a sponsored patrol day, so the site refuses to send it until the real figures are filled in."
   },
   {
    "id": "year-end-impact",
@@ -621,7 +621,7 @@
     "year_k9_sweeps",
     "year_patrol_hours"
    ],
-   "source": "0f2ab6b878da4240",
+   "source": "5f78e102e32fbc8a",
    "note": "The zeros are placeholders. Staff type the real figures on the Email page before anything is sent."
   },
   {
@@ -656,7 +656,7 @@
     "signer_title",
     "signup_type"
    ],
-   "source": "5dea3fd48a303aa0",
+   "source": "2ad7f1fbdf1511e5",
    "note": ""
   },
   {
@@ -685,7 +685,7 @@
     "signer_name",
     "signer_title"
    ],
-   "source": "595f7b4387731863",
+   "source": "72f93eb0417463d2",
    "note": ""
   },
   {
@@ -717,7 +717,7 @@
     "signer_name",
     "signer_title"
    ],
-   "source": "8f869c2a667840c4",
+   "source": "9fd3f5cef7c5cdd4",
    "note": "This email carries the class address (the seat confirmation can too, inside the reveal window). The preview shows a placeholder, never a real one."
   },
   {
@@ -748,7 +748,7 @@
     "signer_name",
     "signer_title"
    ],
-   "source": "3d7e34629a18c8e6",
+   "source": "94cc7a3feba9f688",
    "note": ""
   },
   {
@@ -776,7 +776,7 @@
     "signer_name",
     "signer_title"
    ],
-   "source": "23b673693452d71c",
+   "source": "bf2db9a6d924b2b5",
    "note": ""
   },
   {
@@ -798,7 +798,7 @@
     "signer_name",
     "signer_title"
    ],
-   "source": "f037b9bec9cb67b0",
+   "source": "9ab27ef63fdb548e",
    "note": ""
   },
   {
@@ -824,7 +824,7 @@
     "signer_title",
     "submitted_at"
    ],
-   "source": "eef41222b0e7b435",
+   "source": "7caf44177152f095",
    "note": ""
   },
   {
@@ -860,7 +860,7 @@
     "submitted_at",
     "summary"
    ],
-   "source": "000bffeeaafa3c09",
+   "source": "ca8ccf8574ac75ee",
    "note": ""
   },
   {
@@ -876,7 +876,7 @@
    "file": "emails/auth/auth-confirm-signup.html",
    "marketing": false,
    "tags": [],
-   "source": "294e0664e3ab0ed2",
+   "source": "f6ee9399ed8ad96e",
    "supabase_slot": "Confirm signup",
    "used": true,
    "note": "Paste emails/auth/auth-confirm-signup.html into Supabase, Authentication, Emails, \"Confirm signup\", with this subject. Until that is done Supabase sends its own plain default."
@@ -894,7 +894,7 @@
    "file": "emails/auth/auth-reset-password.html",
    "marketing": false,
    "tags": [],
-   "source": "02c74903bf5afafa",
+   "source": "63721b20096c77f3",
    "supabase_slot": "Reset password",
    "used": true,
    "note": "Paste emails/auth/auth-reset-password.html into Supabase, Authentication, Emails, \"Reset password\", with this subject. Until that is done Supabase sends its own plain default."
@@ -912,7 +912,7 @@
    "file": "emails/auth/auth-invite.html",
    "marketing": false,
    "tags": [],
-   "source": "8402970ce5d6f274",
+   "source": "6e59f5813b2b0fd4",
    "supabase_slot": "Invite user",
    "used": true,
    "note": "Paste emails/auth/auth-invite.html into Supabase, Authentication, Emails, \"Invite user\", with this subject. Until that is done Supabase sends its own plain default."
@@ -930,7 +930,7 @@
    "file": "emails/auth/auth-magic-link.html",
    "marketing": false,
    "tags": [],
-   "source": "c05a5d243ae3fb0f",
+   "source": "d084170e6faf27e8",
    "supabase_slot": "Magic link",
    "used": false,
    "note": "Paste emails/auth/auth-magic-link.html into Supabase, Authentication, Emails, \"Magic link\", with this subject. Until that is done Supabase sends its own plain default."
@@ -948,7 +948,7 @@
    "file": "emails/auth/auth-change-email.html",
    "marketing": false,
    "tags": [],
-   "source": "a9108f3c78510627",
+   "source": "43929d71b7b3072c",
    "supabase_slot": "Change email address",
    "used": false,
    "note": "Paste emails/auth/auth-change-email.html into Supabase, Authentication, Emails, \"Change email address\", with this subject. Until that is done Supabase sends its own plain default."

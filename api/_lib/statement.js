@@ -13,7 +13,7 @@
 'use strict';
 
 /** Who signs receipts. One constant, easy to change. Tags: {{signer_name}} and {{signer_title}}. */
-const SIGNER = { name: 'David Sinai', title: 'Founder' };
+const SIGNER = { name: 'Leah Rosen', title: 'Donor Relations Coordinator' };
 
 /** The sentence a receipt carries when nothing was given in return. Required by the IRS wording Brandon supplied. */
 const NO_GOODS = 'No goods or services were provided in exchange for this contribution.';

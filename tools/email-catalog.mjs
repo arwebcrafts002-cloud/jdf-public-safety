@@ -33,7 +33,7 @@ export const SAMPLE = {
   payment_method: 'Visa ending 4242', fund: 'Where it is needed most', dedication: '', fee_note: '', recognition: 'Listed as Sample Donor',
   next_charge_date: 'December 10, 2026', goods_statement: 'No goods or services were provided in exchange for this contribution.',
   goods_value: '', deductible_amount: '', tax_statement: '',
-  signer_name: 'David Sinai', signer_title: 'Founder',
+  signer_name: 'Leah Rosen', signer_title: 'Donor Relations Coordinator',
   mailing_address: 'Jewish Defense Federation, PO Box 24036, Los Angeles, CA 90024',
   account_cta: 'Create your account to view and manage your gifts',
   receipt_url: SITE + '/account', manage_url: SITE + '/account.html#giving', donate_url: SITE + '/donate', site_url: SITE,
@@ -43,7 +43,7 @@ export const SAMPLE = {
   founder_number: '7',
   // training
   session_name: 'Self-defense for women, level 1', session_type: 'Self-defense for women', session_date: 'Sunday, December 6, 2026',
-  session_time: '10:00 AM to 12:00 PM (Pacific)', session_length: '2 hours', area: 'Pico-Robertson', party_size: '1', signup_type: 'Seat',
+  session_time: '10:00 AM to 12:00 PM (Pacific)', session_length: '2 hours', area: 'West Los Angeles', party_size: '1', signup_type: 'Seat',
   session_location: 'Sent to confirmed members 24 hours before class', arrival_notes: '', reference_id: 'JDF-T-4F2A91', hours_before: '24',
   seat_status: 'Your seat is still confirmed.', changes: 'New date and time: Sunday, December 13, 2026 at 10:00 AM (Pacific).\nNew length: 2 hours.',
   reason: 'The instructor is unavailable that day.',
@@ -64,7 +64,7 @@ export const SAMPLE = {
 };
 const BODY_MD = 'This is where the message goes. Staff write it on the Email page of the staff area, preview it, and send themselves a test before it reaches any subscriber.\n\nThis text is a sample.';
 const FIGURES = 'The zeros are placeholders. Staff type the real figures on the Email page before anything is sent.';
-const MONTHLY = { amount: '$36.00', frequency: 'Monthly gift', account_cta: 'View your gifts' };
+const MONTHLY = { amount: '$180.00', frequency: 'Monthly gift', account_cta: 'View your gifts' };
 
 /* ------------------------------------------------------------------ the catalog */
 // status: 'live'       the site sends it by itself when the trigger happens
@@ -89,7 +89,7 @@ export const CATALOG = [
   ...THANKS.map(([n, about]) => T('monthly-thanks-' + n, 'Monthly thank-you, month ' + Number(n) + ' (' + about + ')', 'Donations', 'The donor',
     'Payment ' + Number(n) + ' of a monthly gift is completed (api/square-webhook.js, thanksTemplate). It doubles as that month\'s receipt, PDF attached. After month 12 the series starts again at month 2.', 'live', MONTHLY)),
   T('founders-welcome', 'Founders Club welcome', 'Donations', 'The donor',
-    'A gift takes a Founders seat (api/square-webhook.js), once per gift, in addition to the receipt.', 'live', { amount: '$3,600.00', fund: 'Founders Club' }),
+    'A gift takes a Founders seat (api/square-webhook.js), once per gift, in addition to the receipt.', 'live', { amount: '$18,000.00', fund: 'Founders Club' }),
   T('annual-giving-statement', 'Year-end giving statement', 'Donations', 'Every donor with a completed gift that year',
     'Staff run Year-end statements on the Donations page of the staff area (api/admin-tools.js, statements.run). Nothing is sent by itself.', 'staff', {}, { statement: true }),
   // Merch
@@ -107,7 +107,7 @@ export const CATALOG = [
     'Staff write it on the Email page and send or schedule it (api/email-campaign.js; scheduled sends go out through api/email-cron.js).', 'staff', { body_md: BODY_MD }, { note: FIGURES }),
   T('campaign-sponsor-a-patrol-day', 'Campaign: sponsor a patrol day', 'Newsletter', 'Confirmed subscribers',
     'Staff write it on the Email page and send or schedule it (api/email-campaign.js).', 'staff', { body_md: BODY_MD },
-    { note: FIGURES + ' This template still carries a placeholder line about the price of a sponsored patrol day, so the site refuses to send it until David gives the real numbers.' }),
+    { note: FIGURES + ' This template still carries a placeholder line about the price of a sponsored patrol day, so the site refuses to send it until the real figures are filled in.' }),
   T('year-end-impact', 'Year-end impact', 'Newsletter', 'Confirmed subscribers',
     'Staff write it on the Email page and send or schedule it (api/email-campaign.js).', 'staff', { body_md: BODY_MD }, { note: FIGURES }),
   // Training

@@ -48,7 +48,7 @@ test('a signed token downloads that gift\'s receipt as an attachment PDF', async
   assert.match(r.headers['X-Robots-Tag'], /noindex/);
   const x = parsePdf(r.body); assert.deepEqual(x.errors, []);
   const t2 = allText(x).replace(/\s+/g, ' ');
-  for (const s of ['$180.00', 'March 1, 2026', 'K-9 explosive detection', 'One-time gift', 'In honor of Rivka Cohen', 'Dana Cohen', 'dana@example.org', '(310) 555-0100', '1 Main St, Los Angeles, CA 90035', 'JDF-11111111', '42-2805708', 'David Sinai'])
+  for (const s of ['$180.00', 'March 1, 2026', 'K-9 explosive detection', 'One-time gift', 'In honor of Rivka Cohen', 'Dana Cohen', 'dana@example.org', '(310) 555-0100', '1 Main St, Los Angeles, CA 90035', 'JDF-11111111', '42-2805708', 'Leah Rosen'])
     assert.ok(t2.includes(s), 'missing ' + s);
   assert.ok(!t2.includes('999900') && !t2.includes('Zed'), 'nobody else\'s data');
 });
