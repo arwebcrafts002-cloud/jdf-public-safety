@@ -7,16 +7,18 @@ body.has-sticky .w-root { bottom: 86px; }
 .w-root.is-away:not(.is-open) { display: none; }
 
 /* The button: her photo in a gold ring with an online dot */
-.w-fab { all: unset; box-sizing: border-box; cursor: pointer; position: relative; display: block; width: 64px; height: 64px; border-radius: 50%; padding: 3px; background: #e59a0e; box-shadow: 0 10px 28px rgba(11, 19, 41, .28); transition: transform .2s; }
+.w-fab { all: unset; box-sizing: border-box; cursor: pointer; position: relative; display: block; width: 78px; height: 78px; border-radius: 50%; padding: 4px; background: #e59a0e; box-shadow: 0 10px 28px rgba(11, 19, 41, .28); transition: transform .2s; }
 .w-fab:hover { transform: translateY(-2px); }
 .w-fab img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 2px solid #fff; box-sizing: border-box; }
-.w-fab i { position: absolute; right: 1px; bottom: 3px; width: 14px; height: 14px; border-radius: 50%; background: #22c55e; border: 2px solid #fff; }
+.w-fab i { position: absolute; right: 2px; bottom: 4px; width: 17px; height: 17px; border-radius: 50%; background: #22c55e; border: 3px solid #fff; box-sizing: border-box; }
 .w-root.is-open .w-fab { display: none; }
+/* The greeting never shows over the open panel, and [hidden] wins over display: flex below. */
+.w-teaser[hidden], .w-root.is-open .w-teaser { display: none; }
 .w-fab:focus-visible, .w-x:focus-visible, .w-again:focus-visible, .w-send:focus-visible, .w-teaser button:focus-visible { outline: 3px solid #e59a0e; outline-offset: 3px; }
 
 /* Greeting bubble */
 .w-teaser { position: relative; display: flex; align-items: flex-start; gap: 4px; max-width: 290px; background: #fff; color: #0b1329; border-radius: 14px; padding: 12px 10px 12px 12px; box-shadow: 0 10px 30px rgba(11, 19, 41, .18); border: 1px solid #e6e9f0; }
-.w-teaser::after { content: ""; position: absolute; right: 22px; bottom: -7px; width: 14px; height: 14px; background: #fff; border-right: 1px solid #e6e9f0; border-bottom: 1px solid #e6e9f0; transform: rotate(45deg); }
+.w-teaser::after { content: ""; position: absolute; right: 32px; bottom: -7px; width: 14px; height: 14px; background: #fff; border-right: 1px solid #e6e9f0; border-bottom: 1px solid #e6e9f0; transform: rotate(45deg); }
 .w-teaser-open { all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px; font-size: 14px; line-height: 1.4; }
 .w-teaser-open img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex: none; }
 .w-teaser-x { all: unset; cursor: pointer; color: #64748b; font-size: 20px; line-height: 1; padding: 0 4px; }
@@ -69,7 +71,9 @@ body.has-sticky .w-root { bottom: 86px; }
 @media (max-width: 560px) {
   .w-root { right: 14px; bottom: 14px; }
   body.has-sticky .w-root { bottom: 80px; }
-  .w-fab { width: 56px; height: 56px; }
+  .w-fab { width: 64px; height: 64px; padding: 3px; }
+  .w-fab i { right: 1px; bottom: 3px; width: 15px; height: 15px; }
+  .w-teaser::after { right: 25px; }
   .w-root.is-open { left: 8px; right: 8px; bottom: 8px; }
   .w-panel { width: 100%; max-height: calc(100vh - 16px); }
   .w-teaser { max-width: 250px; }

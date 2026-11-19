@@ -150,7 +150,7 @@
       ? subs.map(function (s) { return usd(s.amount_cents) + ' a month' + (s.paused ? ', paused' : ''); }).join('; ')
       : 'None';
     var rows = [['Monthly gift', monthly], ['All time', usd(d.lifetime_cents)]];
-    if (d.founder_number) rows.push(['Founders Club', 'Seat No. ' + d.founder_number + ' of 20']);
+    if (d.founder_number) rows.push(['Founders Club', 'Seat No. ' + d.founder_number + ' of 18']);
     el.innerHTML = '<span class="m-figure">' + esc(usd(d.year_total_cents)) + '</span><span class="m-figure-label">Given in ' + esc(d.this_year || new Date().getFullYear()) + '</span>' +
       '<dl>' + rows.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl>';
   }

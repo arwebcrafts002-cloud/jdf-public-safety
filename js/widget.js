@@ -23,7 +23,7 @@
   root.innerHTML =
     '<div class="w-teaser" hidden><button type="button" class="w-teaser-open">Hi there, have a question? Message us here.</button><button type="button" class="w-teaser-x" aria-label="Dismiss">&times;</button></div>' +
     '<button class="w-fab" type="button" aria-expanded="false" aria-controls="w-panel" aria-label="Message JDF Public Safety">' +
-      '<img src="' + AVATAR + '" alt="" width="60" height="60"><i aria-hidden="true"></i></button>' +
+      '<img src="' + AVATAR + '" alt="" width="78" height="78"><i aria-hidden="true"></i></button>' +
     '<section class="w-panel" id="w-panel" role="dialog" aria-label="Message JDF Public Safety" hidden>' +
       '<header><img src="' + AVATAR + '" alt="" width="40" height="40"><div><b>Have a question?</b><small>Someone from our team will get right back to you.</small></div><button type="button" class="w-x" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></header>' +
       '<div class="w-body">' +

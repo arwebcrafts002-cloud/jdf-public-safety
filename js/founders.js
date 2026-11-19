@@ -7,8 +7,11 @@
 (function () {
   'use strict';
 
-  var FOUNDERS_TOTAL = 20;
+  var FOUNDERS_TOTAL = 18;
   var FOUNDERS_TAKEN = 0;
+  /* Founders Wall: a taken seat reads "Anonymous founder" unless that founder has agreed, in writing, to a name.
+     Add an approved name by seat number, for example { 1: 'The Example Family' }. Never add a name without permission. */
+  var FOUNDER_NAMES = {};
 
   var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
   var money = function (n) { return '$' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }); };
@@ -33,7 +36,21 @@
       var html = '';
       for (var n = 1; n <= total; n++) html += '<i class="' + (n <= taken ? 'is-taken' : '') + '"></i>';
       row.innerHTML = html;
+      row.style.setProperty('--f-n', total);
       row.setAttribute('aria-label', total + ' founding seats, ' + taken + ' taken, ' + open + ' open');
+    });
+
+    /* Founders Wall: one line per taken seat, in seat order. Hidden while no seat is taken. */
+    each('[data-f-wall]', function (wall) {
+      wall.textContent = '';
+      for (var n = 1; n <= taken; n++) {
+        var name = FOUNDER_NAMES[n], li = document.createElement('li'), b = document.createElement('b'), sp = document.createElement('span');
+        b.textContent = 'No. ' + (n < 10 ? '0' + n : n);
+        sp.textContent = name || 'Anonymous founder';
+        if (!name) li.className = 'is-anon';
+        li.appendChild(b); li.appendChild(sp); wall.appendChild(li);
+      }
+      wall.hidden = taken === 0;
     });
   }
   paint(FOUNDERS_TOTAL, FOUNDERS_TAKEN);

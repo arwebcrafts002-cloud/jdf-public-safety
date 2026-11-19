@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/motion.css">
   <link rel="stylesheet" href="css/widget.css">
+  <link rel="stylesheet" href="css/pages.css?v=1">
   <link rel="stylesheet" href="css/site-shell.css?v=4">
   <!-- seo -->
   <link rel="canonical" href="https://www.lajdf.com/training">
@@ -153,14 +154,13 @@
     </nav>
   </header>
 
-  <main id="main">
+  <main id="main" class="calm">
 
     <!-- HERO -->
     <section class="hero" style="background-image:url('images/training-hero-field-drill.jpg?v=140');" aria-label="Hero">
       <div class="container">
         <div class="hero-content">
-          <p class="eyebrow">Community training</p>
-          <h1>A STRONGER, MORE <span>PREPARED COMMUNITY.</span></h1>
+          <h1>A stronger, more <span>prepared community.</span></h1>
           <p class="hero-sub">Self-defense training led by current and former special forces operators.</p>
           <p class="hero-copy">Ongoing training for community members and JDF personnel alike: martial arts, practical self-defense, awareness, and firearms safety, with dedicated sessions for kids and for women.</p>
           <div class="actions">
@@ -172,105 +172,50 @@
     </section>
 
     <!-- HOW IT WORKS (before the login wall) -->
-    <style>
-      .t-steps{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:18px;counter-reset:s}
-      .t-steps li{counter-increment:s;padding:22px 22px 20px;border:1px solid var(--slate-200,#e2e8f0);border-radius:16px;background:#fff}
-      .t-steps li::before{content:counter(s);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--brand-navy,#0b1329);color:#fff;font:800 14px var(--font-head);margin-bottom:12px}
-      .t-steps b{display:block;font:800 18px var(--font-head);color:var(--brand-navy,#0b1329)}
-      .t-steps span{display:block;margin-top:6px;color:var(--slate-600,#475569);font-size:15px;line-height:1.55}
-      .t-classes{margin-top:30px}.t-classes h3{margin:0 0 10px;font-size:18px}
-      .t-classes ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:10px}
-      .t-classes li{padding:8px 16px;border-radius:999px;background:var(--slate-100,#f1f5f9);font:700 14px var(--font-head);color:var(--brand-navy,#0b1329)}
-      .t-dates{margin:14px 0 0;color:var(--slate-600,#475569);font-size:15px}
-      .t-cta{margin:30px 0 0;display:flex;flex-wrap:wrap;gap:18px;align-items:center}
-      .t-signin{font-weight:700;text-decoration:underline;text-underline-offset:3px;color:var(--brand-navy,#0b1329)}
-      @media(max-width:760px){.t-steps{grid-template-columns:1fr}}
-    </style>
-    <section class="section t-how" aria-labelledby="how-heading">
+    <section class="section" aria-labelledby="how-heading">
       <div class="container">
-        <p class="kicker">How it works</p>
-        <h2 id="how-heading">Three steps to a seat</h2>
-        <ol class="t-steps">
+        <div class="pg-head">
+          <h2 id="how-heading">Three steps to a seat</h2>
+        </div>
+        <ol class="pg-steps">
           <li><b>Create an account</b><span>It takes a minute. Confirm your email.</span></li>
           <li><b>Staff approve you</b><span>JDF reviews every new account before it can register for a class.</span></li>
           <li><b>Register for a class</b><span>Pick a session and confirm your seat. The location is shared with confirmed members before class.</span></li>
         </ol>
-        <div class="t-classes">
-          <h3>Classes</h3>
-          <ul>
-            <li>Self-defense for women</li>
-            <li>Self-defense for kids</li>
-            <li>Situational awareness</li>
-            <li>Firearms safety</li>
+        <p class="pg-actions"><a href="account.html#signup" class="btn gold">Create an account</a> <a class="pg-textlink" href="account.html">Already a member? Sign in</a></p>
+      </div>
+    </section>
+
+    <!-- CLASSES: a plain list. Topics only: no dates, no locations, no instructor names. -->
+    <section class="section alt" aria-labelledby="classes-heading">
+      <div class="container">
+        <div class="pg-duo">
+          <div>
+            <h2 id="classes-heading">What we teach</h2>
+            <p class="pg-body" style="margin-top:14px;">Training is led by current and former special forces operators. It is ongoing, not a one-time class, and it is for community members and JDF personnel alike.</p>
+            <p class="pg-note">Dates are posted for approved members. Classes marked planned are not scheduled yet.</p>
+          </div>
+          <ul class="pg-list is-one" style="margin-top:0;">
+            <li><b>Self-defense</b><span>Practical skills to protect yourself and your family.</span></li>
+            <li><b>Self-defense for women</b><span>Dedicated sessions for women.</span></li>
+            <li><b>Self-defense for kids</b><span>Dedicated sessions for kids.</span></li>
+            <li><b>Martial arts</b><span>Instruction that includes programs for kids and for women.</span></li>
+            <li><b>Situational awareness</b><span>Spotting surveillance and threats early, so a concern can be reported before it reaches the street.</span></li>
+            <li><b>Firearms safety</b><span>Responsible handling and safety training.</span></li>
+            <li><b>Firearms 101</b><span><em>Planned.</em> An introductory class JDF plans to offer.</span></li>
+            <li><b>Advanced firearms</b><span><em>Planned.</em> A further class JDF plans to offer.</span></li>
           </ul>
-          <p class="t-dates">Dates are posted for approved members.</p>
-        </div>
-        <p class="t-cta"><a href="account.html#signup" class="btn gold">Create an account</a> <a class="t-signin" href="account.html">Already a member? Sign in</a></p>
-      </div>
-    </section>
-
-
-    <!-- THREE FACTS -->
-    <section class="section" aria-label="Training at a glance">
-      <div class="container">
-        <div class="grid three">
-          <div class="card">
-            <h3>5 training tracks</h3>
-            <p>Martial arts, self-defense, awareness, firearms safety, and dedicated kids and women sessions.</p>
-          </div>
-          <div class="card">
-            <h3>Special forces instructors</h3>
-            <p>Led by current and former special forces operators.</p>
-          </div>
-          <div class="card">
-            <h3>Community and personnel</h3>
-            <p>Ongoing training for community members and JDF personnel alike.</p>
-          </div>
         </div>
       </div>
     </section>
 
-    <!-- TRACKS (interactive) -->
-    <section class="section alt" aria-labelledby="tracks-heading">
-      <div class="container">
-        <p class="kicker">What we teach</p>
-        <h2 id="tracks-heading">Choose your training</h2>
-        <p class="lead">Select a track to see who it is for.</p>
-        <div class="x-tabs" data-reveal>
-          <div class="x-tablist" role="tablist" aria-label="Training tracks">
-            <button class="x-tab" role="tab" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>Self-defense<i></i></button>
-            <button class="x-tab" role="tab" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><path d="M12 8v6M6 11l6-1 6 1M12 14l-4 7M12 14l4 7"/></svg>Martial arts<i></i></button>
-            <button class="x-tab" role="tab" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Awareness<i></i></button>
-            <button class="x-tab" role="tab" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Firearms safety<i></i></button>
-            <button class="x-tab" role="tab" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.5"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/><circle cx="18" cy="9" r="2.5"/><path d="M22 21v-1.5a3.5 3.5 0 0 0-3-3.5"/></svg>Kids and women<i></i></button>
-            <button class="x-tab" role="tab" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>Ongoing training<i></i></button>
-          </div>
-          <div class="x-panels">
-            <div class="x-panel is-on" role="tabpanel"><span class="n">01 / 06</span><h3>Self-defense</h3><p>Practical skills to protect yourself and your family.</p><div class="x-chips"><span>Community members</span><span>Practical skills</span><span>Protect your family</span></div></div>
-            <div class="x-panel" role="tabpanel"><span class="n">02 / 06</span><h3>Martial arts</h3><p>Martial arts instruction, including programs for kids and for women.</p><div class="x-chips"><span>Kids programs</span><span>Women's programs</span></div></div>
-            <div class="x-panel" role="tabpanel"><span class="n">03 / 06</span><h3>Awareness</h3><p>Spotting surveillance and threats early, so a concern can be reported before it reaches the street.</p><div class="x-chips"><span>Spot surveillance</span><span>Recognize threats early</span><span>Report it</span></div></div>
-            <div class="x-panel" role="tabpanel"><span class="n">04 / 06</span><h3>Firearms safety</h3><p>Responsible handling and safety training.</p><div class="x-chips"><span>Responsible handling</span><span>Safety training</span></div></div>
-            <div class="x-panel" role="tabpanel"><span class="n">05 / 06</span><h3>Kids and women</h3><p>Dedicated sessions built around each group.</p><div class="x-chips"><span>Sessions for kids</span><span>Sessions for women</span></div></div>
-            <div class="x-panel" role="tabpanel"><span class="n">06 / 06</span><h3>Ongoing training</h3><p>Training is continuous, not a one-time class. It is for community members and JDF personnel alike.</p><div class="x-chips"><span>Community members</span><span>JDF personnel</span></div></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SPLIT -->
+    <!-- WHY WE TRAIN -->
     <section class="section">
-      <div class="container split">
-        <div class="split-img" data-reveal="left">
-          <img src="images/training-tactical-coordination.jpg?v=140" alt="JDF Public Safety tactical situational awareness training" loading="lazy" srcset="images/sm/training-tactical-coordination.jpg 800w, images/training-tactical-coordination.jpg?v=140 1376w" sizes="(max-width: 700px) calc(100vw - 40px), (max-width: 1100px) 50vw, 560px" width="1376" height="768" decoding="async">
-        </div>
-        <div class="split-text" data-reveal="right">
-          <p class="kicker">Why we train</p>
-          <h2>PRESENCE OVER REACTION</h2>
-          <p>Deterrence costs less than response. A community that can spot surveillance early, knows who to call, and knows how to protect itself is harder to target. JDF patrols the street. Training prepares the people who walk it.</p>
-          <div class="closing-block">
-            <p><strong>TRAINED TODAY. PREPARED TOMORROW.</strong></p>
-            <p><a href="account.html#signup" class="btn gold" style="margin-top:8px;">Create an account</a></p>
-          </div>
+      <div class="container pg-split is-wide-photo">
+        <img src="images/training-tactical-coordination.jpg?v=140" alt="JDF Public Safety personnel during a situational awareness drill" loading="lazy" srcset="images/sm/training-tactical-coordination.jpg 800w, images/training-tactical-coordination.jpg?v=140 1376w" sizes="(max-width: 900px) calc(100vw - 40px), 640px" width="1376" height="768" decoding="async">
+        <div>
+          <h2>Presence over reaction</h2>
+          <p class="pg-body">Deterrence costs less than response. A community that can spot surveillance early, knows who to call, and knows how to protect itself is harder to target. JDF patrols the street. Training prepares the people who walk it.</p>
         </div>
       </div>
     </section>
@@ -278,14 +223,13 @@
     <!-- FAQ -->
     <section class="section alt" aria-labelledby="training-faq-heading">
       <div class="container">
-        <p class="kicker" style="text-align:center;">Questions</p>
-        <h2 id="training-faq-heading" style="text-align:center;">Before you sign up</h2>
-        <div class="x-faq" data-stagger>
+        <h2 id="training-faq-heading">Before you sign up</h2>
+        <div class="x-faq pg-faq">
           <details><summary>Who leads the training?</summary><p>Current and former special forces operators.</p></details>
           <details><summary>Who can take part?</summary><p>Training is for community members and JDF personnel alike. There are dedicated sessions for kids and for women.</p></details>
-          <details><summary>What can I learn?</summary><p>Martial arts, practical self-defense, awareness (spotting surveillance and threats early), and responsible firearms handling and safety.</p></details>
-          <details><summary>How do I sign up or find the schedule?</summary><p>Create an account, wait for staff approval, then register from the Classes section of your account. Dates are posted for approved members. Questions? Use the <a href="contact.html" style="color:var(--gold);font-weight:700;">contact page</a> or call (213) 260-0061.</p></details>
-          <details><summary>What should I do if I see something concerning?</summary><p>For an emergency or a crime in progress, call 911 first. Then call the JDF Public Safety Hotline at (213) 260-0061, or <a href="report-concern.html" style="color:var(--gold);font-weight:700;">report a concern online</a>.</p></details>
+          <details><summary>How do I sign up or find the schedule?</summary><p>Create an account, wait for staff approval, then register from the Classes section of your account. Dates are posted for approved members. Questions? Use the <a href="contact.html">contact page</a> or call (213) 260-0061.</p></details>
+          <details><summary>Where are classes held?</summary><p>The location is shared only with approved members who have a confirmed seat, before the class.</p></details>
+          <details><summary>What should I do if I see something concerning?</summary><p>For an emergency or a crime in progress, call 911 first. Then call the JDF Public Safety Hotline at (213) 260-0061, or <a href="report-concern.html">report a concern online</a>.</p></details>
         </div>
       </div>
     </section>
@@ -311,18 +255,6 @@
       <div class="container">
         <p>Funded by the community, protecting everyone.<span>Every dollar traces to an hour of coverage in Zone 1.</span></p>
         <a href="donate.html" class="btn gold">Donate</a>
-      </div>
-    </section>
-
-    <!-- ======== UNIFORM FOOTER CTA BANNER ======== -->
-    <section class="notice" aria-label="Call to Action">
-      <div class="container">
-        <strong>PREPARED. VIGILANT. UNITED.</strong>
-        <p>Create an account, get approved, and register for a class. Dates are posted for approved members.</p>
-        <div class="notice-actions">
-          <a href="account.html#signup" class="btn btn-banner">Create an account</a>
-          <a href="donate.html" class="btn btn-banner">Sponsor Training</a>
-        </div>
       </div>
     </section>
 
