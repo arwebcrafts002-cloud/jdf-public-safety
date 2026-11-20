@@ -75,7 +75,7 @@ test('dashboard: monthly donors, new donors this month, founders, classes, appro
   assert.equal(d.giving.new_donors_month, 1);
   assert.equal(d.giving.monthly_donors, 2);
   assert.equal(d.giving.monthly_cents, 7500);
-  assert.deepEqual(d.founders, { taken: 7, total: 20 });
+  assert.deepEqual(d.founders, { taken: 7, total: 18 });
   assert.deepEqual([d.classes.upcoming, d.classes.seats_filled, d.classes.seats_total], [2, 10, 22]);
   assert.deepEqual(d.approvals, { pending: 3, ready: 2 });
   assert.equal(d.messages.unread, 5);

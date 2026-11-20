@@ -946,7 +946,7 @@ async function statementsRun(ctx, b) {
 /* ------------------------------------------------------------------ */
 /* Lane N: the staff app. Dashboard, one Messages inbox, staff list.   */
 /* ------------------------------------------------------------------ */
-const FOUNDERS_SEATS = 20;
+const FOUNDERS_SEATS = 18;
 const LA_TZ = 'America/Los_Angeles';
 const laYmd = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: LA_TZ });   // YYYY-MM-DD in Los Angeles
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -1028,7 +1028,11 @@ async function dashboardStats(ctx) {
   const [gifts, people, founders, sessions, profiles, subs, inbox, users] = await Promise.all([
     soft(missing, 'donations', async () => (await selectFlexible(ctx, 'donations', DON_REQUIRED, DON_OPTIONAL, '&order=paid_at.desc&paid_at=gte.' + sinceIso, 50000)).rows.map(donationView), []),
     soft(missing, 'people', () => ctx.db.restAll('people?select=email,name,first_gift_at,active_monthly_cents&order=email', 100000), []),
-    soft(missing, 'founders', async () => (await ctx.db.restAll('donations?select=id&founder_number=not.is.null', 1000)).length, 0),
+    soft(missing, 'founders', async () => {
+      // founders_taken() counts seats held back by JDF (donation_settings.founders_reserved) as well as paid seats
+      try { const n = await ctx.db.rest('rpc/founders_taken', { method: 'POST', body: {} }); if (typeof n === 'number') return n; } catch (e) { /* fall back */ }
+      return (await ctx.db.restAll('donations?select=id&founder_number=not.is.null', 1000)).length;
+    }, 0),
     soft(missing, 'training_sessions', async () => (await ctx.db.restAll('training_sessions?select=' + ADMIN_SESSION_SELECT + SCOPES.upcoming(now), 500)).map((s) => sessionView(s, now)), []),
     soft(missing, 'profiles', () => ctx.db.restAll('profiles?select=id,email,full_name,status,role,created_at&order=created_at.desc', 100000), []),
     soft(missing, 'subscribers', () => ctx.db.restAll('subscribers?select=id,email,first_name,confirmed_at,unsubscribed_at,created_at&order=created_at.desc', 100000), []),
