@@ -14,7 +14,7 @@ const eq = (a, b, name) => ok(JSON.stringify(a) === JSON.stringify(b), name + ' 
 
 const SAMPLE = {
   member_hint: 's***@example.org',   // lane match2: link-email-confirm
-  order_ref: 'M-4F2A91C7', order_date: 'November 19, 2026', subtotal: '$70.00', shipping: '$6.00', tax: '', total: '$76.00', ship_to: 'Sample Buyer, 123 Example Street, Los Angeles, CA 90035',   // merch pre-order confirmation (sample prices)
+  order_ref: 'M-4F2A91C7', order_date: 'November 19, 2026', subtotal: '$70.00', shipping: '$6.00', tax: '', total: '$76.00', ship_to: 'Sample Buyer, 123 Example Street, Los Angeles, CA 90035', delivery: 'Ship to me', delivery_line: 'We will ship them once they are made.',   // merch pre-order confirmation (sample prices)
   receipt_url: 'https://www.lajdf.com/api/receipt?t=dSAMPLE',
   donor_name: 'Sample', gift_amount: '$180', gift_type: 'a gift', raised: '$1,260', gift_count: '7', goal: '$5,000', campaign_line: 'Together, the year-end campaign has raised $000,000 of $250,000.', page_url: 'https://www.lajdf.com/give?a=sample-ambassador', account_url: 'https://www.lajdf.com/account.html#ambassador',   // ambassador gift email (sample figures)
   tax_statement: 'Sample tax statement.',

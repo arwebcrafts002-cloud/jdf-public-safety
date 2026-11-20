@@ -2,6 +2,9 @@
  * GET  /api/ambassadors[?a=<slug>]   The year-end page's live figures: the campaign goal, amount raised, gifts, donors,
  *                                    days left, the ambassador leaderboard, and (with ?a=) that ambassador's public card
  *                                    when they are approved. No email address, donor name or account id, ever.
+ *                                    Exception (lane campaign2): `recent` (and the card's `recent`) lists the newest gifts
+ *                                    as { name, amount_cents, at }, where name is "First L." only for a donor who did not
+ *                                    tick anonymous, else "Anonymous" (api/_lib/ambassadors.js publicGift).
  * POST /api/ambassadors { action, ... }
  *   attribute  { intentId, slug }    Credits a gift's stored details to an approved ambassador, by slug only, before the
  *                                    payment is sent (js/donate.js). No sign-in: the intent id is unguessable and only the
@@ -42,7 +45,7 @@ async function handler(req, res, opts) {
   const configured = !!(env.SUPABASE_URL && (env.SUPABASE_SERVICE_ROLE_KEY || (opts && opts.ctx && opts.ctx.db)));
 
   if (req.method === 'GET') {
-    if (!configured) return res.status(200).json({ ok: true, campaign: null, leaderboard: [], ambassador: null });
+    if (!configured) return res.status(200).json({ ok: true, campaign: null, leaderboard: [], ambassador: null, recent: [] });
     try {
       const slug = String((req.query && req.query.a) || '').toLowerCase().slice(0, 40);
       const out = await A.publicState(ctx.db, A.SLUG_RE.test(slug) ? slug : '', ctx.now());

@@ -10,7 +10,9 @@
  * POST body (JSON):
  *   items            [{ slug, size, qty }]. Prices are NOT read from the request: they come from merch_items.
  *   buyer            { name, email, phone? }
- *   ship             { address1, address2?, city, state, postal }   United States only
+ *   delivery         'ship' (default) or 'pickup'. Pickup: no address is needed or stored, and shipping is 0, set
+ *                    here from this choice (never from a number the browser sends). db/merch-pickup.sql.
+ *   ship             { address1, address2?, city, state, postal }   United States only; ignored for pickup
  *   token            one-time card token from the browser (never a card number)
  *   verificationToken  optional, from payments.verifyBuyer()
  *   idempotencyKey   UUID made by the browser once per attempt. A retry with the same key cannot charge twice.
@@ -94,7 +96,7 @@ const MESSAGES = {
   not_orderable: 'One of these items is not open for pre-order right now. Please refresh the page.',
   bad_size: 'Please choose a size.',
   bad_quantity: 'You can pre-order up to ' + M.MAX_QTY + ' of each item. For more, write to ' + M.SUPPORT_EMAIL + '.',
-  invalid_fields: 'Please check your name, email and shipping address.',
+  invalid_fields: 'Please check your name, email and shipping address, or choose pickup.',
 };
 
 async function catalogue(req, res) {
@@ -165,7 +167,7 @@ async function handler(req, res) {
     try {
       const catalog = await M.loadCatalog(sb);
       if (catalog.missing) return res.status(503).json({ ok: false, error: 'not_configured' });
-      priced = M.priceOrder(catalog, body.items);
+      priced = M.priceOrder(catalog, body.items, buyer.delivery);   // pickup: shipping is 0, decided here
     } catch (e) {
       if (e instanceof M.Bad) return refuse(e.code, e.extra);
       console.error('merch-order: could not read the catalogue', String(e.message).slice(0, 60));
@@ -185,8 +187,18 @@ async function handler(req, res) {
 
     // 4. Store the order BEFORE charging, so a charge can never exist without an order to match it to.
     const row = Object.assign({ id: crypto.randomUUID(), status: 'pending', idempotency_key: key, currency: 'USD', profile_id: await profileOf(req) }, buyer, priced);
+    const store = (r) => sb('POST', 'merch_orders?on_conflict=idempotency_key', r, 'resolution=ignore-duplicates,return=representation');
     try {
-      const made = await sb('POST', 'merch_orders?on_conflict=idempotency_key', row, 'resolution=ignore-duplicates,return=representation');
+      let made;
+      try { made = await store(row); }
+      catch (err) {
+        // db/merch-pickup.sql not applied yet (no delivery column): a shipped order is stored as before; a pickup
+        // order cannot be (the address columns are still required), so it is refused before any charge.
+        if (!/PGRST204|42703/.test(String(err && err.message))) throw err;
+        if (buyer.delivery === 'pickup') return res.status(503).json({ ok: false, error: 'pickup_unavailable', message: 'Pickup is not available yet. Nothing was charged. Please choose shipping, or write to ' + M.SUPPORT_EMAIL + '.' });
+        const old = Object.assign({}, row); delete old.delivery;
+        made = await store(old);
+      }
       order = made[0] || (await sb('GET', 'merch_orders?select=*&idempotency_key=eq.' + key + '&limit=1'))[0];   // two requests at once: both use the one stored order
     } catch (err) {
       console.error('merch-order: could not store the order', String(err.message).slice(0, 80));
@@ -214,7 +226,7 @@ async function handler(req, res) {
         autocomplete: true,
         verification_token: verificationToken || undefined,
         // No buyer_email_address and no customer_id on purpose: the webhook's donation matching keys on those.
-        note: 'JDF merch pre-order ' + M.orderRef(order.id) + '. A purchase, not a donation.',
+        note: 'JDF merch pre-order ' + M.orderRef(order.id) + (M.isPickup(order) ? ' (pickup)' : '') + '. A purchase, not a donation.',
         reference_id: order.id,   // the webhook finds the order from this
       });
       result = r.ok ? { payment: r.json.payment || {} } : { error: r };

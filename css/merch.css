@@ -64,6 +64,18 @@ body .pg-merch .f-item .mx-note { margin: 8px 0 0; min-height: 1.4em; font-size:
 .mx-f { position: relative; }
 .mx-f > span { position: absolute; right: 0; top: 0; font-size: 13px; }
 .mx-hint { margin: 8px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--pg-muted); }
+/* delivery: ship for the flat charge, or pick up for free (lane campaign2) */
+.mx-deliver { margin: 0 0 18px; padding: 0; border: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mx-deliver[hidden], .mx-form [data-addr][hidden], .mx-pickup-note[hidden] { display: none !important; }
+.mx-deliver legend { margin: 0 0 8px; padding: 0; font-size: 14px; font-weight: 600; color: var(--pg-ink); }
+.mx-opt { position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 13px 14px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; cursor: pointer; transition: border-color .18s ease, box-shadow .18s ease; }
+.mx-opt:hover { border-color: var(--pg-ink); }
+.mx-opt input { width: 19px; height: 19px; margin: 1px 0 0; flex: none; accent-color: #e59a0e; }
+.mx-opt b { display: block; font: 700 15.5px/1.3 var(--font-head, 'Outfit', sans-serif); color: var(--pg-ink); }
+.mx-opt small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--pg-muted); }
+.mx-opt:has(input:checked) { border-color: #e59a0e; box-shadow: 0 0 0 1px #e59a0e inset; }
+.mx-opt:has(input:focus-visible) { outline: 3px solid rgba(229, 154, 14, .45); outline-offset: 2px; }
+.mx-pickup-note { margin: -4px 0 16px; padding: 12px 14px; border-left: 3px solid #e59a0e; background: #fff8eb; font-size: 14.5px; line-height: 1.5; color: var(--pg-ink); }
 .mx-cardwrap { margin-top: 22px; }
 .mx-cardlabel { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; color: var(--pg-ink); }
 .mx-card { min-height: 52px; }
@@ -88,6 +100,7 @@ body .pg-merch .f-item .mx-note { margin: 8px 0 0; min-height: 1.4em; font-size:
   .mx-line { grid-template-columns: minmax(0, 1fr) auto; }
   .mx-line-sum { grid-column: 1 / -1; text-align: left; margin-top: -6px; color: var(--pg-muted); font-weight: 600; }
   .mx-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mx-deliver { grid-template-columns: 1fr; gap: 8px; }
   .mx-f { grid-column: 1 / -1; }
   .mx-f.mx-half { grid-column: span 1; }
 }

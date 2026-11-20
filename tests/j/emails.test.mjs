@@ -45,7 +45,7 @@ const THANKS_SUBJECTS = {
   '11': 'Trained to help until help arrives.', '12': 'One neighborhood, done properly.',
 };
 // Lane preorder: the merch pre-order confirmation (an order confirmation, not a receipt).
-FROZEN['merch-order-confirmation'] = { subject: 'Your JDF merch pre-order {{order_ref}}', tags: ['body_html', 'first_name', 'mailing_address', 'order_date', 'order_ref', 'ship_to', 'shipping', 'signer_name', 'signer_title', 'subtotal', 'tax', 'total'] };
+FROZEN['merch-order-confirmation'] = { subject: 'Your JDF merch pre-order {{order_ref}}', tags: ['body_html', 'delivery', 'delivery_line', 'first_name', 'mailing_address', 'order_date', 'order_ref', 'ship_to', 'shipping', 'signer_name', 'signer_title', 'subtotal', 'tax', 'total'] };   // lane campaign2: delivery, delivery_line (pickup)
 // Lane match2: confirm linking a second email to a member's giving.
 FROZEN['link-email-confirm'] = { subject: 'Confirm linking this email to a JDF account', tags: ['confirm_url', 'mailing_address', 'member_hint'] };
 // Lane campaign: the ambassador's "a gift through your link" email.

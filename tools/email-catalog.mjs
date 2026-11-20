@@ -96,6 +96,7 @@ export const CATALOG = [
   T('merch-order-confirmation', 'Merch pre-order confirmation', 'Merch', 'The buyer',
     'A merch pre-order is paid on the Merch page (api/merch-order.js; api/square-webhook.js sends it if the checkout request was cut off). Once per order. It is an order confirmation, not a tax receipt.', 'live',
     { order_ref: 'M-4F2A91C7', order_date: 'November 19, 2026', subtotal: '$70.00', shipping: '$6.00', tax: '', total: '$76.00', ship_to: 'Sample Buyer, 123 Example Street, Los Angeles, CA 90035',
+      delivery: 'Ship to me', delivery_line: 'We will ship them to the address below once they are made, and we will email you when they are on the way. We cannot promise a ship date yet.',   // lane campaign2: or 'Pick up (free)'
       body_html: MERCH.itemsHtml([{ name: 'Supporter hat', size: null, qty: 1, unit_cents: 3000 }, { name: 'Supporter shirt', size: 'L', qty: 2, unit_cents: 2000 }]) },
     { note: 'The items, prices and shipping in this preview are samples. Real prices are set under Merch in the staff area.' }),
   // Newsletter

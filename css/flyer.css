@@ -24,6 +24,9 @@ body.f-page { margin: 0; background: #e9ecf3; color: var(--f-text); font-family:
 }
 .f-print:hover { background: var(--f-gold-hi); }
 .f-print:focus-visible { outline: 3px solid var(--f-ink); outline-offset: 3px; }
+.f-png { background: var(--f-ink); color: #fff; }
+.f-png:hover { background: var(--f-blue); }
+.f-png:disabled { opacity: .6; cursor: progress; }
 .f-tip { flex: 1 1 280px; font-size: 13.5px; line-height: 1.45; color: var(--f-mute); }
 .f-stage { display: flex; justify-content: center; padding: 8px 0 32px; }
 
@@ -93,6 +96,7 @@ body.f-page { margin: 0; background: #e9ecf3; color: var(--f-text); font-family:
 @media print {
   html, body.f-page { background: #fff; width: 8.5in; height: 11in; margin: 0; }
   .f-bar { display: none !important; }
+  .f-png { display: none !important; }
   .f-stage { display: block; padding: 0; zoom: 1 !important; }
   .f-sheet { box-shadow: none; margin: 0; break-inside: avoid; page-break-after: avoid; }
   .is-square .f-sheet { zoom: .75; }
