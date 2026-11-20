@@ -464,6 +464,8 @@
       last_gift_at: ambState === 'pending' ? null : iso(now - 2 * H), link: 'https://www.lajdf.com/give?a=dana-cohen', created_at: iso(now - 6 * D), approved_at: ambState === 'pending' ? null : iso(now - 5 * D),
     };
 
+    var invited = [{ name: 'Casey Sample', email: 'casey@example.org', status: 'approved', invited_at: iso(now - 9 * D) }, { name: 'Jordan Sample', email: 'jordan@example.org', status: 'joined', invited_at: iso(now - 4 * D) }, { name: '', email: 'riley@example.org', status: 'invited', invited_at: iso(now - 1 * D) }];
+
     function summary() {
       var y = laYear(now), sum = function (a) { return a.reduce(function (s, g) { return s + g.net_cents; }, 0); };
       var years = [];
@@ -575,6 +577,20 @@
           if (b.goal_dollars !== undefined) amb.goal_cents = b.goal_dollars ? Number(b.goal_dollars) * 100 : null;
           return ok({ ambassador: JSON.parse(JSON.stringify(amb)) });
         }
+        if (b.action === 'referral' || b.action === 'invite_send') {   // lane invite: the referral link and the member's invitations (sample people, nothing is sent)
+          var results = [];
+          if (b.action === 'invite_send') {
+            (b.people || []).forEach(function (p) {
+              var e = String(p.email || '').trim().toLowerCase();
+              if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return results.push({ email: e, result: 'invalid' });
+              if (invited.some(function (x) { return x.email === e; })) return results.push({ email: e, result: 'already_invited' });
+              invited.unshift({ name: String(p.name || '').trim(), email: e, status: 'invited', invited_at: iso(now) }); results.push({ email: e, result: 'sent' });
+            });
+          }
+          return ok({ results: results, code: 'demo3xample', link: 'https://www.lajdf.com/ambassador-join?r=demo3xample', referred_through_link: 1, people: JSON.parse(JSON.stringify(invited)),
+            limits: { per_day: 20, per_request: 10, left_today: Math.max(0, 20 - invited.length) } });
+        }
+        if (b.action === 'invite_claim') return ok({ claimed: false, reason: 'not_found' });
         return no(400, 'unknown_action');
       }
       return no(404, 'not_found');

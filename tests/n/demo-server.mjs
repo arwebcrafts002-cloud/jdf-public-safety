@@ -82,6 +82,13 @@ async function seed(now) {
     merch_settings: [{ id: true, merch_tax_rate_bps: 0, merch_shipping_cents: 600 }],
     campaigns: [{ slug: 'year-end-2026', title: 'Year-end campaign 2026', goal_cents: 25000000, starts_at: campaignStart.toISOString(), ends_at: '2027-01-01T07:59:59.000Z', offline_cents: 0, offline_donors: 0, active: true, updated_at: campaignStart.toISOString() }],
     ambassadors: ambRows, donation_intents: [], testimonials: [],
+    // Lane invite: invented invitations in every state (example.org addresses), one member referrer, and no opt-outs.
+    ambassador_invites: [['Casey Sample', 'casey@example.org', 'sent', 2, false], ['Jordan Sample', 'jordan@example.org', 'opened', 4, false], ['Riley Sample', 'riley@example.org', 'joined', 6, true],
+      ['Avery Sample', 'avery@example.org', 'applied', 8, true], ['Morgan Sample', 'morgan@example.org', 'approved', 12, false], ['Quinn Sample', 'quinn@example.org', 'revoked', 9, false]]
+      .map((r, i) => ({ id: 'cccccccc-0000-4000-8000-' + String(i + 1).padStart(12, '0'), email: r[1], name: r[0], note: null, invited_by_staff: r[4] ? null : D.staffId, invited_by_member: r[4] ? ambPeople[0].id : null, referral_code: null,
+        token_hash: String(i + 1).repeat(64).slice(0, 64), status: r[2], skip_reason: null, send_count: 1, created_at: D.iso(D.daysAgo(r[3])), sent_at: D.iso(D.daysAgo(r[3])), last_sent_at: D.iso(D.daysAgo(r[3])),
+        opened_at: ['opened', 'joined', 'applied', 'approved'].includes(r[2]) ? D.iso(D.daysAgo(r[3] - 1)) : null, joined_profile_id: null, revoked_at: r[2] === 'revoked' ? D.iso(D.daysAgo(1)) : null })),
+    member_referral_codes: [], ambassador_invite_optouts: [],
     merch_orders: [
       [1, 'paid', 0, [['hat', 'Supporter hat', null, 1, 3000], ['shirt', 'Supporter shirt', 'L', 2, 2500]]], [2, 'paid', 3, [['shirt', 'Supporter shirt', 'M', 1, 2500]]],
       [4, 'fulfilled', 8, [['hat', 'Supporter hat', null, 2, 3000]]], [6, 'paid', 11, [['shirt', 'Supporter shirt', 'XL', 1, 2500], ['shirt', 'Supporter shirt', 'S', 1, 2500]]],
@@ -181,10 +188,10 @@ export async function start(port = 0) {
         req.body = body ? JSON.parse(body) : {};
         req.query = Object.fromEntries(url.searchParams);
         const w = wrap(res);
-        if (url.pathname === '/api/admin-tools') return await toolsHandler(req, w, { ctx: { db: W.tools, send: W.send, now: () => new Date(), storage: W.storage } });
+        if (url.pathname === '/api/admin-tools') return await toolsHandler(req, w, { ctx: { db: W.tools, send: W.send, now: () => new Date(), storage: W.storage, sendGapMs: 0 } });
         if (url.pathname === '/api/admin-people') return await peopleHandler(req, w, { ctx: { db: W.peopleDb }, requireStaff: staffReq });
         if (url.pathname === '/api/email-campaign') return await campaignHandler(req, w);
-        if (url.pathname === '/api/ambassadors') return await ambassadorsHandler(req, w, { ctx: { db: W.tools, now: () => new Date(), storage: W.storage } });
+        if (url.pathname === '/api/ambassadors') return await ambassadorsHandler(req, w, { ctx: { db: W.tools, send: W.send, now: () => new Date(), storage: W.storage, sendGapMs: 0 } });
         if (url.pathname === '/api/testimonials') return await testimonialsHandler(req, w, { ctx: { db: W.tools } });
         res.statusCode = 404; return res.end('{"ok":false,"error":"not_in_demo"}');
       }

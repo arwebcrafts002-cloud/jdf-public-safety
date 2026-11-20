@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="css/portal.css">
   <link rel="stylesheet" href="css/member-app.css?v=3">
   <link rel="stylesheet" href="css/calendar.css">
+  <link rel="stylesheet" href="css/member-invite.css">
   <!-- seo -->
   <meta name="theme-color" content="#0b1329">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
@@ -323,6 +324,36 @@
           <label class="m-check"><input type="checkbox" id="a-board" name="show_on_leaderboard" checked><b>Show me on the public leaderboard</b><span>Your display name, amount raised and number of gifts.</span></label>
           <button type="submit" class="m-btn" id="a-submit">Send my application</button>
         </form>
+        <!-- Lane invite: referral link and invitations, for any signed-in member (js/member-invite.js, /api/ambassadors). -->
+        <div id="a-invite" hidden>
+          <div class="m-card a-linkcard" id="ref-card">
+            <h2 id="ref-h">Your referral link</h2>
+            <p class="m-kicker">Know someone who would make a good ambassador? Share this link. Anyone who joins and applies through it is credited to you.</p>
+            <label class="m-figure-label" for="ref-link">Your referral link</label>
+            <div class="a-link"><input id="ref-link" class="m-input" type="text" readonly><button type="button" class="m-btn" id="ref-copy">Copy</button></div>
+            <div class="a-share" aria-label="Share your referral link">
+              <a class="a-sh a-wa" id="ref-wa" href="#" target="_blank" rel="noopener">WhatsApp</a>
+              <a class="a-sh" id="ref-sms" href="#">Text</a>
+              <a class="a-sh" id="ref-mail" href="#">Email</a>
+            </div>
+          </div>
+          <form class="m-card a-form" id="inv-form" novalidate>
+            <h2 id="inv-h">Invite someone</h2>
+            <p class="m-kicker">We email them an invitation that says you sent it. You can invite up to 10 people at once and 20 a day.</p>
+            <div id="inv-rows"></div>
+            <button type="button" class="m-btn small ghost" id="inv-add">Add another person</button>
+            <div class="m-field" style="margin-top:14px;"><label for="inv-note">A short note (optional)</label><textarea id="inv-note" class="m-input" rows="3" maxlength="280"></textarea><small><span id="inv-note-count">0</span> of 280 characters. It appears in the email.</small></div>
+            <button type="submit" class="m-btn" id="inv-send">Send invitations</button>
+            <p id="inv-msg" class="p-msg" role="status" aria-live="polite"></p>
+            <ul class="inv-ul" id="inv-results" hidden></ul>
+          </form>
+          <div class="m-card" id="inv-list-card">
+            <h2 id="inv-list-h">People you invited</h2>
+            <p class="m-kicker" id="inv-left"></p>
+            <ul class="inv-ul" id="inv-list"></ul>
+            <p class="m-note" id="inv-empty">Nobody yet. When you invite someone, they show here with where they are: invited, joined or approved.</p>
+          </div>
+        </div>
         <p class="m-note">Questions about the program? Write to <a href="mailto:info@lajdf.com">info@lajdf.com</a>. Donors get their own receipts from JDF. You see a first name only, and nothing when a gift is anonymous.</p>
       </section>
 
@@ -404,5 +435,6 @@
   <script src="js/calendar.js" defer></script>
   <script src="js/square-pay.js" defer></script>
   <script src="js/portal.js?v=3" defer></script>
+  <script src="js/member-invite.js" defer></script>
 </body>
 </html>

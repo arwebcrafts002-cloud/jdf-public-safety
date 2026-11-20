@@ -294,7 +294,9 @@ async function apply(db, me, body, now) {
     return { ambassador: ownView(rows[0] || have, null), updated: true };
   }
   const slug = await freeSlug(db, body.slug ? String(body.slug).toLowerCase() : '', fields.display_name, null);
-  const row = Object.assign({ profile_id: me.id, slug, status: 'pending', created_at: at, updated_at: at }, fields);
+  // Lane invite: the invitation or referral link this application came through (api/_lib/invites.js). Never blocks an application.
+  const from = await require('./invites.js').attribution(db, me, body, now || Date.now());
+  const row = Object.assign({ profile_id: me.id, slug, status: 'pending', created_at: at, updated_at: at }, fields, from);
   try {
     const made = await db.rest('ambassadors', { method: 'POST', prefer: 'return=representation', body: row });
     return { ambassador: ownView(made[0] || row, null), created: true };
@@ -456,6 +458,8 @@ function adminActions(h) {
     const w = await world(ctx);
     const status = STATUSES.includes(b.status) ? b.status : '';
     const views = w.ambs.rows.map((a) => staffView(a, w.sum, w.profiles[a.profile_id]));
+    const label = await require('./invites.js').invitedByLabels(ctx.db, w.ambs.rows);   // lane invite: "Invited by <name>" or "Invited by staff"
+    views.forEach((v) => { v.invited_by = label[v.id] || ''; });
     const rows = views.filter((v) => (!status || v.status === status) && matches(b.q, v.display_name, v.email, v.full_name, v.slug))
       .sort((x, y) => (x.status === 'pending' ? 0 : 1) - (y.status === 'pending' ? 0 : 1) || (y.raised_cents - x.raised_cents) || (x.created_at < y.created_at ? 1 : -1));
     if (b.format === 'csv') {
@@ -464,7 +468,7 @@ function adminActions(h) {
       return csvReply('ambassadors', [
         ['display_name', 'Display name'], ['full_name', 'Account name'], ['email', 'Email'], ['phone', 'Phone'], ['status', 'Status'], ['slug', 'Link name'], ['link', 'Personal link'],
         [(r) => d(r.raised_cents), 'Raised'], ['gifts', 'Gifts'], ['last_gift_at', 'Last gift'], [(r) => (r.goal_cents ? d(r.goal_cents) : ''), 'Goal'],
-        [(r) => (r.show_on_leaderboard ? 'yes' : 'no'), 'On leaderboard'], ['created_at', 'Applied'], ['approved_at', 'Approved'],
+        [(r) => (r.show_on_leaderboard ? 'yes' : 'no'), 'On leaderboard'], ['created_at', 'Applied'], ['approved_at', 'Approved'], ['invited_by', 'Invited by'],
       ], rows);
     }
     const counts = { all: views.length };
@@ -493,6 +497,7 @@ function adminActions(h) {
     const hit = await ctx.db.rest('ambassadors?id=eq.' + a.id + '&status=eq.' + a.status, { method: 'PATCH', prefer: 'return=representation', body });
     if (!hit || !hit.length) throw new Refuse(409, 'bad_transition', { from: 'changed', to });
     await audit(ctx, 'ambassadors.set_status', 'ambassadors', a.id, { from: a.status, to, slug: a.slug });
+    if (to === 'approved') await require('./invites.js').markApproved(ctx.db, a, ctx.now());
     return { ambassador: staffView(hit[0], null, null) };
   }
 

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Become an ambassador | JDF Public Safety</title>
+  <meta name="description" content="Become a JDF Public Safety ambassador: get your own page and link, share it with friends and family, and help reach the $250,000 year-end goal.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="css/give.css?v=3">
+  <link rel="stylesheet" href="css/ambassador-join.css">
+  <meta name="theme-color" content="#0b1329">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<!-- The invitation landing page. ambassador-join?t=<token> comes from an invitation email (staff or a member), ?r=<code> from
+     a member's referral link. js/ambassador-join.js asks POST /api/ambassadors (join_context) who invited the visitor and
+     keeps the token or code in this browser until they apply from their account (js/portal.js sends it with the application).
+     Without JavaScript both buttons still work, they just carry nothing. Phone first; no site navigation on purpose. -->
+<body class="g-page aj-page">
+  <a class="g-skip" href="#main">Skip to content</a>
+  <header class="g-top">
+    <div class="g-wrap g-top-in">
+      <a href="index.html" class="g-brand" aria-label="JDF Public Safety, home">
+        <img src="images/icon-shield.png" alt="" width="44" height="44" decoding="async">
+        <span>JDF Public Safety</span>
+      </a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="aj-hero">
+      <div class="g-wrap aj-in">
+        <p class="aj-kicker" id="aj-from" hidden></p>
+        <h1 class="aj-h1">Become a JDF Public Safety ambassador.</h1>
+        <p class="aj-lead" id="aj-hello">Help us reach <b>$250,000</b> by December 31. You raise money with your own page and link, and every gift through it keeps trained patrol on the street for the whole community.</p>
+        <p class="aj-notice" id="aj-notice" role="status" hidden></p>
+        <div class="aj-cta">
+          <a href="account.html#signup" class="g-btn g-btn-lg" id="aj-create">Create an account and apply</a>
+          <a href="account.html#ambassador" class="aj-signin" id="aj-signin">Already a member? Sign in and apply</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="aj-how" aria-labelledby="aj-how-h">
+      <div class="g-wrap aj-in">
+        <h2 id="aj-how-h" class="aj-h2">How it works</h2>
+        <ol class="aj-steps">
+          <li><b>Create a free account and apply.</b>A display name and a few lines on why you support JDF. It takes a few minutes on your phone.</li>
+          <li><b>JDF approves it.</b>Staff review every ambassador before a page goes live.</li>
+          <li><b>Share your link.</b>Send it to friends and family by text, WhatsApp or email. Every gift through it counts toward your page and the goal.</li>
+          <li><b>Hear about every gift.</b>You get an email each time someone gives through your link. You see a first name only, and nothing when a gift is anonymous.</li>
+        </ol>
+        <p class="aj-small">It is free, and there is no obligation. JDF is a community public safety nonprofit that deals with break-ins, theft, vandalism, harassment, suspicious activity and hate incidents, in coordination with LAPD.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="aj-foot">
+    <div class="g-wrap aj-in">
+      <p class="aj-911">In an emergency, call 911 first.</p>
+      <p>Jewish Defense Federation is a 501(c)(3) nonprofit, EIN 42-2805708. Questions: <a href="mailto:info@lajdf.com">info@lajdf.com</a></p>
+    </div>
+  </footer>
+  <script src="js/ambassador-join.js"></script>
+</body>
+</html>

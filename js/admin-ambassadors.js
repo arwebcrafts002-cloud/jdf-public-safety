@@ -10,7 +10,8 @@
   'use strict';
   if (typeof window === 'undefined' || !window.JDFStaff) return;
   var S = window.JDFStaff, u = S.u, html = u.html, raw = u.raw, put = u.put, $ = u.$;
-  var TABS = [['', 'Ambassadors'], ['campaign', 'Campaign settings']];
+  var TABS = [['', 'Ambassadors'], ['invite', 'Invite'], ['campaign', 'Campaign settings']];
+  S.ambTabs = TABS;   // js/admin-invites.js draws the same tab bar
   var STATUS = [['', 'Any status'], ['pending', 'Waiting for approval'], ['approved', 'Approved'], ['paused', 'Paused'], ['rejected', 'Not approved']];
   var LABEL = { pending: ['Waiting', 'wait'], approved: ['Approved', 'ok'], paused: ['Paused', 'muted'], rejected: ['Not approved', 'bad'] };
   var ERR = {
@@ -27,6 +28,7 @@
 
   S.register('ambassadors', function (ctx) {
     if (ctx.sub === 'campaign') return campaign(ctx.el);
+    if (ctx.sub === 'invite' && S.ambInvite) return S.ambInvite(ctx);
     list(ctx);
   });
 
@@ -78,6 +80,7 @@
       return [html`<tr data-id="${a.id}">
         <td class="who-cell"><b>${a.display_name}</b>${a.email ? html` <span class="sub">${u.personLink(a.email, a.full_name || a.email)} · ${a.email}</span>` : ''}
           <span class="sub"><a href="give.html?a=${a.slug}" target="_blank" rel="noopener">give?a=${a.slug}</a>${a.show_on_leaderboard ? '' : ' · not on the leaderboard'}${a.bio_hidden ? ' · note hidden' : ''}</span>
+          ${a.invited_by ? html`<span class="sub">${a.invited_by}</span>` : ''}
           ${a.bio ? html`<span class="sub am-bio">${a.bio.length > 160 ? a.bio.slice(0, 160) + '…' : a.bio}</span>` : ''}</td>
         <td>${u.pill(l[0], l[1])}<span class="sub">Applied ${u.shortDay(a.created_at)}</span></td>
         <td class="num"><b>${u.money0(a.raised_cents)}</b>${goal !== null ? html`<span class="sub">${goal}% of ${u.money0(a.goal_cents)}</span>` : ''}</td>

@@ -137,6 +137,17 @@ export const CATALOG = [
     { donor_name: 'Sample', gift_amount: '$180', gift_type: 'a gift', raised: '$1,260', gift_count: '7', goal: '$5,000', campaign_line: 'Together, the year-end campaign has raised $000,000 of $250,000.',
       page_url: SITE + '/give?a=sample-ambassador', account_url: SITE + '/account.html#ambassador', signer_name: 'Leah Rosen', signer_title: 'Donor Relations Coordinator' },
     { note: 'Every figure in this preview is a sample. The real email shows the own totals of the ambassador, from completed gifts.' }),
+  // Lane invite: ambassador invitations (db/invites.sql, api/_lib/invites.js).
+  T('ambassador-invite-staff', 'Ambassador invitation from staff', 'Members', 'A person staff invited (Ambassadors > Invite in the staff area)',
+    'Staff paste names and emails under Ambassadors > Invite and press Send (api/_lib/invites.js, invites.send). One email per person, sent a few at a time. The button opens the landing page with a one-time token that works for 30 days.', 'live',
+    { first_name: 'Sample', note: 'We would love your help this year. It takes a few minutes to start.', goal: '$250,000', reason_line: 'You got this email because JDF Public Safety staff invited you.',
+      join_url: SITE + '/ambassador-join?t=sample', optout_url: SITE + '/api/ambassadors?optout=sample', signer_name: 'Leah Rosen', signer_title: 'Donor Relations Coordinator' },
+    { note: 'The personal note is optional and is left out when staff do not write one. Every invitation says who invited the person and has a link to stop invitations to that address.' }),
+  T('ambassador-invite-member', 'Ambassador invitation from a member', 'Members', 'A person a signed-in member invited from the Ambassador tab',
+    'A member enters a name and email under Invite someone on the Ambassador tab (api/ambassadors.js, invite_send). Up to 10 at once, 20 a day per member, never the same address twice in 7 days. The subject and headline use only the inviting member\'s first name.', 'live',
+    { first_name: 'Sample', inviter_first: 'Dana', note: 'You would be great at this.', goal: '$250,000', reason_line: 'You got this email because Dana invited you.',
+      join_url: SITE + '/ambassador-join?t=sample', optout_url: SITE + '/api/ambassadors?optout=sample', signer_name: 'Leah Rosen', signer_title: 'Donor Relations Coordinator' },
+    { note: 'The member never learns whether the person already has an account. The sample name is invented.' }),
   T('report-concern-confirmation', 'Report received', 'Members', 'The person who filed a report',
     'Not wired yet. The report form saves the report and alerts staff, but sends the reporter nothing.', 'template', { reference_id: 'RPT-2026-0457' }),
   // Staff

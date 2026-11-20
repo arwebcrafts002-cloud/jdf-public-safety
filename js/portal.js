@@ -123,6 +123,8 @@
     if (location.hash === '#signup' || prefill.signup || /^#signup\?/.test(location.hash)) showSignup();
     // Lane AE: the address from a receipt email or the thank-you page, in both forms (it can still be changed).
     if (prefill.email) { $('#su-email').value = prefill.email; $('#si-email').value = prefill.email; }
+    // Lane invite: an invited person's name (kept by ambassador-join.html) fills the name box; they can still change it.
+    try { var iv = JSON.parse(localStorage.getItem('jdf_invite') || 'null'); if (iv && iv.name && $('#su-name') && !$('#su-name').value) $('#su-name').value = String(iv.name).slice(0, 120); } catch (e) { /* none */ }
 
     $('#p-signin').addEventListener('submit', function (e) {
       e.preventDefault();
@@ -185,6 +187,8 @@
     started = true;
     show('me');
     app.enter({ email: session.user.email });
+    // Lane invite: someone who came from an invitation or a referral link goes straight to the Ambassador tab to apply.
+    try { if ((!location.hash || location.hash === '#') && localStorage.getItem('jdf_invite')) location.hash = '#ambassador'; } catch (e) { /* private mode */ }
     giving(session);
     profile(session.user.id).then(function (p) { return p; }, function () { return null; }).then(function (p) {
       var me = p || { status: 'pending', email: session.user.email };
@@ -266,7 +270,11 @@
       fill(a);
     }
 
+    // Lane invite: ambassador-join.html keeps the invitation token or referral code here until this person applies.
+    function carried() { try { var v = JSON.parse(localStorage.getItem('jdf_invite') || 'null'); return v && typeof v === 'object' && (!v.at || Date.now() - v.at < 30 * 86400e3) ? v : null; } catch (e) { return null; } }
     function load() {
+      var c = carried();
+      if (c && c.t) api('/api/ambassadors', { action: 'invite_claim', token: c.t });   // account created: marks the invitation as joined
       return api('/api/ambassadors', { action: 'me' }).then(function (j) {
         if (!j.ok) { $('#a-loading').hidden = true; $('#a-intro').hidden = false; form.hidden = true; return say(msg, errText(j), true); }
         draw(j.ambassador || null);
@@ -278,6 +286,9 @@
       e.preventDefault();
       var btn = $('#a-submit');
       var body = { action: current ? 'update' : 'apply', display_name: $('#a-name').value.trim(), bio: bio.value, goal_dollars: $('#a-goal').value.trim(), photo_url: $('#a-photo').value.trim(), show_on_leaderboard: $('#a-board').checked };
+      var inv = !current && carried();
+      if (inv && inv.t) body.invite_token = inv.t;
+      if (inv && inv.r) body.referral_code = inv.r;
       if (body.display_name.length < 2) return say(msg, 'Enter a display name of at least 2 characters.', true);
       if (body.photo_url && !/^https:\/\//.test(body.photo_url)) return say(msg, 'The photo link must start with https://.', true);
       btn.disabled = true; say(msg, current ? 'Saving…' : 'Sending your application…');
@@ -285,6 +296,7 @@
         btn.disabled = false;
         if (!j.ok) return say(msg, errText(j), true);
         var was = current;
+        if (!was) { try { localStorage.removeItem('jdf_invite'); } catch (e) { /* private mode */ } }
         draw(j.ambassador);
         say(msg, !was ? 'Thank you. Your application is in, and JDF staff will review it.' : 'Saved. Your page is updated.');
         window.scrollTo({ top: 0, behavior: 'smooth' });

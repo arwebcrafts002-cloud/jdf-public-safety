@@ -17,6 +17,7 @@ const SAMPLE = {
   order_ref: 'M-4F2A91C7', order_date: 'November 19, 2026', subtotal: '$70.00', shipping: '$6.00', tax: '', total: '$76.00', ship_to: 'Sample Buyer, 123 Example Street, Los Angeles, CA 90035',   // merch pre-order confirmation (sample prices)
   receipt_url: 'https://www.lajdf.com/api/receipt?t=dSAMPLE',
   donor_name: 'Sample', gift_amount: '$180', gift_type: 'a gift', raised: '$1,260', gift_count: '7', goal: '$5,000', campaign_line: 'Together, the year-end campaign has raised $000,000 of $250,000.', page_url: 'https://www.lajdf.com/give?a=sample-ambassador', account_url: 'https://www.lajdf.com/account.html#ambassador',   // ambassador gift email (sample figures)
+  inviter_first: 'Dana', note: 'You would be great at this.', reason_line: 'You got this email because Dana invited you.', join_url: 'https://www.lajdf.com/ambassador-join?t=sample', optout_url: 'https://www.lajdf.com/api/ambassadors?optout=sample',   // lane invite: the two ambassador invitation emails
   tax_statement: 'Sample tax statement.',
   fee_note: 'Includes $0.88 to cover processing',
   first_name: 'Sarah', amount: '$180.00', date: 'November 10, 2026', receipt_id: 'JDF-2026-000123', frequency: 'One-time', payment_method: 'Visa ending 4242',
