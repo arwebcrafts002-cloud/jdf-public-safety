@@ -25,7 +25,8 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-SRC = 'images/logo/src/jdf-shield-master-white-bg.png'
+SRC = 'images/logo/src/jdf-shield-v2-white-bg.png'   # v2 (Brandon, 20 Nov 2026): no lower band, no 'Greater Los Angeles'
+OLD_SRC = 'images/logo/src/jdf-shield-master-white-bg.png'
 TOL = 12        # how far from pure white still counts as backdrop
 PAD = 0.04      # transparent padding, share of the longer side
 
@@ -69,7 +70,8 @@ def clear_band_text(a):
 
 
 im = Image.open(SRC).convert('RGB')
-a = clear_band_text(np.asarray(im).astype(np.uint8))
+a = np.asarray(im).astype(np.uint8)
+if SRC == OLD_SRC: a = clear_band_text(a)   # only the old artwork had the band text
 whiteish = (255 - a.min(axis=2).astype(int)) <= TOL
 lab, _ = ndi.label(whiteish)
 edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
