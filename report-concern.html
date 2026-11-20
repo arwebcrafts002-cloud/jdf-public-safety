@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/motion.css?v=2">
   <link rel="stylesheet" href="css/widget.css?v=2">
+  <link rel="stylesheet" href="css/pages.css?v=2">
   <link rel="stylesheet" href="css/site-shell.css?v=6">
   <!-- seo -->
   <link rel="canonical" href="https://www.lajdf.com/report-concern">
@@ -152,13 +153,13 @@
   <!-- MAIN -->
   <main id="main" class="calm">
 
-    <!-- 911 FIRST (above everything else) -->
-    <section class="x-911" aria-label="Emergency guidance">
+    <!-- 911 FIRST (above everything else; compact on phones so the report button is in the first screen) -->
+    <section class="x-911" data-pg-compact aria-label="Emergency guidance">
       <div class="container">
         <div>
           <span class="x-911-k">In an emergency</span>
           <strong>Call 911 first.</strong>
-          <p>For any emergency or crime in progress, dial 911 before anything else. Then call the JDF Public Safety Hotline, answered by dispatchers who know the neighborhood.</p>
+          <p>For any emergency or crime in progress, dial 911 before anything else. Then call the JDF Public Safety Hotline.</p>
           <p class="x-911-sub">JDF complements LAPD and never replaces it.</p>
         </div>
         <div class="x-911-btns">
@@ -169,12 +170,12 @@
     </section>
 
     <!-- HERO -->
-    <section class="hero" style="background-image:url('images/report-officer-desk.jpg?v=140');">
+    <section class="hero" data-pg-tight style="background-image:url('images/report-officer-desk.jpg?v=140');">
       <div class="hero-overlay"></div>
       <div class="container">
         <div class="hero-content">
           <h1>Report a <span>security concern</span></h1>
-          <p class="hero-sub">Emergencies go to 911 first. Everything else, tell us.</p>
+          <p class="hero-sub">Not an emergency? Tell us what you saw. You may stay anonymous.</p>
           <div class="hero-btns">
             <a href="#report-form" class="btn gold">Submit a report</a>
           </div>
@@ -182,39 +183,35 @@
       </div>
     </section>
 
-<!-- WHAT TO REPORT -->
-    <section class="section">
+    <!-- WHAT TO REPORT -->
+    <section class="section" aria-labelledby="what-heading">
       <div class="container">
-        <div class="section-header">
-          <p class="kicker">What Counts</p>
-          <h2>What to report</h2>
-          <p class="lead">JDF responds to hate crimes and to everyday crime that touches the whole community. When in doubt, report it. Our trained professionals will evaluate every report seriously and discreetly.</p>
-        </div>
-        <ul class="bullet-list two-col">
-          <li>Suspicious Persons</li>
-          <li>Break-ins and Burglary</li>
-          <li>Car Break-ins and Theft</li>
-          <li>Unattended Packages</li>
-          <li>Unusual Vehicles</li>
-          <li>Threatening Behavior</li>
-          <li>Vandalism or Graffiti</li>
-          <li>Harassment</li>
-          <li>Unknown Individuals Near Institutions</li>
-          <li>Online Threats</li>
-          <li>Any Behavior That Doesn't Feel Right</li>
+        <h2 id="what-heading">What to report</h2>
+        <p class="pg-lead">Hate crimes and everyday crime that touches the whole community. When in doubt, report it. Our trained professionals will evaluate every report seriously and discreetly.</p>
+        <ul class="pg-tiles">
+          <li><img src="images/pages/user-focus.svg" alt="" width="28" height="28" decoding="async">Suspicious persons</li>
+          <li><img src="images/pages/house-line.svg" alt="" width="28" height="28" decoding="async">Break&#8209;ins and burglary</li>
+          <li><img src="images/pages/car-profile.svg" alt="" width="28" height="28" decoding="async">Car break&#8209;ins and theft</li>
+          <li><img src="images/pages/package.svg" alt="" width="28" height="28" decoding="async">Unattended packages</li>
+          <li><img src="images/pages/car.svg" alt="" width="28" height="28" decoding="async">Unusual vehicles</li>
+          <li><img src="images/pages/warning.svg" alt="" width="28" height="28" decoding="async">Threatening behavior</li>
+          <li><img src="images/pages/image-broken.svg" alt="" width="28" height="28" decoding="async">Vandalism or graffiti</li>
+          <li><img src="images/pages/megaphone-simple.svg" alt="" width="28" height="28" decoding="async">Harassment</li>
+          <li><img src="images/pages/binoculars.svg" alt="" width="28" height="28" decoding="async">Unknown people near institutions</li>
+          <li><img src="images/pages/globe.svg" alt="" width="28" height="28" decoding="async">Online threats</li>
+          <li><img src="images/pages/question.svg" alt="" width="28" height="28" decoding="async">Anything that doesn't feel right</li>
         </ul>
       </div>
     </section>
 
-    <!-- REPORT FORM -->
-    <section class="section alt" id="report-form">
+    <!-- REPORT FORM (fields, names and ids are read by js/main.js and api/intake.js: do not rename) -->
+    <section class="section pg-warm" id="report-form" aria-labelledby="form-heading">
       <div class="container">
-        <div class="section-header">
-          <p class="kicker">Submit a Report</p>
-          <h2>Report a security concern</h2>
-          <p class="lead">All reports are handled confidentially. You may remain anonymous.</p>
-          <p class="x-notice" style="max-width:860px;margin:0 0 28px;background:#fef2f2;border-color:#fecaca;color:#7f1d1d;"><strong>This form is not an emergency line.</strong> For anything happening now, call <a href="tel:911" style="font-weight:800;text-decoration:underline;">911</a> first.</p>
+        <div class="pg-formhead">
+          <h2 id="form-heading">Your report</h2>
+          <p>Handled confidentially. Only the first four fields are required.</p>
         </div>
+        <p class="pg-alert"><strong>This form is not an emergency line.</strong> For anything happening now, call <a href="tel:911">911</a> first.</p>
         <div class="contact-grid">
 
           <!-- FORM -->
@@ -274,8 +271,6 @@
                 <p class="x-notice" style="margin:0;"><strong>Photos or video?</strong> Files cannot be uploaded through this form yet. Email them to <a href="mailto:info@lajdf.com" style="font-weight:700;text-decoration:underline;">info@lajdf.com</a> and mention the time you sent this report.</p>
               </div>
 
-              <p style="font-size:12px;color:var(--muted,#888);margin-bottom:16px;">All information is kept strictly confidential. You may remain anonymous.</p>
-
               <button type="submit" class="btn gold full-width">Submit report</button>
             </form>
           </div>
@@ -285,8 +280,6 @@
         <p class="x-oneline">Public Safety Hotline <a href="tel:2132600061">(213) 260-0061</a>, 24 hours a day, or <a href="mailto:info@lajdf.com">info@lajdf.com</a>. Secure and confidential.</p>
       </div>
     </section>
-
-
 
   </main>
 

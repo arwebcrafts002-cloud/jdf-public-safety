@@ -51,9 +51,10 @@ const has = (f, re, m) => ok(re.test(fs.readFileSync(f, 'utf8')), m);
 has('training.html', /led by current and former special forces operators/i, 'training: special forces hero');
 has('training.html', /<summary>Who leads the training\?/, 'training: who leads FAQ');
 // 19 Nov: the tab panel and pills became a plain class list; two planned firearms classes were added and the SF fact card was removed.
-has('training.html', /<li><b>Firearms safety<\/b>/, 'training: firearms track');
-has('training.html', /<li><b>Firearms 101<\/b><span><em>Planned\.<\/em>/, 'training: Firearms 101 listed as planned');
-has('training.html', /<li><b>Advanced firearms<\/b><span><em>Planned\.<\/em>/, 'training: Advanced firearms listed as planned');
+// 20 Nov (lane inner): each class now starts with its Phosphor icon, so an <img> may sit before the name.
+has('training.html', /<li>(?:<img [^>]*>)?<b>Firearms safety<\/b>/, 'training: firearms track');
+has('training.html', /<li>(?:<img [^>]*>)?<b>Firearms 101<\/b><span><em>Planned\.<\/em>/, 'training: Firearms 101 listed as planned');
+has('training.html', /<li>(?:<img [^>]*>)?<b>Advanced firearms<\/b><span><em>Planned\.<\/em>/, 'training: Advanced firearms listed as planned');
 ok(!/Special forces instructors/.test(fs.readFileSync('training.html', 'utf8')), 'training: SF fact card is gone (19 Nov)');
 ok(!/x-tabs|x-pill|role="tabpanel"/.test(body(fs.readFileSync('training.html', 'utf8'))), 'training: plain list, no tab panel or pills');
 has('programs.html', /special forces operators/, 'programs: special forces');
