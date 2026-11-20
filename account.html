@@ -317,7 +317,7 @@
           <div class="m-field"><label for="a-name">Display name</label><input id="a-name" name="display_name" maxlength="80" autocomplete="name" required><small>How you appear on your page and the leaderboard, for example "Dana C." or "The Cohen family".</small></div>
           <div class="m-field"><label for="a-bio">Why you support JDF</label><textarea id="a-bio" name="bio" rows="5" maxlength="600" class="m-input"></textarea><small><span id="a-bio-count">0</span> of 600 characters. How has JDF made your community safer?</small></div>
           <div class="m-two">
-            <div class="m-field"><label for="a-goal">Your goal in dollars (optional)</label><input id="a-goal" name="goal_dollars" type="number" min="10" max="1000000" step="1" inputmode="numeric" placeholder="1800"></div>
+            <div class="m-field"><label for="a-goal">Your personal goal, in dollars</label><input id="a-goal" name="goal_dollars" type="number" min="10" max="1000000" step="1" inputmode="numeric" placeholder="1800" aria-describedby="a-goal-help"><small id="a-goal-help">Set your own goal. It shows on your page and the leaderboard. Many ambassadors start at $1,800. <button type="button" class="m-text-link" id="a-goal-use" hidden>Use $1,800</button></small></div>
             <div class="m-field"><label for="a-photo">Photo link (optional)</label><input id="a-photo" name="photo_url" type="url" inputmode="url" placeholder="https://" maxlength="500"><small>A link to a photo of you, starting with https://. Leave it empty to show your initials.</small>
               <div class="a-photo-up" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;"><button type="button" class="m-btn small ghost" id="a-photo-up">Upload photo</button><img id="a-photo-prev" alt="" width="44" height="44" hidden><span class="m-note" id="a-photo-s" role="status" aria-live="polite"></span><input type="file" id="a-photo-file" accept="image/*" hidden></div></div>
           </div>
@@ -429,13 +429,13 @@
     <a href="#profile" data-route="profile">Profile</a>
   </nav>
 
-  <script src="js/sample-mode.js?v=1" defer></script>  <!-- sample mode: off unless ?sample=1; must stay first -->
+  <script src="js/sample-mode.js?v=2" defer></script>  <!-- sample mode: off unless ?sample=1; must stay first -->
   <script src="js/vendor/supabase.js" defer></script>
   <script src="js/config.js" defer></script>
   <script src="js/member-app.js?v=3" defer></script>
   <script src="js/calendar.js" defer></script>
   <script src="js/square-pay.js" defer></script>
-  <script src="js/portal.js?v=3" defer></script>
+  <script src="js/portal.js?v=4" defer></script>
   <script src="js/member-invite.js" defer></script>
 </body>
 </html>

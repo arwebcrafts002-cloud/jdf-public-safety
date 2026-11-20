@@ -42,13 +42,14 @@ const DEFAULTS = {
   ],
   // Donate-page gift buttons. Impact lines use the published cost of about $90 per deployed patrol hour.
   presets: [
+    // Lane teams (19 Nov): varied across what JDF does, "helps fund" wording, no new cost claims. Same text as db/presets-labels.sql.
     { amount_cents: 18000, label: 'Two hours of armed patrol', sub: null, fund: 'patrol', impact: 'About 2 hours of armed patrol, at about $90 per deployed patrol hour.' },
-    { amount_cents: 36000, label: 'Four hours of armed patrol', sub: null, fund: 'patrol', impact: 'About 4 hours of armed patrol, at about $90 per deployed patrol hour.' },
+    { amount_cents: 36000, label: 'Helps keep 24/7 dispatch answering', sub: null, fund: 'dispatch', impact: 'Helps keep our 24/7 dispatch line answering, with immediate escalation to 911.' },
     { amount_cents: 61800, label: 'Sponsor a self-defense class', sub: null, fund: 'classes', impact: 'Sponsors a self-defense class for neighbors.' },
-    { amount_cents: 180000, label: 'Twenty hours of armed patrol', sub: null, fund: 'patrol', impact: 'About 20 hours of armed patrol, at about $90 per deployed patrol hour.' },
-    { amount_cents: 360000, label: 'Forty hours of armed patrol', sub: null, fund: 'patrol', impact: 'About 40 hours of armed patrol, at about $90 per deployed patrol hour.' },
-    { amount_cents: 1800000, label: 'Claim a Founders Club seat', sub: null, fund: 'patrol', impact: 'A Founders Club seat, about 200 hours of armed patrol at about $90 per deployed patrol hour.' },
-    { amount_cents: 5200000, label: 'A patrol unit for a season', sub: null, fund: 'patrol', impact: 'About 575 hours of armed patrol, roughly a patrol unit for a season, at about $90 per deployed patrol hour.' },
+    { amount_cents: 180000, label: 'Helps equip a patrol unit', sub: null, fund: 'vehicles', impact: 'Helps equip a patrol unit: radios, gear and first aid.' },
+    { amount_cents: 360000, label: 'Helps fund K-9 explosive detection sweeps', sub: null, fund: 'k9', impact: 'Helps fund certified K-9 explosive detection sweeps for schools, synagogues and community events.' },
+    { amount_cents: 1800000, label: 'Claim a Founders Club seat', sub: null, fund: 'patrol', impact: 'A numbered Founders Club seat, one of eighteen.' },
+    { amount_cents: 5200000, label: 'Sponsors a patrol unit for a season', sub: null, fund: 'patrol', impact: 'Sponsors a patrol unit for a season, about 575 hours of armed patrol.' },
   ],
   levels: [
     { slug: 'founder', name: 'Founders Club', min_cents: 1800000, items: 'Numbered challenge coin, lapel pin, Founders Wall plaque, plus hat, shirt, patch set and sticker', shirt: true },

@@ -225,12 +225,19 @@
       if (j.error === 'not_configured' || j.status === 404) return 'The ambassador program opens here shortly. Please check back.';
       return 'That did not work. Please try again, or write to info@lajdf.com.';
     };
+    var GOAL_SUGGESTED = '1800';
+    var useGoal = $('#a-goal-use');
+    if (useGoal) useGoal.addEventListener('click', function () { $('#a-goal').value = GOAL_SUGGESTED; useGoal.hidden = true; $('#a-goal').focus(); });
     var shareText = function (a) { return 'I am raising money for JDF Public Safety\'s year-end campaign. Every gift keeps trained patrol on our streets, for the whole community. Give through my page: ' + a.link; };
 
     function fill(a) {
       $('#a-name').value = a ? a.display_name : ((me && me.full_name) || '');
       bio.value = a ? a.bio : '';
-      $('#a-goal').value = a && a.goal_cents ? Math.round(a.goal_cents / 100) : '';
+      // Lane teams: a new application starts with the suggested $1,800 goal; an existing page without a goal is left
+      // empty (saving never sets a goal the member did not choose) and offers "Use $1,800" instead.
+      $('#a-goal').value = a && a.goal_cents ? Math.round(a.goal_cents / 100) : (a ? '' : GOAL_SUGGESTED);
+      var use = $('#a-goal-use');
+      if (use) use.hidden = !(a && !a.goal_cents);
       $('#a-photo').value = a && a.photo_url ? a.photo_url : '';
       $('#a-board').checked = a ? a.show_on_leaderboard !== false : true;
       count.textContent = String(bio.value.length);
@@ -264,7 +271,7 @@
         bar.hidden = !a.goal_cents;
         bar.setAttribute('aria-valuenow', String(Math.floor(pct)));
         bar.querySelector('i').style.width = (pct > 0 ? Math.max(pct, 1.5) : 0) + '%';
-        $('#a-goal-line').textContent = a.goal_cents ? Math.floor(pct) + '% of your ' + usd(a.goal_cents) + ' goal' : 'Add a goal below to show a progress bar on your page.';
+        $('#a-goal-line').textContent = a.goal_cents ? Math.floor(pct) + '% of your ' + usd(a.goal_cents) + ' goal' : 'Set your own goal below. It shows on your page and the leaderboard.';
         if (a.bio_hidden) say(msg, 'JDF staff have hidden your note on the public page for now. Write to info@lajdf.com with questions.', true);
       }
       fill(a);

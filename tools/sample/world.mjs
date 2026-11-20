@@ -7,6 +7,7 @@
 // timestamp so "2 hours ago" stays 2 hours ago on the day the sample is shown.
 import crypto from 'node:crypto';
 import { buildDemo, FUND_LABELS } from '../../tests/n/demo-data.mjs';
+import { SAMPLE_AVATARS, AVATAR_BASE } from './avatars.mjs';
 
 export const WORLD_NOW = new Date('2026-12-06T12:00:00.000Z');          // a Sunday morning, two weeks in: 26 days left
 export const CAMPAIGN_START = '2026-11-21T08:00:00.000Z';              // midnight, Los Angeles, 21 Nov 2026
@@ -33,18 +34,19 @@ const LAST = ['Levi', 'Mizrahi', 'Peretz', 'Azoulay', 'Hakimi', 'Nazarian', 'Yad
   'Melamed', 'Kohan', 'Shalom', 'Stern', 'Feld', 'Horowitz', 'Berman', 'Sherman', 'Lowe', 'Park', 'Reyes', 'Okafor', 'Amsalem', 'Barkan', 'Tehrani', 'Gold'];
 
 // Ambassadors. Gift lists are in whole dollars; Dana's add up to $8,640 from 23 gifts toward a $10,000 goal.
+// Every approved one has their own goal ($1,800 to $25,000; lane teams) so the "Ambassador teams" board shows goal bars.
 const AMBASSADORS = [
-  ['Noam Shalev', 'approved', 1500000, 'I grew up on these streets and I want my kids to feel as safe walking to synagogue as I did. Every patrol hour counts.', [1800, 1800, 1800, 1800, 618, 618, 360, 360, 360, 360, 360, 360, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 100, 100, 100, 100, 54, 54, 36, 36]],
+  ['Noam Shalev', 'approved', 2500000, 'I grew up on these streets and I want my kids to feel as safe walking to synagogue as I did. Every patrol hour counts.', [1800, 1800, 1800, 1800, 618, 618, 360, 360, 360, 360, 360, 360, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 100, 100, 100, 100, 54, 54, 36, 36]],
   ['Dana Cohen', 'approved', 1000000, 'Our street had three car break-ins in a month. Since the patrols started coming by at night, my kids walk home without me worrying. Help me keep them on the street.', [1800, 1800, 618, 618, 360, 360, 360, 360, 360, 360, 180, 180, 180, 180, 180, 180, 180, 100, 100, 100, 36, 30, 18]],
-  ['Shirin Hakimi', 'approved', 1000000, 'For my parents, who still walk to services every Shabbat.', [1800, 1800, 618, 618, 360, 360, 360, 360, 360, 180, 180, 180, 180, 180, 180, 100, 100, 100, 54]],
+  ['Shirin Hakimi', 'approved', 1800000, 'For my parents, who still walk to services every Shabbat.', [1800, 1800, 618, 618, 360, 360, 360, 360, 360, 180, 180, 180, 180, 180, 180, 100, 100, 100, 54]],
   ['Eitan Mizrahi', 'approved', 750000, 'Raising this with my running club. We see the patrol cars on our early runs.', [1800, 618, 618, 618, 360, 360, 360, 360, 180, 180, 180, 180, 180, 180, 180, 100, 100, 36, 36]],
   ['Rachel Adler', 'approved', 500000, '', [1800, 618, 360, 360, 360, 360, 180, 180, 180, 180, 180, 180, 100, 100, 100]],
-  ['Kourosh Nazarian', 'approved', 500000, 'My shop closes late. I want my staff to get to their cars safely.', [1800, 360, 180, 180, 180]],
-  ['Tamar Benayoun', 'approved', 360000, 'Our school families are in this together.', [618, 618, 360, 360, 360, 180, 180, 180, 180, 180, 180, 100, 100, 100, 100, 54, 54]],
+  ['Kourosh Nazarian', 'approved', 360000, 'My shop closes late. I want my staff to get to their cars safely.', [1800, 360, 180, 180, 180]],
+  ['Tamar Benayoun', 'approved', 540000, 'Our school families are in this together.', [618, 618, 360, 360, 360, 180, 180, 180, 180, 180, 180, 100, 100, 100, 100, 54, 54]],
   ['Ilan Peretz', 'approved', 300000, '', [618, 360, 360, 360, 180, 180, 180, 180, 180, 100, 100, 36, 36]],
   ['Maya Goldberg', 'approved', 250000, 'Small gifts add up. Join me.', [360, 360, 180, 180, 180, 180, 180, 100, 100, 100, 54, 54]],
   ['Yonatan Elbaz', 'approved', 180000, '', [360, 180, 180, 180, 180, 100, 100, 36]],
-  ['Orly Kashani', 'approved', null, 'Just getting started. Thank you to my first supporters.', [180, 180, 100, 54]],
+  ['Orly Kashani', 'approved', 180000, 'Just getting started. Thank you to my first supporters.', [180, 180, 100, 54]],
   ['Reuben Azoulay', 'pending', 360000, 'I want to raise money with my building. Twelve families so far.', []],
   ['Simone Dahan', 'pending', null, 'Raising money with my book club.', []],
   ['Asher Klein', 'paused', 250000, 'Back after the holidays.', [360, 180, 180]],
@@ -95,7 +97,9 @@ export function buildWorld() {
     const profile = a[0] === 'Dana Cohen' ? dana : { id: uid('eeeeeeee'), email: slugOf(a[0]).replace('-', '.') + '@example.org', full_name: a[0], phone: '', status: 'approved', role: 'member', created_at: iso(now - (60 + i) * D), approved_at: iso(now - (59 + i) * D) };
     if (profile !== dana) D0.profiles.push(profile);
     const created = now - (17 - Math.min(i, 14)) * D;
-    return { id: uid('aaaaaaaa'), profile_id: profile.id, slug: slugOf(a[0]), display_name: a[0], bio: a[3], bio_hidden: false, photo_url: null, goal_cents: a[2], status: a[1],
+    // A few have abstract sample images as their photo (tools/sample/avatars.mjs), never a person.
+    return { id: uid('aaaaaaaa'), profile_id: profile.id, slug: slugOf(a[0]), display_name: a[0], bio: a[3], bio_hidden: false,
+      photo_url: SAMPLE_AVATARS[slugOf(a[0])] && a[1] === 'approved' ? AVATAR_BASE + slugOf(a[0]) + '.png' : null, goal_cents: a[2], status: a[1],
       show_on_leaderboard: true, staff_note: a[1] === 'paused' ? 'Paused at their request until January.' : null, created_at: iso(created), updated_at: iso(created),
       approved_at: a[1] === 'approved' || a[1] === 'paused' ? iso(created + D) : null, _gifts: a[4], _profile: profile };
   });
