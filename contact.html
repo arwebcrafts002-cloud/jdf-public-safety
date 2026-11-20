@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/motion.css?v=2">
   <link rel="stylesheet" href="css/widget.css?v=2">
+  <link rel="stylesheet" href="css/pages.css?v=2">
   <link rel="stylesheet" href="css/site-shell.css?v=6">
   <!-- seo -->
   <link rel="canonical" href="https://www.lajdf.com/contact">
@@ -151,14 +152,13 @@
 
   <!-- MAIN -->
   <main id="main" class="calm">
-    <!-- 911 FIRST (above everything else) -->
-    <!-- 911 FIRST -->
-    <section class="x-911" aria-label="Emergency guidance">
+    <!-- 911 FIRST (above everything else; compact on phones so the form is close) -->
+    <section class="x-911" data-pg-compact aria-label="Emergency guidance">
       <div class="container">
         <div>
           <span class="x-911-k">In an emergency</span>
           <strong>Call 911 first.</strong>
-          <p>For any emergency or crime in progress, dial 911 before anything else. Then call the JDF Public Safety Hotline, answered by dispatchers who know the neighborhood.</p>
+          <p>For any emergency or crime in progress, dial 911 before anything else. Then call the JDF Public Safety Hotline.</p>
           <p class="x-911-sub">JDF complements LAPD and never replaces it.</p>
         </div>
         <div class="x-911-btns">
@@ -169,7 +169,7 @@
     </section>
 
     <!-- HERO -->
-    <section class="hero" style="background-image:url('images/report-officer-desk.jpg?v=140');">
+    <section class="hero" data-pg-tight style="background-image:url('images/report-officer-desk.jpg?v=140');">
       <div class="container">
         <div class="hero-content">
           <h1>Contact <span>us</span></h1>
@@ -182,14 +182,16 @@
       </div>
     </section>
 
-
-<!-- CONTACT FORM -->
-    <section class="section" id="contact-form">
+    <!-- CONTACT FORM (fields, names and ids are read by js/main.js and api/intake.js: do not rename) -->
+    <section class="section" id="contact-form" aria-labelledby="form-heading">
       <div class="container">
-        <div class="section-header">
-          <p class="kicker">Send a message</p>
-          <h2>How can we help?</h2>
-          <p class="lead">Tell us a little about what you need and how to reach you.</p>
+        <ul class="pg-reach" aria-label="Other ways to reach us">
+          <li><img src="images/pages/headset.svg" alt="" width="28" height="28" decoding="async"><a href="tel:2132600061">(213) 260-0061</a><small>Public Safety Hotline, 24 hours a day</small></li>
+          <li><img src="images/pages/envelope-simple.svg" alt="" width="28" height="28" decoding="async"><a href="mailto:info@lajdf.com">info@lajdf.com</a><small>Email. Secure and confidential.</small></li>
+        </ul>
+        <div class="pg-formhead pg-formhead-gap">
+          <h2 id="form-heading">How can we help?</h2>
+          <p>Tell us what you need and how to reach you.</p>
         </div>
         <div class="contact-grid">
 
@@ -239,11 +241,8 @@
 
 
         </div>
-        <p class="x-oneline">Public Safety Hotline <a href="tel:2132600061">(213) 260-0061</a>, 24 hours a day, or <a href="mailto:info@lajdf.com">info@lajdf.com</a>. Secure and confidential.</p>
       </div>
     </section>
-
-
 
   </main>
 
