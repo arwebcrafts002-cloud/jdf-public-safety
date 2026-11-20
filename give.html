@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&display=swap">
-  <link rel="stylesheet" href="css/give.css?v=4">
+  <link rel="stylesheet" href="css/give.css?v=5">
   <link rel="stylesheet" href="css/voices.css">
   <!-- seo -->
   <link rel="canonical" href="https://www.lajdf.com/give">
@@ -49,20 +49,23 @@
 
   <main id="main">
 
-    <!-- Ambassador card: filled by js/give.js only for an APPROVED ambassador's link -->
+    <!-- Ambassador card: filled by js/give.js only for an APPROVED ambassador's link. Their own goal is the big figure
+         ("$8,640 of $10,000 goal", the bar, "86%", "23 supporters"); then their gifts, then the campaign. -->
     <section class="g-amb" id="g-amb" aria-labelledby="g-amb-name" hidden>
       <div class="g-wrap g-amb-in">
-        <div class="g-amb-face" id="g-amb-face" aria-hidden="true"></div>
+        <div class="g-amb-face g-av" id="g-amb-face" aria-hidden="true"></div>
         <div class="g-amb-body">
           <p class="g-amb-kicker">Ambassador for JDF Public Safety</p>
           <h2 class="g-amb-name" id="g-amb-name"></h2>
           <p class="g-amb-bio" id="g-amb-bio" hidden></p>
           <button type="button" class="g-amb-more" id="g-amb-more" hidden aria-expanded="false" aria-controls="g-amb-bio">Read more</button>
-          <div class="g-amb-meter" id="g-amb-meter">
-            <p class="g-amb-figs"><b id="g-amb-raised">$0</b> <span id="g-amb-of"></span></p>
-            <div class="g-bar g-bar-sm" role="progressbar" aria-labelledby="g-amb-name" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="g-amb-bar"><i></i></div>
-            <p class="g-amb-gifts" id="g-amb-gifts"></p>
-          </div>
+        </div>
+        <div class="g-amb-meter" id="g-amb-meter">
+          <p class="g-amb-goal-k" id="g-amb-goal-k">Their goal</p>
+          <p class="g-amb-figs"><b id="g-amb-raised">$0</b> <span id="g-amb-of"></span></p>
+          <div class="g-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="g-amb-bar"><i></i></div>
+          <p class="g-amb-gifts"><b id="g-amb-pct"></b><span id="g-amb-gifts"></span></p>
+          <a href="donate.html?amount=180" class="g-btn" data-give id="g-amb-give">Give now</a>
         </div>
       </div>
     </section>
@@ -74,12 +77,13 @@
         <h1 id="g-h1">Keep patrol on our streets <em>into 2027.</em></h1>
         <p class="g-lede">Help us raise $250,000 by December 31. Every gift funds trained, armed patrol and 24/7 dispatch for the whole community.</p>
 
-        <div class="g-meter" id="g-meter" aria-live="polite">
+        <div class="g-meter" id="g-meter">
+          <p class="g-live g-live-hero"><i aria-hidden="true"></i>Live</p>
           <p class="g-raised"><b id="g-raised" data-empty>$250,000</b><span id="g-raised-of">goal by December 31</span></p>
           <div class="g-bar" role="progressbar" aria-label="Raised toward the $250,000 goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="g-bar"><i></i></div>
           <dl class="g-figs">
             <div><dt>Donors</dt><dd id="g-donors">&nbsp;</dd></div>
-            <div><dt>Days left</dt><dd id="g-days">&nbsp;</dd></div>
+            <div><dt>Ends Dec 31</dt><dd id="g-days" class="g-count" role="timer" aria-label="Time left until December 31">&nbsp;</dd></div>
             <div><dt>Of goal</dt><dd id="g-pct">&nbsp;</dd></div>
           </dl>
         </div>
@@ -98,18 +102,45 @@
       </figure>
     </section>
 
-    <!-- Recent gifts (js/give.js): the newest campaign gifts, or on an ambassador's page the gifts made through their
-         link. Each line is "First L." or "Anonymous" (the donor's choice on the form), the amount and how long ago.
-         Hidden until GET /api/ambassadors answers. -->
+    <!-- Ambassador teams (lane teams, Brandon 19 Nov). Each ambassador leads a team: the person plus everyone giving
+         through their link. js/give.js fills it from GET /api/ambassadors: the top ten with photo or initials, raised
+         toward their OWN goal and supporters, then "See all ambassadors" opens the rest as cards. Hidden until the API
+         answers; with no ambassadors yet it invites the first one. -->
+    <section class="g-teams" id="teams" aria-labelledby="g-teams-h" hidden>
+      <div class="g-wrap">
+        <div class="g-teams-head">
+          <h2 id="g-teams-h" class="g-teams-h">Ambassador teams</h2>
+          <p class="g-teams-sub">Each ambassador leads a team of supporters. Tap a team to see it.</p>
+        </div>
+        <ol class="g-lb" id="g-lb"></ol>
+        <div class="g-teams-all" id="g-teams-all" hidden>
+          <button type="button" class="g-teams-btn" id="g-teams-btn" aria-expanded="false" aria-controls="g-teams-grid">See all ambassadors</button>
+          <ul class="g-teams-grid" id="g-teams-grid" hidden></ul>
+        </div>
+        <div class="g-teams-first" id="g-teams-first" hidden>
+          <p><b>Be the first ambassador.</b> Start a team: friends and neighbors giving through your own link, toward a goal you set.</p>
+          <a href="#ambassadors" class="g-textlink">How it works</a>
+        </div>
+        <p class="g-teams-lead"><a href="#ambassadors" class="g-textlink">Start your own team</a></p>
+      </div>
+    </section>
+
+    <!-- Recent gifts (js/give.js): the newest campaign gifts, one row per donor, or on an ambassador's page the gifts
+         made through their link. Each line is "First L." or "Anonymous" (the donor's choice on the form), the amount and
+         how long ago. The rows tick slowly upward (still under reduced motion). Hidden until GET /api/ambassadors answers. -->
     <section class="g-recent" id="g-recent" aria-labelledby="g-recent-h" hidden>
       <div class="g-wrap g-recent-in">
         <div class="g-recent-head">
-          <h2 id="g-recent-h" class="g-recent-h">Recent gifts</h2>
-          <p class="g-recent-sub" id="g-recent-sub">The newest gifts to the year-end campaign.</p>
+          <img class="g-recent-img" src="images/sm/jdf-master-fleet.jpg" alt="" width="800" height="450" loading="lazy" decoding="async">
+          <div class="g-recent-head-in">
+            <p class="g-live"><i aria-hidden="true"></i>Live</p>
+            <h2 id="g-recent-h" class="g-recent-h">Recent gifts</h2>
+            <p class="g-recent-sub" id="g-recent-sub">The newest gifts to the year-end campaign.</p>
+          </div>
         </div>
         <div class="g-recent-body">
-          <ol class="g-recent-list" id="g-recent-list"></ol>
-          <button type="button" class="g-recent-more" id="g-recent-more" hidden aria-expanded="false" aria-controls="g-recent-list">Show more</button>
+          <div class="g-ticker" id="g-ticker"><ol class="g-recent-list" id="g-recent-list"></ol></div>
+          <button type="button" class="g-recent-more" id="g-recent-more" hidden aria-expanded="false" aria-controls="g-ticker">Show all</button>
         </div>
       </div>
     </section>
@@ -154,12 +185,13 @@
         <p class="g-sub">One deployed patrol hour costs about $90. Pick an amount and the form opens with it filled in. Any other amount works too.</p>
         <ul class="g-ledger">
           <li><a href="donate.html?amount=180" data-give><b class="g-amt">$180</b><span class="g-what"><strong>About 2 hours of armed patrol</strong></span><span class="g-go" aria-hidden="true"></span></a></li>
-          <li><a href="donate.html?amount=360" data-give><b class="g-amt">$360</b><span class="g-what"><strong>About 4 hours of patrol</strong></span><span class="g-go" aria-hidden="true"></span></a></li>
+          <li><a href="donate.html?amount=360" data-give><b class="g-amt">$360</b><span class="g-what"><strong>Helps keep 24/7 dispatch answering</strong></span><span class="g-go" aria-hidden="true"></span></a></li>
           <li><a href="donate.html?amount=618" data-give><b class="g-amt">$618</b><span class="g-what"><strong>Sponsors a self-defense class</strong></span><span class="g-go" aria-hidden="true"></span></a></li>
-          <li class="is-key"><a href="donate.html?amount=1800" data-give><b class="g-amt">$1,800</b><span class="g-what"><strong>About 20 hours of patrol</strong></span><span class="g-go" aria-hidden="true"></span></a></li>
-          <li><a href="donate.html?amount=3600" data-give><b class="g-amt">$3,600</b><span class="g-what"><strong>About 40 hours of patrol</strong></span><span class="g-go" aria-hidden="true"></span></a></li>
-          <li><a href="donate.html?amount=18000" data-give><b class="g-amt">$18,000</b><span class="g-what"><strong>A Founders Club seat</strong>About 200 hours of patrol</span><span class="g-go" aria-hidden="true"></span></a></li>
-          <li><a href="donate.html?amount=52000" data-give><b class="g-amt">$52,000</b><span class="g-what"><strong>About 575 hours of patrol</strong>Roughly a patrol unit for a season</span><span class="g-go" aria-hidden="true"></span></a></li>
+          <li class="is-key"><a href="donate.html?amount=1800" data-give><b class="g-amt">$1,800</b><span class="g-what"><strong>Helps equip a patrol unit</strong>Radios, gear and first aid</span><span class="g-go" aria-hidden="true"></span></a></li>
+          <li><a href="donate.html?amount=3600" data-give><b class="g-amt">$3,600</b><span class="g-what"><strong>Helps fund K-9 explosive detection sweeps</strong></span><span class="g-go" aria-hidden="true"></span></a></li>
+          <!-- The Founders Club row stands out. The seat count is live (GET /api/donation-settings, js/give.js). -->
+          <li class="is-founders"><a href="donate.html?amount=18000&amp;tier=founder" data-give><b class="g-amt">$18,000</b><span class="g-what"><strong>A Founders Club seat</strong><span class="g-seatline" id="g-ledger-seats">3 of 18 seats taken</span></span><span class="g-go" aria-hidden="true"></span></a><a class="g-ledger-more" href="founders.html">About the Founders Club</a></li>
+          <li><a href="donate.html?amount=52000" data-give><b class="g-amt">$52,000</b><span class="g-what"><strong>Sponsors a patrol unit for a season</strong>About 575 hours of armed patrol</span><span class="g-go" aria-hidden="true"></span></a></li>
         </ul>
         <p class="g-monthly">Prefer monthly? <a href="donate.html?amount=180&amp;freq=monthly" data-give>Give $180 a month</a>, or choose any monthly amount on the form.</p>
       </div>
@@ -181,27 +213,23 @@
       </div>
     </section>
 
-    <!-- 5. Ambassadors: leaderboard and the way in -->
-    <section class="g-ambs" id="ambassadors" aria-labelledby="g-ambs-h">
-      <div class="g-wrap g-ambs-in">
-        <div class="g-board">
-          <h2 id="g-ambs-h" class="g-h2">Our ambassadors.</h2>
-          <p class="g-sub">Friends and neighbors raising money through their own links. Top ambassadors by amount raised. Tap a name to see their page.</p>
-          <ol class="g-lb" id="g-lb" aria-live="polite">
-            <li class="g-lb-empty">The leaderboard fills as ambassadors share their links.</li>
-          </ol>
+    <!-- 5. Ambassadors: the way in (the teams board itself is near the top) -->
+    <section class="g-join-sec" id="ambassadors" aria-labelledby="g-join-h">
+      <div class="g-wrap g-join-in">
+        <div class="g-join-lead">
+          <h2 id="g-join-h" class="g-h2">Lead a team.</h2>
+          <p class="g-sub">Ambassadors raise money through their own page and link, toward a goal they set. Your team shows on the board at the top of this page.</p>
         </div>
-        <aside class="g-join" aria-labelledby="g-join-h">
-          <h3 id="g-join-h">Become an ambassador</h3>
+        <div class="g-join">
           <ol class="g-join-steps">
             <li><b>Make a free account</b>and apply from your member page.</li>
-            <li><b>Tell people why</b>with a short note on how JDF made your community safer.</li>
+            <li><b>Set your goal and tell people why</b>with a short note on how JDF made your community safer.</li>
             <li><b>Share your link</b>on WhatsApp, by text or by email. You get an email each time someone gives.</li>
           </ol>
           <a href="account.html#ambassador" class="g-btn g-btn-dark">Apply to be an ambassador</a>
           <p class="g-join-note">JDF staff approve every ambassador before a page goes live.</p>
           <p class="g-join-note"><a href="flyer.html">Print a flyer</a></p>
-        </aside>
+        </div>
       </div>
     </section>
 
@@ -268,8 +296,8 @@
     <a href="donate.html?amount=180" class="g-btn g-btn-sm" data-give>Give now</a>
   </div>
 
-  <script src="js/sample-mode.js?v=1" defer></script>  <!-- sample mode: off unless ?sample=1; must stay first -->
-  <script src="js/give.js?v=4" defer></script>
+  <script src="js/sample-mode.js?v=2" defer></script>  <!-- sample mode: off unless ?sample=1; must stay first -->
+  <script src="js/give.js?v=5" defer></script>
   <script src="js/voices.js" defer></script>
 </body>
 </html>

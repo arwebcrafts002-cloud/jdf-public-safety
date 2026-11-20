@@ -69,6 +69,13 @@
   }
 
   var clone = function (x) { return x == null ? x : JSON.parse(JSON.stringify(x)); };
+  /** The sample avatars (abstract images in sample-data/avatars, tools/sample/avatars.mjs) load from this site's own origin. */
+  var SAMPLE_PHOTOS = 'https://www.lajdf.com/sample-data/';
+  function localPhotos(v, origin) {
+    if (Array.isArray(v)) return v.map(function (x) { return localPhotos(x, origin); });
+    if (v && typeof v === 'object') { Object.keys(v).forEach(function (k) { v[k] = k === 'photo_url' && typeof v[k] === 'string' && v[k].indexOf(SAMPLE_PHOTOS) === 0 ? origin + '/sample-data/' + v[k].slice(SAMPLE_PHOTOS.length) : localPhotos(v[k], origin); }); }
+    return v;
+  }
   var later = function (v, ms) { return new Promise(function (r) { setTimeout(function () { r(v); }, ms == null ? 40 : ms); }); };
   var READ = /(^|\.)(list|get|me|stats|review|settings|calendar|attendees|preview|duplicates|orders|emails)$/;
 
@@ -169,7 +176,7 @@
       if (method === 'GET') {
         var slug = (/[?&]a=([a-z0-9-]{3,40})/.exec(search || '') || [])[1] || '';
         return fromFile('public', 'GET', '/api/ambassadors', slug ? '?a=' + slug : '', {}).then(function (r) {
-          var j = r.exact ? r.body : clone(r.f.responses['GET /api/ambassadors'].body);
+          var j = localPhotos(r.exact ? r.body : clone(r.f.responses['GET /api/ambassadors'].body), o.origin);
           campaignNow(j.campaign, now);
           return resp(200, j);
         });
@@ -187,7 +194,7 @@
       if (!acct) return Promise.resolve(resp(401, { ok: false, error: 'not_signed_in' }));
       return file('member').then(function (f) {
         var mine = function () {
-          if (state.amb === undefined) state.amb = acct === 'ambassador' ? clone(f.responses['POST /api/ambassadors {"action":"me"}'].body.ambassador) : null;
+          if (state.amb === undefined) state.amb = acct === 'ambassador' ? localPhotos(clone(f.responses['POST /api/ambassadors {"action":"me"}'].body.ambassador), o.origin) : null;
           return state.amb;
         };
         var camp = campaignNow(clone(f.responses['POST /api/ambassadors {"action":"me"}'].body.campaign), now);
@@ -393,7 +400,7 @@
     var realFetch = win.fetch ? win.fetch.bind(win) : null;
     var shim = makeShim({
       realFetch: realFetch, origin: loc.origin, now: function () { return Date.now(); }, account: account, toast: toast, member: member,
-      load: function (name) { return realFetch('/sample-data/' + name + '.json?v=1', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('sample ' + r.status); return r.json(); }); },
+      load: function (name) { return realFetch('/sample-data/' + name + '.json?v=2', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('sample ' + r.status); return r.json(); }); },
     });
     win.fetch = shim.fetch;
     if (win.XMLHttpRequest) {
@@ -504,5 +511,5 @@
     return true;
   }
 
-  return { install: install, makeShim: makeShim, makeClient: makeClient, flagFrom: flagFrom, canon: canon, keyOf: keyOf, shiftTimes: shiftTimes, campaignNow: campaignNow, LOGINS: LOGINS, DAYS_LEFT: DAYS_LEFT };
+  return { install: install, makeShim: makeShim, localPhotos: localPhotos, makeClient: makeClient, flagFrom: flagFrom, canon: canon, keyOf: keyOf, shiftTimes: shiftTimes, campaignNow: campaignNow, LOGINS: LOGINS, DAYS_LEFT: DAYS_LEFT };
 });

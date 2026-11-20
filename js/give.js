@@ -17,6 +17,14 @@
       GET /api/ambassadors answer. The server sends only "First L." or
       "Anonymous", the amount and the time; this file adds "2 hours ago".
    7. Leaderboard rows link to each ambassador's page.
+   8. Ambassador teams (lane teams, 19 Nov): an ambassador is a team,
+      the person plus everyone giving through their link. The board
+      sits right under the hero: the top ten with photo or initials,
+      raised toward THEIR OWN goal and supporters, then "See all
+      ambassadors" opens the rest as cards. None yet: "Be the first".
+   9. Recent gifts tick slowly upward (one row at a time, paused on
+      hover or focus, still under reduced motion), one row per donor.
+   10. The Founders Club row in the giving list shows the live count.
    ============================================================ */
 (function () {
   'use strict';
@@ -73,32 +81,112 @@
     if (reduce) i.style.width = w + '%'; else requestAnimationFrame(function () { requestAnimationFrame(function () { i.style.width = w + '%'; }); });
   }
   function daysLeft(ends) { var ms = (ends || END) - Date.now(); return ms <= 0 ? 0 : Math.ceil(ms / 86400e3); }
-  $('g-days').textContent = String(daysLeft());
+  // A live countdown to December 31, 23:59:59 in Los Angeles: "26d 14h 22m 08s", ticking every second (also under
+  // reduced motion: it is text). Phones get the same, set a little smaller in css/give.css.
+  var endsAt = END;
+  var two = function (n) { return (n < 10 ? '0' : '') + n; };
+  function countdown(ms) {
+    if (ms <= 0) return 'Ended';
+    var t = Math.floor(ms / 1000), d = Math.floor(t / 86400), h = Math.floor(t % 86400 / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
+    return d + 'd ' + two(h) + 'h ' + two(m) + 'm ' + two(s) + 's';
+  }
+  function tick() { var el = $('g-days'); if (el) el.textContent = countdown(endsAt - Date.now()); }
+  tick();
+  if (window.setInterval) setInterval(tick, 1000);
+
+  // Numbers count up from 0 once, about 1.2 s, easing out. Reduced motion (or no animation frames): the final value at once.
+  function countUp(el, to, fmt) {
+    if (!el) return;
+    to = Number(to) || 0;
+    if (reduce || !window.requestAnimationFrame || to <= 0) { el.textContent = fmt(to); return; }
+    var t0 = null, DUR = 1200;
+    el.textContent = fmt(0);
+    var step = function (now) {
+      if (t0 === null) t0 = now;
+      var p = Math.min(1, (now - t0) / DUR), e = 1 - Math.pow(1 - p, 3);
+      el.textContent = fmt(p < 1 ? to * e : to);
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
 
   function drawCampaign(c) {
     if (!c) return;
     var goal = Number(c.goal_cents) || 0;
-    $('g-raised').textContent = usd(c.raised_cents);
+    countUp($('g-raised'), c.raised_cents, usd);
     $('g-raised').removeAttribute('data-empty');
     $('g-raised-of').textContent = 'raised of ' + usd(goal) + ' goal';
-    $('g-donors').textContent = Number(c.donors || 0).toLocaleString('en-US');
-    $('g-days').textContent = String(c.ends_at ? daysLeft(Date.parse(c.ends_at)) : daysLeft());
-    $('g-pct').textContent = (c.percent || 0) + '%';
+    countUp($('g-donors'), c.donors, function (n) { return Math.round(n).toLocaleString('en-US'); });
+    if (c.ends_at && isFinite(Date.parse(c.ends_at))) { endsAt = Date.parse(c.ends_at); tick(); }
+    countUp($('g-pct'), c.percent, function (n) { return Math.round(n) + '%'; });
+    $('g-meter').classList.add('is-live');
     setBar($('g-bar'), goal ? c.raised_cents * 100 / goal : 0);
     if (!c.open && c.ends_at && Date.parse(c.ends_at) < Date.now()) $('g-raised-of').textContent = 'raised. The campaign has ended. Thank you.';
   }
 
-  // Each row opens that ambassador's page (give.html?a=<slug>); the one whose page this is is marked as current.
+  /* ---------------- ambassador teams ---------------- */
+  // A person's avatar: their photo (https, or this site's own sample images) over initials in a colour from their name.
+  var TINTS = ['#12307a', '#145a63', '#5b3a6e', '#8a4b1f', '#335c81', '#4f5d2f', '#7a2e3b', '#1f4d7a'];
+  function tint(name) { var h = 0, t = String(name || ''); for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return TINTS[h % TINTS.length]; }
+  function photoOf(u) {
+    if (!u || /[\s"'<>]/.test(String(u))) return '';
+    try { var x = new URL(String(u), location.href); return x.protocol === 'https:' || x.origin === location.origin ? x.href : ''; } catch (e) { return ''; }
+  }
+  function avatar(r, cls) {
+    var p = photoOf(r.photo_url);
+    return '<span class="g-av' + (cls ? ' ' + cls : '') + '" style="--av:' + tint(r.display_name) + '" aria-hidden="true">' + esc(initials(r.display_name)) +
+      (p ? '<img src="' + esc(p) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' : '') + '</span>';
+  }
+  var pctOf = function (r) { return r.goal_cents ? Math.max(0, Math.min(100, Math.floor(r.raised_cents * 100 / r.goal_cents))) : 0; };
+  var supporters = function (n) { n = Number(n) || 0; return n + (n === 1 ? ' supporter' : ' supporters'); };
+  var raisedLine = function (r) { return '<b>' + usd(r.raised_cents) + '</b> raised' + (r.goal_cents ? ' of ' + usd(r.goal_cents) + ' goal' : ''); };
+  var goalBar = function (r) { return r.goal_cents ? '<span class="g-tbar"><i style="width:' + Math.max(pctOf(r), r.raised_cents > 0 ? 2 : 0) + '%"></i></span>' : ''; };
+  function rowLabel(r) {
+    return r.display_name + ', rank ' + r.rank + ', ' + usd(r.raised_cents) + ' raised' + (r.goal_cents ? ' of a ' + usd(r.goal_cents) + ' goal' : '') + ', ' + supporters(r.gifts) + '. Open their team.';
+  }
+  // A photo that fails to load is removed, so the initials under it show.
+  function photoFallback(root) {
+    Array.prototype.forEach.call(root.querySelectorAll('.g-av img'), function (img) { img.addEventListener('error', function () { if (img.parentNode) img.parentNode.removeChild(img); }); });
+  }
+  var BOARD_TOP = 10;
+  // The top ten as a ranked list (each row opens give.html?a=<slug>; the one whose page this is is marked as current),
+  // then "See all ambassadors" opens the rest as cards.
   function drawBoard(rows, current) {
-    var ol = $('g-lb');
-    if (!ol || !rows || !rows.length) return;
-    ol.innerHTML = rows.filter(function (r) { return AMB_RE.test(String(r.slug || '')); }).map(function (r) {
+    var box = $('teams'), ol = $('g-lb');
+    if (!box || !ol || !Array.isArray(rows)) return;
+    rows = rows.filter(function (r) { return AMB_RE.test(String(r.slug || '')); });
+    box.hidden = false;
+    if (!rows.length) { $('g-teams-first').hidden = false; ol.hidden = true; return; }
+    var top = rows.slice(0, BOARD_TOP), rest = rows.slice(BOARD_TOP);
+    ol.style.setProperty('--rows', String(Math.ceil(top.length / 2)));
+    ol.innerHTML = top.map(function (r) {
       var here = current && r.slug === current;
-      return '<li><a href="give.html?a=' + encodeURIComponent(r.slug) + '"' + (here ? ' aria-current="page" class="is-here"' : '') + ' aria-label="' + esc(r.display_name + ', rank ' + r.rank + ', ' + usd(r.raised_cents) + ' raised. Open their page.') + '">' +
-        '<span class="g-lb-rank">' + r.rank + '</span><span class="g-lb-face" aria-hidden="true">' + esc(initials(r.display_name)) + '</span>' +
-        '<span><span class="g-lb-name">' + esc(r.display_name) + '</span><span class="g-lb-gifts">' + r.gifts + (r.gifts === 1 ? ' gift' : ' gifts') + '</span></span>' +
-        '<span class="g-lb-amt">' + usd(r.raised_cents) + '</span><span class="g-lb-go" aria-hidden="true"></span></a></li>';
+      return '<li class="' + (r.rank <= 3 ? 'is-top' : '') + '"><a href="give.html?a=' + encodeURIComponent(r.slug) + '"' + (here ? ' aria-current="page" class="is-here"' : '') + ' aria-label="' + esc(rowLabel(r)) + '">' +
+        '<span class="g-lb-rank">' + r.rank + '</span>' + avatar(r, r.rank <= 3 ? 'g-av-md' : '') +
+        '<span class="g-lb-main"><span class="g-lb-name">' + esc(r.display_name) + '</span>' + goalBar(r) +
+        '<span class="g-lb-figs"><span class="g-lb-raised">' + raisedLine(r) + '</span><span class="g-lb-gifts">' + supporters(r.gifts) + '</span></span></span>' +
+        '<span class="g-lb-go" aria-hidden="true"></span></a></li>';
     }).join('');
+    photoFallback(ol);
+    var all = $('g-teams-all');
+    if (rest.length) {
+      var grid = $('g-teams-grid'), btn = $('g-teams-btn');
+      grid.innerHTML = rest.map(function (r) {
+        var here = current && r.slug === current;
+        return '<li><a href="give.html?a=' + encodeURIComponent(r.slug) + '"' + (here ? ' aria-current="page" class="is-here"' : '') + ' aria-label="' + esc(rowLabel(r)) + '">' + avatar(r, 'g-av-lg') +
+          '<span class="g-card-rank">' + r.rank + '</span><span class="g-card-name">' + esc(r.display_name) + '</span>' +
+          '<span class="g-card-raised">' + raisedLine(r) + '</span>' + goalBar(r) + '<span class="g-card-sub">' + supporters(r.gifts) + '</span></a></li>';
+      }).join('');
+      photoFallback(grid);
+      btn.textContent = 'See all ' + rows.length + ' ambassadors';
+      btn.onclick = function () {
+        var open = grid.hidden;
+        grid.hidden = !open;
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        btn.textContent = open ? 'Show fewer' : 'See all ' + rows.length + ' ambassadors';
+      };
+      all.hidden = false;
+    }
   }
 
   /* ---------------- recent gifts ---------------- */
@@ -115,7 +203,6 @@
     if (d < 7) return d + ' days ago';
     return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Los_Angeles' });
   }
-  var PHONE_SHOWS = 5;
   function drawRecent(list, amb) {
     var box = $('g-recent'), ol = $('g-recent-list'), more = $('g-recent-more');
     if (!box || !ol || !Array.isArray(list)) return;
@@ -139,23 +226,54 @@
       who.className = 'g-recent-who'; who.textContent = name;
       when.className = 'g-recent-when'; when.textContent = ago(g.at);
       amt.className = 'g-recent-amt'; amt.textContent = money(g.amount_cents);
-      var text = doc.createElement('span');
+      var text = doc.createElement('span'), dot = doc.createElement('span');
+      text.className = 'g-recent-text';
       text.appendChild(who); text.appendChild(when);
-      li.appendChild(text); li.appendChild(amt);
+      // A small initial in a colour from the name; a plain grey dot for Anonymous.
+      dot.className = 'g-av g-av-xs'; dot.setAttribute('aria-hidden', 'true');
+      if (name !== 'Anonymous') { dot.textContent = name.charAt(0).toUpperCase(); dot.style.setProperty('--av', tint(name)); }
+      li.appendChild(dot); li.appendChild(text); li.appendChild(amt);
       ol.appendChild(li);
     });
-    // Phones show the first five; the rest open in place.
-    if (rows.length > PHONE_SHOWS + 1) {   // never "Show 1 more"
-      ol.classList.add('is-short');
-      more.hidden = false;
-      more.textContent = 'Show ' + (rows.length - PHONE_SHOWS) + ' more';
-      more.onclick = function () {
-        var open = ol.classList.toggle('is-short') === false;
-        more.setAttribute('aria-expanded', open ? 'true' : 'false');
-        more.textContent = open ? 'Show fewer' : 'Show ' + (rows.length - PHONE_SHOWS) + ' more';
-      };
-    }
+    ticker(ol, more, rows.length);
     box.hidden = false;
+  }
+
+  // Recent gifts tick upward: every few seconds the top row slides out and goes to the bottom. Hover or focus pauses it,
+  // a hidden tab stops it, reduced motion keeps it still. "Show all" stops it and opens the whole list.
+  var TICK_SHOWS = 5, TICK_MS = 3400;
+  function ticker(ol, more, n) {
+    var win = ol.parentNode;
+    if (n <= TICK_SHOWS) return;
+    more.hidden = false;
+    more.textContent = 'Show all ' + n;
+    more.onclick = function () {
+      var all = !win.classList.contains('is-all');
+      win.classList.toggle('is-all', all);
+      more.setAttribute('aria-expanded', all ? 'true' : 'false');
+      more.textContent = all ? 'Show fewer' : 'Show all ' + n;
+    };
+    win.classList.add('is-window');
+    if (reduce || !window.setInterval) return;
+    win.classList.add('is-ticking');
+    var paused = false, busy = false;
+    var hold = function (v) { return function () { paused = v; }; };
+    win.addEventListener('mouseenter', hold(true)); win.addEventListener('mouseleave', hold(false));
+    win.addEventListener('focusin', hold(true)); win.addEventListener('focusout', hold(false));
+    setInterval(function () {
+      if (paused || busy || doc.hidden || win.classList.contains('is-all')) return;
+      var first = ol.firstElementChild;
+      if (!first) return;
+      busy = true;
+      ol.style.transition = 'transform .8s cubic-bezier(.16, 1, .3, 1)';
+      ol.style.transform = 'translateY(' + (-first.offsetHeight) + 'px)';
+      setTimeout(function () {
+        ol.style.transition = 'none';
+        ol.appendChild(first);
+        ol.style.transform = 'none';
+        busy = false;
+      }, 820);
+    }, TICK_MS);
   }
 
   function drawAmbassador(a) {
@@ -163,12 +281,12 @@
     if (!box || !a) return;
     var face = $('g-amb-face');
     face.textContent = initials(a.display_name);
-    if (a.photo_url && /^https:\/\//.test(a.photo_url)) {
+    if (photoOf(a.photo_url)) {
       var img = new Image();
       img.alt = '';
       img.referrerPolicy = 'no-referrer';
       img.onload = function () { face.textContent = ''; face.appendChild(img); };
-      img.src = a.photo_url;
+      img.src = photoOf(a.photo_url);
     }
     $('g-amb-name').textContent = a.display_name;
     var bio = $('g-amb-bio'), more = $('g-amb-more');
@@ -183,13 +301,23 @@
         });
       }
     }
+    // Their own goal, prominent: "$8,640" big, "of $10,000 goal", the bar, then "86%" and "23 supporters".
+    var fn0 = firstName(a.display_name), pct = pctOf(a), own = fn0 + (/s$/i.test(fn0) ? "'" : "'s");
+    face.style.setProperty('--av', tint(a.display_name));
     $('g-amb-raised').textContent = usd(a.raised_cents);
-    $('g-amb-of').textContent = a.goal_cents ? 'raised of ' + usd(a.goal_cents) + ' goal' : 'raised so far';
-    $('g-amb-gifts').textContent = a.gifts === 1 ? '1 gift through this page' : a.gifts + ' gifts through this page';
-    if (a.goal_cents) setBar($('g-amb-bar'), a.raised_cents * 100 / a.goal_cents); else $('g-amb-bar').hidden = true;
+    $('g-amb-of').textContent = a.goal_cents ? 'of ' + usd(a.goal_cents) + ' goal' : 'raised so far';
+    $('g-amb-goal-k').textContent = a.goal_cents ? own + ' goal' : own + ' team';
+    $('g-amb-pct').textContent = a.goal_cents ? pct + '%' : '';
+    $('g-amb-gifts').textContent = supporters(a.gifts);
+    var bar = $('g-amb-bar');
+    if (a.goal_cents) { bar.setAttribute('aria-label', usd(a.raised_cents) + ' of ' + usd(a.goal_cents) + ', ' + pct + '%'); setBar(bar, a.raised_cents * 100 / a.goal_cents); } else bar.hidden = true;
     box.hidden = false;
     var fn = firstName(a.display_name);
     $('g-hero-give').textContent = 'Give with ' + fn;
+    $('g-amb-give').textContent = 'Give with ' + fn;
+    // On an ambassador's page their gifts come right after their card, then the campaign.
+    var recent = $('g-recent');
+    if (recent && box.parentNode && box.nextSibling !== recent) box.parentNode.insertBefore(recent, box.nextSibling);
     $('g-sticky-title').textContent = 'Give with ' + fn;
     $('g-sticky-sub').textContent = 'Before December 31. Tax-deductible.';
     doc.title = 'Give with ' + a.display_name + ' | JDF Public Safety';
@@ -216,6 +344,8 @@
       var f = c && c.ok && c.founders;
       if (!f || typeof f.open !== 'number') return;
       $('g-seats').textContent = f.open > 0 ? f.open + ' of ' + (f.total || 18) + ' seats are still open.' : 'Every seat is taken. Thank you, founders.';
+      var ls = $('g-ledger-seats');
+      if (ls && typeof f.taken === 'number') ls.textContent = f.open > 0 ? f.taken + ' of ' + (f.total || 18) + ' seats taken' : 'All ' + (f.total || 18) + ' seats are taken';
     }).catch(function () {});
   }
 
@@ -252,7 +382,7 @@
   (function sticky() {
     var bar = $('g-sticky');
     if (!bar || !('IntersectionObserver' in window)) return;
-    var watched = [$('g-hero-cta'), $('g-final')].filter(Boolean);
+    var watched = [$('g-hero-cta'), $('g-final'), $('g-amb-give')].filter(Boolean);
     var seen = new Set();
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) { if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target); });

@@ -11,7 +11,7 @@
  * to cover) whose paid_at is inside the campaign window, plus the offline amount staff enter. Nothing is seeded.
  *
  * What is public: the campaign's goal, dates, total, gift and donor counts, and for APPROVED ambassadors only their
- * slug, display name, bio (unless staff hid it), photo link, goal, total and gift count. The "Recent gifts" list shows
+ * slug, display name, bio (unless staff hid it; the card only), photo link (https only), own goal, total and gift count. The "Recent gifts" list shows
  * each gift's amount and time with "First L." only for a donor who did not choose anonymous, else "Anonymous".
  * Never an email address, a full last name, an account or gift id, an address, a dedication or a staff note.
  */
@@ -25,6 +25,9 @@ const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BIO_MAX = 600;
 const LEADERBOARD_MAX = 10;
+// The public page lists every approved, opted-in ambassador ("Ambassador teams": the top ten, then "See all"). A ceiling
+// keeps one answer small whatever happens; past it the smallest teams are left off.
+const LEADERBOARD_ALL = 300;
 const RECENT_MAX = 10;        // the "Recent gifts" list on the year-end page and on each ambassador's page
 const SUPPORT_EMAIL = 'info@lajdf.com';
 // D1: campaign emails are signed by this role, never by a real person.
@@ -109,21 +112,30 @@ function summarize(c, donations) {
 
 const statsOf = (sum, id) => (sum && sum.by[id]) || { raised_cents: 0, gifts: 0, last_gift_at: null };
 
-/** The public leaderboard: approved ambassadors who agreed to be listed, most raised first. */
+/** A photo link the public page may show: https only (photoOk), else null. */
+const publicPhoto = (u) => (u && photoOk(u) ? String(u) : null);
+/** An ambassador's own goal, whole cents above zero, else null. */
+const publicGoal = (g) => { const n = Math.round(Number(g) || 0); return n > 0 ? n : null; };
+
+/**
+ * The public leaderboard ("Ambassador teams"): approved ambassadors who agreed to be listed, most raised first. Each row:
+ * { rank, slug, display_name, photo_url (https or null), goal_cents (their own goal or null), raised_cents, gifts }.
+ * Never an email, an account id or a staff note.
+ */
 function leaderboard(ambassadors, sum, max) {
   return (ambassadors || [])
     .filter((a) => a.status === 'approved' && a.show_on_leaderboard !== false)
-    .map((a) => { const s = statsOf(sum, a.id); return { slug: a.slug, display_name: a.display_name, raised_cents: s.raised_cents, gifts: s.gifts, _at: a.approved_at || a.created_at || '' }; })
+    .map((a) => { const s = statsOf(sum, a.id); return { slug: a.slug, display_name: a.display_name, photo_url: publicPhoto(a.photo_url), goal_cents: publicGoal(a.goal_cents), raised_cents: s.raised_cents, gifts: s.gifts, _at: a.approved_at || a.created_at || '' }; })
     .sort((x, y) => (y.raised_cents - x.raised_cents) || (y.gifts - x.gifts) || (x._at < y._at ? -1 : x._at > y._at ? 1 : 0) || x.display_name.localeCompare(y.display_name))
     .slice(0, max || LEADERBOARD_MAX)
-    .map((r, i) => ({ rank: i + 1, slug: r.slug, display_name: r.display_name, raised_cents: r.raised_cents, gifts: r.gifts }));
+    .map((r, i) => ({ rank: i + 1, slug: r.slug, display_name: r.display_name, photo_url: r.photo_url, goal_cents: r.goal_cents, raised_cents: r.raised_cents, gifts: r.gifts }));
 }
 
 /** An approved ambassador's public card. null for anyone not approved. */
 function publicCard(a, sum) {
   if (!a || a.status !== 'approved') return null;
   const s = statsOf(sum, a.id);
-  return { slug: a.slug, display_name: a.display_name, bio: a.bio_hidden ? '' : (a.bio || ''), photo_url: a.photo_url || null, goal_cents: a.goal_cents || null, raised_cents: s.raised_cents, gifts: s.gifts };
+  return { slug: a.slug, display_name: a.display_name, bio: a.bio_hidden ? '' : (a.bio || ''), photo_url: publicPhoto(a.photo_url), goal_cents: publicGoal(a.goal_cents), raised_cents: s.raised_cents, gifts: s.gifts };
 }
 
 function campaignView(c, sum, now) {
@@ -184,14 +196,18 @@ async function ambassadorBySlug(db, slug) {
 /* ------------------------------------------------------------------ recent gifts (lane campaign2) */
 /**
  * The newest gifts for the "Recent gifts" list: completed, never refunded (not even in part), paid inside the campaign
- * window, newest first. `ambassadorId` limits it to gifts made through that ambassador's link. Offline amounts are
- * not gifts and are never listed.
+ * window, newest first, ONE row per donor (their most recent gift), so someone who gave several times shows once.
+ * `ambassadorId` limits it to gifts made through that ambassador's link. Offline amounts are not gifts and are never listed.
  */
+// A donor is the same person by donor record OR by email address (either match counts), so repeat gifts collapse.
+const donorKeys = (d) => [d.donor_id ? 'd:' + d.donor_id : '', d.donor_email ? 'e:' + String(d.donor_email).trim().toLowerCase() : ''].filter(Boolean).concat(d.donor_id || d.donor_email ? [] : ['g:' + d.id]);
 function pickRecent(c, donations, ambassadorId, max) {
+  const seen = new Set();
   return (donations || [])
     .filter((d) => String(d.status || '').toLowerCase() === 'completed' && !(Number(d.refunded_cents) > 0) && netCents(d) > 0 && inWindow(d, c) &&
       (!ambassadorId || d.ambassador_id === ambassadorId))
     .sort((x, y) => (x.paid_at < y.paid_at ? 1 : x.paid_at > y.paid_at ? -1 : String(x.id) < String(y.id) ? 1 : -1))
+    .filter((d) => { const ks = donorKeys(d); if (ks.some((k) => seen.has(k))) return false; ks.forEach((k) => seen.add(k)); return true; })
     .slice(0, max || RECENT_MAX);
 }
 
@@ -224,14 +240,12 @@ async function donorNames(db, gifts) {
 /**
  * One public line: { name, amount_cents, at }. "Anonymous" unless the donor clearly chose to be named (is_anonymous
  * false) AND a first name is on file. The time is cut to the minute. Nothing else: no id, email, last name, address,
- * dedication or ambassador.
+ * dedication or ambassador. (Brandon, 19 Nov: real names show for every gift whose donor did not tick anonymous; the
+ * earlier cutoff date is gone.)
  */
-// Donors before this moment never saw the line that names appear on the campaign page, so their gifts stay Anonymous.
-const NAMES_SHOWN_FROM = Date.parse('2026-11-20T03:00:00Z');
-
 function publicGift(d, names) {
   const t = new Date(d.paid_at).getTime();
-  const named = t >= NAMES_SHOWN_FROM && d.is_anonymous === false && names && names[d.donor_id];
+  const named = d.is_anonymous === false && names && names[d.donor_id];
   return { name: named || 'Anonymous', amount_cents: netCents(d), at: new Date(t - (t % 60000)).toISOString() };
 }
 
@@ -246,7 +260,7 @@ async function publicState(db, slug, now) {
   const all = pickRecent(c, dons), mine = card ? pickRecent(c, dons, amb.id) : [];
   const names = await donorNames(db, all.concat(mine));
   if (card) card.recent = mine.map((d) => publicGift(d, names));
-  return { ok: true, campaign: campaignView(c, sum, now), leaderboard: leaderboard(ambs.rows, sum), ambassador: card, recent: all.map((d) => publicGift(d, names)) };
+  return { ok: true, campaign: campaignView(c, sum, now), leaderboard: leaderboard(ambs.rows, sum, LEADERBOARD_ALL), ambassador: card, recent: all.map((d) => publicGift(d, names)) };
 }
 
 /* ------------------------------------------------------------------ input */
@@ -630,7 +644,7 @@ function adminActions(h) {
 }
 
 module.exports = {
-  CAMPAIGN, STATUSES, SLUG_RE, UUID, BIO_MAX, LEADERBOARD_MAX, SIGNER, SUPPORT_EMAIL, ATTRIBUTE_WINDOW_MS, Bad,
+  CAMPAIGN, STATUSES, SLUG_RE, UUID, BIO_MAX, LEADERBOARD_MAX, LEADERBOARD_ALL, SIGNER, SUPPORT_EMAIL, ATTRIBUTE_WINDOW_MS, Bad,
   money, netCents, counted, inWindow, summarize, leaderboard, publicCard, campaignView, daysLeft, laToUtc, laDay, longDay,
   loadCampaign, campaignDonations, allAmbassadors, ambassadorBySlug, publicState, RECENT_MAX, pickRecent, publicName, publicGift, donorNames,
   slugify, photoOk, cleanBio, cleanProfile, freeSlug, ownView, memberState, apply, update, attribute, subscriptionAmbassador,

@@ -56,8 +56,9 @@ test('recent gifts: newest first, ten at most, "First L." or Anonymous, amount a
   const r = await get(w, {});
   assert.equal(r.status, 200);
   const list = r.body.recent;
-  assert.equal(list.length, A.RECENT_MAX);
-  assert.deepEqual(list.slice(0, 6).map((x) => x.name), ['Dana C.', 'Anonymous', 'Eli L.', 'Noa', 'Anonymous', 'Miriam G.']);
+  // One row per donor (lane teams, 19 Nov): Eli's eight older gifts and Dana's refunded ones do not repeat them.
+  assert.equal(list.length, 6);
+  assert.deepEqual(list.map((x) => x.name), ['Dana C.', 'Anonymous', 'Eli L.', 'Noa', 'Anonymous', 'Miriam G.']);
   assert.deepEqual(list.slice(0, 6).map((x) => x.amount_cents), [18000, 50000, 35000, 18000, 18000, 18000]);
   assert.equal(list[0].at, hrs(1));
   for (let i = 1; i < list.length; i++) assert.ok(list[i - 1].at >= list[i].at, 'newest first');
@@ -81,7 +82,7 @@ test('recent gifts: an ambassador page lists only the gifts through that link; t
   const w = world();
   const r = await get(w, { a: 'avi-sample' });
   assert.deepEqual(r.body.ambassador.recent.map((x) => x.name), ['Dana C.', 'Noa']);
-  assert.equal(r.body.recent.length, 10);
+  assert.equal(r.body.recent.length, 6);
   w.db.tables.ambassadors[0].status = 'paused';   // the fake copies its seed: change the stored row
   const p = await get(w, { a: 'avi-sample' });
   assert.equal(p.body.ambassador, null, 'no card, and so no list, for a paused ambassador');

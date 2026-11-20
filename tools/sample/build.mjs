@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { buildWorld, WORLD_NOW, FOUNDERS_TAKEN, SAMPLE_TOKENS, INVITE_TOKEN, FUND_LABELS } from './world.mjs';
+import { writeAvatars } from './avatars.mjs';
 import { makeFakeDb, makeSender } from '../../tests/c/fake-db.mjs';
 import { makeDb as makePeopleDb } from '../../tests/g/fake.mjs';
 import { makeFakeStorage } from '../../tests/voices/fake-storage.mjs';
@@ -210,6 +211,7 @@ const accounts = {
   staff: { email: W.staff.email, id: W.staff.id, profile: { id: W.staff.id, email: W.staff.email, full_name: W.staff.full_name, phone: '', status: 'approved', role: 'staff' } },
 };
 fs.mkdirSync(OUT, { recursive: true });
+console.log('avatars (abstract images, no people): ' + JSON.stringify(writeAvatars()));
 const write = (name, obj) => { fs.writeFileSync(path.join(OUT, name), JSON.stringify(obj) + '\n'); return fs.statSync(path.join(OUT, name)).size; };
 const sizes = {
   'public.json': write('public.json', Object.assign({}, meta, { responses: pub })),

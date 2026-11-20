@@ -73,7 +73,7 @@ test('leaderboard: approved and opted in only, most raised first, safe fields on
   const sum = { by: { a1: { raised_cents: 18000, gifts: 1 }, a2: { raised_cents: 900000, gifts: 9 }, a4: { raised_cents: 36000, gifts: 1 }, a5: { raised_cents: 1, gifts: 1 } } };
   const lb = A.leaderboard(ambs, sum);
   assert.deepEqual(lb.map((r) => r.slug), ['micah', 'dana', 'avi']);
-  assert.deepEqual(lb[0], { rank: 1, slug: 'micah', display_name: 'Micah', raised_cents: 36000, gifts: 1 });
+  assert.deepEqual(lb[0], { rank: 1, slug: 'micah', display_name: 'Micah', photo_url: null, goal_cents: null, raised_cents: 36000, gifts: 1 });
   assert.equal(A.publicCard(ambs[2], sum), null, 'a pending ambassador has no public card');
   assert.equal(A.publicCard(ambs[4], sum), null, 'a paused ambassador has no public card');
   assert.deepEqual(Object.keys(A.publicCard(ambs[0], sum)).sort(), ['bio', 'display_name', 'gifts', 'goal_cents', 'photo_url', 'raised_cents', 'slug']);
@@ -139,7 +139,7 @@ test('public read: real totals, the leaderboard and a card, and never an email, 
   assert.equal(r.body.campaign.goal_cents, 25000000);
   assert.equal(r.body.campaign.gifts, 2);
   assert.equal(r.body.campaign.donors, 2);
-  assert.deepEqual(r.body.leaderboard, [{ rank: 1, slug: 'dana-sample', display_name: 'Dana', raised_cents: 18000, gifts: 1 }]);
+  assert.deepEqual(r.body.leaderboard, [{ rank: 1, slug: 'dana-sample', display_name: 'Dana', photo_url: null, goal_cents: 500000, raised_cents: 18000, gifts: 1 }]);
   assert.equal(r.body.ambassador.raised_cents, 18000);
   assert.equal(r.body.ambassador.bio, 'JDF made our block safer.');
   const text = JSON.stringify(r.body);
