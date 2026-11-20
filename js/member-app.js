@@ -489,6 +489,16 @@
           if (b.photo_url && !/^https:\/\//.test(b.photo_url)) return 'invalid_fields';
           return '';
         };
+        if (b.action === 'photo_upload') {   // lane voices: a stand-in upload link (nothing is uploaded in the demo)
+          if (!amb) return no(404, 'not_found');
+          if (b.type !== 'image/jpeg' || !(b.size > 0) || b.size > 5 * 1024 * 1024) return P({ status: 422, body: { ok: false, error: 'too_big' } });
+          return ok({ path: 'ambassadors/demo/' + 'a'.repeat(32) + '.jpg', upload_url: 'https://demo.invalid/upload', public_url: 'https://example.org/demo-photo.jpg', max_bytes: 5 * 1024 * 1024 });
+        }
+        if (b.action === 'photo_save') {
+          if (!amb) return no(404, 'not_found');
+          amb.photo_url = 'https://example.org/demo-photo.jpg';
+          return ok({ ambassador: JSON.parse(JSON.stringify(amb)), photo_url: amb.photo_url });
+        }
         if (b.action === 'apply') {
           if (amb && amb.status !== 'pending') return no(409, 'exists');
           var bad = clean(); if (bad) return P({ status: 422, body: { ok: false, error: bad } });
@@ -511,6 +521,74 @@
 
     return { client: client, api: api, rows: rows, regs: regs, sessions: sessions };
   }
+
+  /* ---------------- Ambassador photo upload (lane voices) --------------
+     An "Upload a photo" button beside the photo link field. The picture is redrawn in the browser as a JPEG of at most
+     800 px (which also drops camera data such as GPS), sent straight to file storage on a one-time link from
+     /api/ambassadors (photo_upload), and the server then records its address (photo_save) on the member's OWN page.
+     Needs the member's ambassador page to exist first (apply, then add a photo). */
+  function photoUploader() {
+    var input = $('#a-photo');
+    if (!input || !$('#a-photo-up')) return;
+    var cfg = window.JDF_CONFIG || {};
+    var btn = $('#a-photo-up'), file = $('#a-photo-file'), st = $('#a-photo-s'), prev = $('#a-photo-prev');
+    var say = function (t, bad) { st.textContent = t; st.style.color = bad ? '#b42318' : ''; };
+    st.style.margin = '0'; prev.style.cssText = 'border-radius:8px;object-fit:cover;';
+    var MSG = { too_big: 'That photo is too large.', bad_type: 'Choose a JPG, PNG or WebP photo.', not_found: 'Send your application first, then add a photo here.', rejected: 'This page cannot take a photo.',
+      upload_missing: 'The upload did not finish. Try again.', not_signed_in: 'Please sign in again.', email_not_confirmed: 'Confirm your email address first.' };
+    function token() {
+      if (DEMO) return Promise.resolve('demo');
+      var c = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+      return c.auth.getSession().then(function (r) { return r.data && r.data.session ? r.data.session.access_token : ''; });
+    }
+    function call(tok, payload) {
+      return fetch('/api/ambassadors', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(payload) })
+        .then(function (r) { return r.json().catch(function () { return {}; }); });
+    }
+    function shrink(f) {
+      return new Promise(function (resolve, reject) {
+        var url = URL.createObjectURL(f), img = new Image();
+        img.onload = function () {
+          var sc = Math.min(1, 800 / Math.max(img.naturalWidth, img.naturalHeight, 1)), c = doc.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.naturalWidth * sc)); c.height = Math.max(1, Math.round(img.naturalHeight * sc));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          c.toBlob(function (b) { b ? resolve(b) : reject(new Error('decode')); }, 'image/jpeg', 0.85);
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('decode')); };
+        img.src = url;
+      });
+    }
+    btn.addEventListener('click', function () {
+      if (!state.ambassador) return say(MSG.not_found, true);
+      file.click();
+    });
+    file.addEventListener('change', function () {
+      var f = file.files && file.files[0];
+      file.value = '';
+      if (!f) return;
+      btn.disabled = true; say('Preparing your photo…');
+      var tok;
+      shrink(f).then(function (blob) {
+        if (blob.size > 5 * 1024 * 1024) throw new Error('too_big');
+        return token().then(function (t) { tok = t; return call(t, { action: 'photo_upload', type: 'image/jpeg', size: blob.size }); }).then(function (j) {
+          if (!j.ok) throw new Error(j.error || 'failed');
+          say('Uploading…');
+          if (DEMO) return j;
+          var fd = new FormData(); fd.append('cacheControl', '3600'); fd.append('', blob, 'photo.jpg');
+          return fetch(j.upload_url, { method: 'PUT', body: fd, headers: { 'x-upsert': 'false', apikey: cfg.SUPABASE_ANON_KEY || '' } }).then(function (r) { if (!r.ok) throw new Error('failed'); return j; });
+        }).then(function (j) { return call(tok, { action: 'photo_save', path: j.path }); });
+      }).then(function (j) {
+        if (!j.ok) throw new Error(j.error || 'failed');
+        input.value = j.photo_url;
+        prev.src = j.photo_url; prev.hidden = false;
+        if (j.ambassador) { state.ambassador = j.ambassador; }
+        say('Photo saved. It shows on your page.');
+      }).catch(function (e) { say(MSG[e && e.message] || 'The photo could not be uploaded. Try again, or paste a link instead.', true); })
+        .then(function () { btn.disabled = false; });
+    });
+  }
+  photoUploader();
 
   window.JDF_APP = { enter: enter, update: update, route: route, demo: DEMO, _demoAllowed: demoAllowed, _fake: makeFake };
 })();

@@ -1,0 +1,36 @@
+/* ============================================================
+   JDF PUBLIC SAFETY: Community voices (js/voices.js)
+   Standalone and self-contained (works on give.html and index.html). Classes are prefixed v-.
+   Phones first: one swipeable row of cards; on a wide screen the row simply has room to breathe.
+   The mount element is empty and has no height until there is something to show.
+   ============================================================ */
+.v-voices:empty { display: none; }
+.v-voices { --v-ink: #0b1329; --v-text: #1e293b; --v-mute: #4b5568; --v-line: #dfe3ec; --v-soft: #f4f6fa; --v-gold: #e59a0e;
+  padding: clamp(36px, 6vw, 72px) clamp(18px, 5vw, 64px); background: #fff; color: var(--v-text); font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+.v-voices *, .v-voices *::before, .v-voices *::after { box-sizing: border-box; }
+.v-in { max-width: 1180px; margin: 0 auto; }
+.v-h { margin: 0 0 6px; font: 800 clamp(1.5rem, 4.6vw, 2.1rem)/1.15 'Outfit', 'Inter', system-ui, sans-serif; color: var(--v-ink); letter-spacing: -.01em; }
+.v-sub { margin: 0 0 18px; color: var(--v-mute); font-size: .98rem; line-height: 1.5; }
+
+.v-row { display: flex; gap: 14px; margin: 0 calc(-1 * clamp(18px, 5vw, 64px)); padding: 4px clamp(18px, 5vw, 64px) 14px; list-style: none;
+  overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.v-card { flex: 0 0 min(78vw, 300px); scroll-snap-align: start; margin: 0; background: var(--v-soft); border: 1px solid var(--v-line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+.v-quote { padding: 22px 20px; justify-content: space-between; gap: 16px; border-top: 3px solid var(--v-gold); }
+.v-quote blockquote { margin: 0; font: 500 1.05rem/1.5 'Inter', system-ui, sans-serif; color: var(--v-ink); }
+.v-quote blockquote::before { content: "\201C"; }
+.v-quote blockquote::after { content: "\201D"; }
+
+.v-media { position: relative; aspect-ratio: 9 / 14; background: var(--v-ink); }
+.v-media video, .v-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border: 0; }
+.v-play { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; }
+.v-play:focus-visible { outline: 3px solid var(--v-gold); outline-offset: -3px; }
+.v-play i { width: 64px; height: 64px; border-radius: 50%; background: rgba(255, 255, 255, .94); box-shadow: 0 6px 22px rgba(0, 0, 0, .35); position: relative; transition: transform .18s ease; }
+.v-play i::after { content: ""; position: absolute; left: 25px; top: 19px; border-style: solid; border-width: 13px 0 13px 21px; border-color: transparent transparent transparent var(--v-ink); }
+.v-play:hover i { transform: scale(1.06); }
+.v-plain { background: linear-gradient(160deg, #12307a, #0b1329); }
+.v-who { padding: 12px 16px 14px; margin: 0; font: 600 .95rem/1.35 'Inter', system-ui, sans-serif; color: var(--v-ink); }
+.v-who span { display: block; font-weight: 500; font-size: .86rem; color: var(--v-mute); margin-top: 2px; }
+.v-quote .v-who { padding: 0; }
+
+@media (min-width: 900px) { .v-card { flex-basis: 280px; } }
+@media (prefers-reduced-motion: reduce) { .v-play i { transition: none; } .v-row { scroll-behavior: auto; } }

@@ -317,7 +317,8 @@
           <div class="m-field"><label for="a-bio">Why you support JDF</label><textarea id="a-bio" name="bio" rows="5" maxlength="600" class="m-input"></textarea><small><span id="a-bio-count">0</span> of 600 characters. How has JDF made your community safer?</small></div>
           <div class="m-two">
             <div class="m-field"><label for="a-goal">Your goal in dollars (optional)</label><input id="a-goal" name="goal_dollars" type="number" min="10" max="1000000" step="1" inputmode="numeric" placeholder="1800"></div>
-            <div class="m-field"><label for="a-photo">Photo link (optional)</label><input id="a-photo" name="photo_url" type="url" inputmode="url" placeholder="https://" maxlength="500"><small>A link to a photo of you, starting with https://. Leave it empty to show your initials.</small></div>
+            <div class="m-field"><label for="a-photo">Photo link (optional)</label><input id="a-photo" name="photo_url" type="url" inputmode="url" placeholder="https://" maxlength="500"><small>A link to a photo of you, starting with https://. Leave it empty to show your initials.</small>
+              <div class="a-photo-up" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;"><button type="button" class="m-btn small ghost" id="a-photo-up">Upload photo</button><img id="a-photo-prev" alt="" width="44" height="44" hidden><span class="m-note" id="a-photo-s" role="status" aria-live="polite"></span><input type="file" id="a-photo-file" accept="image/*" hidden></div></div>
           </div>
           <label class="m-check"><input type="checkbox" id="a-board" name="show_on_leaderboard" checked><b>Show me on the public leaderboard</b><span>Your display name, amount raised and number of gifts.</span></label>
           <button type="submit" class="m-btn" id="a-submit">Send my application</button>
