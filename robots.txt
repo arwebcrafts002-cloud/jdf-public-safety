@@ -4,5 +4,6 @@ Disallow: /account
 Disallow: /trainings
 Disallow: /admin
 Disallow: /api/
+Disallow: /sample
 
 Sitemap: https://www.lajdf.com/sitemap.xml

@@ -67,7 +67,7 @@ has('contact.html', /Secure and confidential/, 'contact: secure');
 has('index.html', /Every alternative covers a piece/, 'home: alternatives (moved from the removed op-models page)');
 has('advisory-board.html', /our advisory board/i, 'advisory-board: content restored');
 // Lane P: shared public header and footer. Same on every public page; checks the new shell.
-const ALL = fs.readdirSync('.').filter(f => f.endsWith('.html') && !/^admin/.test(f) && !['account.html', 'trainings.html', 'give.html', 'flyer.html', 'ambassador-join.html'].includes(f)); // give.html (19 Nov) is a standalone page with its own minimal header and footer
+const ALL = fs.readdirSync('.').filter(f => f.endsWith('.html') && !/^admin/.test(f) && !['account.html', 'trainings.html', 'give.html', 'flyer.html', 'ambassador-join.html', 'sample.html'].includes(f)); // sample.html (lane sample) is the sample-mode hub, no site shell; give.html (19 Nov) is a standalone page with its own minimal header and footer
 const grab = (h, a, z) => h.slice(h.indexOf(a), h.indexOf(z) + z.length).replace(/\s+/g, ' ').replace(/(href|src)="\.?\//g, '$1="');
 const ref = fs.readFileSync('index.html', 'utf8');
 const refHeader = grab(ref, '<a class="skip-link"', '</header>'), refFooter = grab(ref, '<footer class="site-footer">', '</footer>');
