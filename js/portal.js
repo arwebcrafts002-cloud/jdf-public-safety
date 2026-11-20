@@ -45,6 +45,7 @@
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])email=[^&#]*&?/, '$1').replace(/[?&]$/, '') + (prefill.signup ? '#signup' : location.hash.replace(/\?.*$/, ''))); } catch (e) { /* old browser */ }
   }
   var db = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+  app.api = function (path, body) { return api(path, body); };   // lane match2: js/member-app.js calls our own /api with the current token
 
   // Classes meet in Los Angeles: show their times in Los Angeles time wherever the member is.
   var TZ = 'America/Los_Angeles';

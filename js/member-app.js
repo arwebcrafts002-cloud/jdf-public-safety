@@ -36,6 +36,16 @@
     return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(String(host || '')) && /[?&]demo=1(&|$)/.test(String(search || ''));
   }
   var DEMO = demoAllowed(location.hostname, location.search);
+
+  /* Lane match2: the confirmation link from "Gave with another email?" is account?link_email=<token>. Take the token
+     out of the address bar at once (it stays in this tab's session storage so it survives signing in). */
+  var LINK_KEY = 'jdf_link_email';
+  (function () {
+    var m = /[?&]link_email=([0-9a-f]{64})(&|$)/i.exec(location.search);
+    if (!m) return;
+    try { sessionStorage.setItem(LINK_KEY, m[1].toLowerCase()); } catch (e) { /* private mode: the link then only works while signed in */ window.JDF_LINK_TOKEN = m[1].toLowerCase(); }
+    try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])link_email=[0-9a-f]+&?/i, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) { /* old browser */ }
+  })();
   if (DEMO) installDemo();
 
   var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -79,7 +89,8 @@
     entered = true;
     state.email = (info && info.email) || '';
     body.classList.add('is-member');
-    var go = goParam(), r = hashRoute() || go || 'home';
+    var linkTok = linkToken();
+    var go = goParam(), r = linkTok ? 'giving' : (hashRoute() || go || 'home');
     // Tidy the URL. Drop ?go= (set by trainings.html after an email link) and show the section in the hash.
     var search = location.search.replace(/([?&])go=[a-z]+&?/, '$1').replace(/[?&]$/, '');
     try { history.replaceState(null, '', location.pathname + search + '#' + r); } catch (e) { /* file:// or old browser */ }
@@ -87,6 +98,7 @@
     var demo = $('#m-demo');
     if (demo && DEMO) demo.hidden = false;
     render();
+    linkEmail(linkTok);
   }
 
   /** portal.js reports what it loaded: 'profile', 'classes', 'giving', 'campaign' or 'ambassador'. */
@@ -179,6 +191,63 @@
     if (d.founder_number) rows.push(['Founders Club', 'Seat No. ' + d.founder_number + ' of 18']);
     el.innerHTML = '<span class="m-figure">' + esc(usd(d.year_total_cents)) + '</span><span class="m-figure-label">Given in ' + esc(d.this_year || new Date().getFullYear()) + '</span>' +
       '<dl>' + rows.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl>';
+  }
+
+  /* ---------------- Gave with another email? Link it (lane match2) ----------------
+     A card at the bottom of My giving. The member types another address; the server (api/donor-giving.js,
+     link_email_request) emails a single-use link to THAT address and says nothing about whether it has gifts. Opening
+     the link while signed in as the same member (link_email_confirm) joins that address to this account. This only
+     draws what the server answers. */
+  function linkToken() {
+    var t = window.JDF_LINK_TOKEN || '';
+    try { t = sessionStorage.getItem(LINK_KEY) || t; } catch (e) { /* private mode */ }
+    return /^[0-9a-f]{64}$/.test(t) ? t : '';
+  }
+  function linkText(j) {
+    var e = j && j.error;
+    return e === 'bad_email' ? 'That does not look like an email address.'
+      : e === 'same_email' ? 'That is already the email address on this account.'
+      : e === 'rate_limited' ? 'You have asked a few times already. Please try again in an hour.'
+      : e === 'email_not_confirmed' ? 'Confirm the email address on this account first, then you can link another.'
+      : e === 'not_signed_in' ? 'Please sign in again.'
+      : e === 'bad_token' ? 'This link is not valid. Ask for a new one below.'
+      : e === 'wrong_member' ? 'This link was requested from a different account. Sign in with the account that asked for it, or ask for a new link from this one.'
+      : e === 'link_used' ? 'This link was already used. If the gifts are not showing, write to info@lajdf.com.'
+      : e === 'link_expired' ? 'This link expired (they last 24 hours). Ask for a new one below.'
+      : 'That did not work. Please try again, or write to info@lajdf.com.';
+  }
+  function linkEmail(token) {
+    var card = $('#g-link'), form = $('#g-link-form');
+    if (!card || !form) return;
+    if (!form.getAttribute('data-wired')) {
+      form.setAttribute('data-wired', '1');
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var inp = $('#g-link-email'), msg = $('#g-link-msg'), btn = form.querySelector('button[type=submit]');
+        var v = String(inp.value || '').trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { msg.className = 'p-msg bad'; msg.textContent = linkText({ error: 'bad_email' }); return; }
+        btn.disabled = true; msg.className = 'p-msg'; msg.textContent = 'Sending...';
+        window.JDF_APP.api('/api/donor-giving', { action: 'link_email_request', email: v }).then(function (j) {
+          btn.disabled = false;
+          if (j.ok) { inp.value = ''; msg.className = 'p-msg ok'; msg.textContent = 'We sent a confirmation link to that address. Open it from that inbox to finish. Nothing is linked until you do.'; }
+          else { msg.className = 'p-msg bad'; msg.textContent = linkText(j); }
+        });
+      });
+    }
+    if (!token) return;
+    var out = $('#g-link-msg');
+    try { sessionStorage.removeItem(LINK_KEY); } catch (e) { /* private mode */ }
+    window.JDF_LINK_TOKEN = '';
+    out.className = 'p-msg'; out.textContent = 'Linking that email address...';
+    var call = window.JDF_APP.api ? window.JDF_APP.api('/api/donor-giving', { action: 'link_email_confirm', token: token }) : Promise.resolve({ ok: false });
+    call.then(function (j) {
+      if (j.ok) {
+        out.className = 'p-msg ok';
+        out.innerHTML = 'Linked. Gifts given with ' + esc(j.email) + ' now count here. <button type="button" class="m-text-link">Show my updated giving</button>';
+        var b = out.querySelector('button'); if (b) b.addEventListener('click', function () { location.reload(); });
+      } else { out.className = 'p-msg bad'; out.textContent = linkText(j); }
+      var c = $('#g-link'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'center' });
+    });
   }
 
   /* ---------------- demo data -------------------------------- */
@@ -323,6 +392,7 @@
     });
     var subs = pending ? [] : [{ id: 'demo-sub-1', amount_cents: 3600, status: 'ACTIVE', fund: 'general', fund_label: funds.general, created_at: iso(laAt(-282, 9, 0)), canceled_at: null, active: true, paused: false }];
     var prefs = { newsletter: !pending, alerts: false };
+    var linkAsks = 0;
     var cards = [{ id: 'ccof:demo-visa', brand: 'Visa', last4: '4242', exp_month: 12, exp_year: 2028, expired: false }];   // the monthly gift's card (sample)
     var nextBill = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(laAt(18, 9, 0)));
     // Lane campaign: the member's ambassador page in the demo. &amb=none|pending|approved|paused.
@@ -361,6 +431,13 @@
           var list = giftViews.filter(function (x) { return x.year === Number(b.year); });
           return ok({ year: b.year, html: page('Giving statement ' + b.year, [profile.full_name + ', ' + list.length + ' gifts, ' + usd(list.reduce(function (s, x) { return s + x.net_cents; }, 0)) + ' in total.']) });
         }
+        if (b.action === 'link_email_request') {   // lane match2: the same answer for every address; three an hour
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(b.email || ''))) return no(400, 'bad_email');
+          if (String(b.email).toLowerCase() === user.email.toLowerCase()) return no(400, 'same_email');
+          linkAsks++;
+          return linkAsks > 3 ? no(429, 'rate_limited') : ok({ sent: true });
+        }
+        if (b.action === 'link_email_confirm') return /^[0-9a-f]{64}$/.test(String(b.token || '')) ? ok({ linked: true, how: 'added', email: 'other@example.org' }) : no(400, 'bad_token');
         return no(400, 'unknown_action');
       }
       if (url.indexOf('/api/donor-subscription') === 0) {

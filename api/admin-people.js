@@ -297,7 +297,12 @@ async function get(ctx, b) {
   const emails = await addressesOf(ctx, key);
   const list_ = inList(emails);
   const emailOr = (col) => '&or=' + encodeURIComponent('(' + emails.map((e) => col + '.ilike.' + inList([e]).slice(1, -1)).join(',') + ')');
-  const donors = (await ctx.db.rest('donors?select=id,email,first_name,last_name,phone,sms_consent,created_at' + emailOr('email'))).filter((d) => emails.includes(lower(d.email)));
+  // alternate_emails comes from db/dedupe.sql (lane match2 shows it on the profile); read without it until that is applied.
+  const donorCols = 'id,email,first_name,last_name,phone,sms_consent,created_at';
+  const donors = (await ctx.db.rest('donors?select=' + donorCols + ',alternate_emails' + emailOr('email')).catch((e) => {
+    if (e && (e.code === '42703' || e.code === 'PGRST204')) return ctx.db.rest('donors?select=' + donorCols + emailOr('email'));
+    throw e;
+  })).filter((d) => emails.includes(lower(d.email)));
   const donorIds = donors.map((d) => d.id);
   // Gifts and subscriptions belong to a person by the email on the row or by the donor row with that email.
   const byPerson = DG.personFilter(emails, donorIds);
@@ -331,7 +336,7 @@ async function get(ctx, b) {
     messages: msgs.map((m) => ({ id: m.id, at: m.created_at, name: m.name, email: m.email, source: (m.payload && m.payload.source) || 'contact', topic: (m.payload && m.payload.topic) || '', message: m.message || (m.payload && m.payload.message) || '' })),
     concerns,
     newsletter: subscribers,
-    donors: donors.map((d) => ({ email: d.email, name: [d.first_name, d.last_name].filter(Boolean).join(' '), phone: d.phone, sms_consent: !!d.sms_consent })),
+    donors: donors.map((d) => ({ id: d.id, email: d.email, name: [d.first_name, d.last_name].filter(Boolean).join(' '), phone: d.phone, sms_consent: !!d.sms_consent, alternate_emails: (d.alternate_emails || []).map(lower) })),
   };
 }
 
@@ -783,6 +788,25 @@ async function peopleMergeCertain(ctx, b) {
   return { merged, failed, more: merged >= MERGE_CERTAIN_MAX };
 }
 
+/* ------------------------------------------------------------------ Lane match2: alternate emails on a profile
+ *   people.alternate_remove  { donor, email }  take one address out of a donor's alternate_emails (db/dedupe.sql). The
+ *                            address then no longer matches that donor for a NEW gift; gifts already moved stay where
+ *                            they are, and a CRM join of the two addresses is separate ("Separate again"). Audited.
+ */
+async function alternateRemove(ctx, b) {
+  const id = String(b.donor == null ? '' : b.donor).trim();
+  if (!UUID_RE.test(id)) throw new Refuse(400, 'bad_id');
+  const email = normEmail(b.email);
+  if (!email) throw new Refuse(400, 'bad_email');
+  const d = (await ctx.db.rest('donors?select=id,email,alternate_emails&id=eq.' + id + '&limit=1'))[0];
+  if (!d) throw new Refuse(404, 'not_found');
+  const alts = (d.alternate_emails || []).map(lower);
+  if (!alts.includes(email)) throw new Refuse(404, 'not_an_alternate');
+  await ctx.db.rest('donors?id=eq.' + id, { method: 'PATCH', prefer: 'return=minimal', body: { alternate_emails: alts.filter((x) => x !== email) } });
+  await audit(ctx, 'people.alternate_remove', id, { donor_id: id, donor_email: d.email, removed: email });
+  return { removed: email, alternate_emails: alts.filter((x) => x !== email) };
+}
+
 const ACTIONS = {
   list, get, emails: emailsList, 'email.get': emailGet, 'tag.add': tagAdd, 'tag.remove': tagRemove, 'tags.bulk': tagsBulk, 'tags.list': tagsList, 'note.save': noteSave, merge, unmerge,
   'reveal.get': revealGet, 'reveal.set': revealSet,
@@ -791,6 +815,7 @@ ACTIONS['duplicates.list'] = duplicatesList;   // lane AE
 ACTIONS['people.duplicates'] = peopleDuplicates;   // lane dedupe
 ACTIONS['people.merge'] = peopleMerge;
 ACTIONS['people.merge_certain'] = peopleMergeCertain;
+ACTIONS['people.alternate_remove'] = alternateRemove;   // lane match2
 
 async function handler(req, res, opts) {
   res.setHeader('Cache-Control', 'no-store');

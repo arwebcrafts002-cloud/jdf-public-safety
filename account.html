@@ -250,6 +250,19 @@
           <iframe id="g-frame" class="m-frame" title="Receipt or statement" sandbox="allow-same-origin"></iframe>
         </div>
 
+        <!-- Lane match2: js/member-app.js linkEmail() wires this. The server emails a single-use link to the OTHER address. -->
+        <div class="m-section" id="g-link">
+          <div class="m-section-head"><h2>Gave with another email?</h2></div>
+          <div class="m-card">
+            <p class="m-kicker" style="margin-bottom:16px;">If you gave under a different email address, link it here and those gifts and receipts show up in My giving. We send a confirmation link to that address. It works once and expires in 24 hours.</p>
+            <form id="g-link-form" novalidate>
+              <div class="m-field"><label for="g-link-email">The other email address</label><input id="g-link-email" class="m-input" type="email" autocomplete="off" maxlength="254" required></div>
+              <button type="submit" class="m-btn">Send confirmation link</button>
+            </form>
+            <p id="g-link-msg" class="p-msg" role="status" aria-live="polite"></p>
+          </div>
+        </div>
+
         <p class="m-note">Gifts are matched to the email address on this account, once that address is confirmed. If you gave under a different email address, write to <a href="mailto:info@lajdf.com">info@lajdf.com</a> and we will join the two.</p>
       </section>
 

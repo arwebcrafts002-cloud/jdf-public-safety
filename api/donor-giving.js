@@ -14,6 +14,7 @@
  *   summary    { }          gifts, the year's total, monthly subscriptions, years available, Founders seat
  *   receipt    { id }       { html }: the receipt for one gift, drawn from the same template as the emailed receipt
  *   statement  { year }     { html, totals }: the annual giving statement, from api/_lib/statement.js
+ *   link_email_request { email }   emails a single-use link to ANOTHER address; link_email_confirm { token } links it (api/_lib/link-email.js)
  *
  * Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY. Templates come from api/_lib/email.js (renderTemplate).
  */
@@ -21,6 +22,7 @@
 const emailLib = require('./_lib/email.js');
 const S = require('./_lib/statement.js');
 const TN = require('./training-notify.js').lib;
+const LE = require('./_lib/link-email.js');
 
 const TZ = 'America/Los_Angeles';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -210,7 +212,9 @@ async function handler(req, res, opts) {
     const action = String(body.action || 'summary');
     const out = action === 'summary' ? await summary(ctx, me)
       : action === 'receipt' ? await receipt(ctx, me, body)
-      : action === 'statement' ? await statement(ctx, me, body) : null;
+      : action === 'statement' ? await statement(ctx, me, body)
+      : action === 'link_email_request' ? await LE.request(ctx, me, body, Refuse)     // lane match2: "Gave with another email?"
+      : action === 'link_email_confirm' ? await LE.confirm(ctx, me, body, Refuse) : null;
     if (!out) return res.status(400).json({ ok: false, error: 'unknown_action' });
     return res.status(200).json(Object.assign({ ok: true }, out));
   } catch (err) {

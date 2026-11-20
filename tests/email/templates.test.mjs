@@ -30,7 +30,7 @@ test('the catalog lists every template file, each with a group, a recipient, a t
 });
 
 test('a "live" email really has a sender in api/, and "template only" really has none', () => {
-  const api = fs.readdirSync(path.join(root, 'api')).filter((f) => f.endsWith('.js')).map((f) => read('api/' + f)).join('\n') + read('api/_lib/email.js') + read('api/_lib/statement.js') + read('api/_lib/merch.js') + read('api/_lib/ambassadors.js');
+  const api = fs.readdirSync(path.join(root, 'api')).filter((f) => f.endsWith('.js')).map((f) => read('api/' + f)).join('\n') + read('api/_lib/email.js') + read('api/_lib/statement.js') + read('api/_lib/merch.js') + read('api/_lib/ambassadors.js') + read('api/_lib/link-email.js');
   for (const c of CATALOG) {
     const named = api.includes("'" + c.id + "'") || (/^monthly-thanks-\d\d$/.test(c.id) && api.includes("'monthly-thanks-'"));
     if (c.status === 'template') assert.ok(!named, c.id + ' is marked template only but api/ names it');

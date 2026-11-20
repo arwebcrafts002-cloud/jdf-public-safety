@@ -802,6 +802,26 @@
    "note": ""
   },
   {
+   "id": "link-email-confirm",
+   "name": "Link another email to a member account",
+   "group": "Members",
+   "to": "The other address the member typed (never the member)",
+   "subject": "Confirm linking this email to a JDF account",
+   "subject_template": "Confirm linking this email to a JDF account",
+   "trigger": "A signed-in member enters another email in My giving under \"Gave with another email?\". Sent to THAT address only; the link works once and expires in 24 hours.",
+   "code": "api/donor-giving.js, link_email_request",
+   "status": "live",
+   "file": "emails/link-email-confirm.html",
+   "marketing": false,
+   "tags": [
+    "confirm_url",
+    "mailing_address",
+    "member_hint"
+   ],
+   "source": "ff88838a1905bb95",
+   "note": "The message says nothing about whether the address has gifts. That is only shown after the link is confirmed."
+  },
+  {
    "id": "ambassador-new-gift",
    "name": "Ambassador: a gift through your link",
    "group": "Members",
