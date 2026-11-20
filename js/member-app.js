@@ -121,6 +121,67 @@
     renderNext(state.classes);
     renderGive(state.giving);
     renderCampaign(state.campaign, state.ambassador);
+    renderAmbTools(state.ambassador);
+  }
+
+  /* Lane flyer: "Show my QR code" and "Print my flyer" under the share buttons on the Ambassador tab (approved only).
+     The QR is drawn offline by js/vendor/qrcode.js (loaded on first use) and can be saved as a PNG from a canvas. */
+  var qrLoad = null;
+  function loadQr() {
+    if (window.JDFQR) return Promise.resolve();
+    if (!qrLoad) qrLoad = new Promise(function (ok, bad) {
+      var s = doc.createElement('script'); s.src = 'js/vendor/qrcode.js?v=1'; s.onload = ok; s.onerror = function () { qrLoad = null; bad(new Error('qr')); };
+      doc.head.appendChild(s);
+    });
+    return qrLoad;
+  }
+  function qrPng(link) {
+    var m = window.JDFQR.matrix(link, 'Q'), n = m.length, quiet = 4, t = n + quiet * 2, px = Math.ceil(1024 / t), c = doc.createElement('canvas');
+    c.width = c.height = t * px;
+    var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#0b1329';
+    for (var r = 0; r < n; r++) for (var k = 0; k < n; k++) if (m[r][k]) x.fillRect((k + quiet) * px, (r + quiet) * px, px, px);
+    return c;
+  }
+  function renderAmbTools(a) {
+    var card = $('.a-linkcard'), box = $('.a-tools');
+    if (!card) return;
+    if (!a || a.status !== 'approved' || !a.link || !a.slug) { if (box) box.hidden = true; return; }
+    if (!box) {
+      box = doc.createElement('div'); box.className = 'a-tools';
+      box.innerHTML = '<div class="a-share" aria-label="QR code and flyer"><button type="button" class="a-sh" data-t="a-qr-btn" aria-expanded="false" aria-controls="a-qr-panel">Show my QR code</button>' +
+        '<a class="a-sh" data-t="a-flyer" target="_blank" rel="noopener">Print my flyer</a></div>' +
+        '<div id="a-qr-panel" data-t="a-qr-panel" hidden style="text-align:center;padding:14px 0 4px"><div data-t="a-qr-img" style="width:min(260px,70vw);margin:0 auto"></div>' +
+        '<p style="margin:10px 0 0;font-size:13.5px">Anyone who scans this opens your page. Great for a screen, a sign or a printed note.</p>' +
+        '<p data-t="a-qr-msg" class="p-msg" role="status" style="margin:6px 0 0"></p>' +
+        '<button type="button" class="a-sh" data-t="a-qr-dl" style="margin:10px auto 0;max-width:240px">Download as PNG</button></div>';
+      card.appendChild(box);
+      $('[data-t="a-qr-btn"]', box).addEventListener('click', function () {
+        var panel = $('[data-t="a-qr-panel"]', box), open = panel.hidden, msg = $('[data-t="a-qr-msg"]', box);
+        panel.hidden = !open; this.setAttribute('aria-expanded', String(open)); this.textContent = open ? 'Hide my QR code' : 'Show my QR code';
+        if (!open) return;
+        msg.textContent = '';
+        loadQr().then(function () {
+          $('[data-t="a-qr-img"]', box).innerHTML = window.JDFQR.svg($('#a-link').value, { level: 'Q', label: 'QR code for your personal link' });
+        }, function () { msg.textContent = 'The QR code could not be drawn. Please reload the page.'; });
+      });
+      $('[data-t="a-qr-dl"]', box).addEventListener('click', function () {
+        var msg = $('[data-t="a-qr-msg"]', box), link = $('#a-link').value, slug = (state.ambassador && state.ambassador.slug) || 'ambassador';
+        loadQr().then(function () {
+          var c = qrPng(link);
+          var save = function (blob) {
+            var u = URL.createObjectURL(blob), l = doc.createElement('a'); l.href = u; l.download = 'jdf-qr-' + slug + '.png';
+            doc.body.appendChild(l); l.click(); l.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+            msg.textContent = 'Saved.';
+          };
+          if (c.toBlob) c.toBlob(function (b) { if (b) save(b); else msg.textContent = 'Could not save the image. Press and hold the QR code to save it.'; }, 'image/png');
+          else msg.textContent = 'Press and hold the QR code to save it.';
+        }, function () { msg.textContent = 'The QR code could not be drawn. Please reload the page.'; });
+      });
+    }
+    box.hidden = false;
+    $('[data-t="a-flyer"]', box).href = 'flyer.html?a=' + encodeURIComponent(a.slug);
+    var img = $('[data-t="a-qr-img"]', box), panel = $('[data-t="a-qr-panel"]', box);
+    if (img && panel && !panel.hidden && window.JDFQR) img.innerHTML = window.JDFQR.svg(a.link, { level: 'Q', label: 'QR code for your personal link' });
   }
 
   /* Lane campaign: the year-end campaign on Home, with the member's own ambassador totals when they have a page. */
