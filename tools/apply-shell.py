@@ -72,7 +72,7 @@ def header(p):
 
         <div class="nav-right">
           <a href="{p}account.html" class="nav-signin">Sign in</a>
-          <a href="{p}donate.html" class="top-cta">Donate</a>
+          <a href="{p}give.html" class="top-cta">Donate</a>
         </div>
 
         <button class="hamburger" type="button" aria-label="Toggle menu" aria-expanded="false" aria-controls="mobile-nav">
@@ -94,7 +94,7 @@ def header(p):
             out.append('      </div>')
     out.append(f'''      <div class="mobile-nav-cta">
         <a href="{p}account.html" class="nav-signin">Sign in or create an account</a>
-        <a href="{p}donate.html" class="top-cta">Donate</a>
+        <a href="{p}give.html" class="top-cta">Donate</a>
       </div>
     </nav>
   </header>
