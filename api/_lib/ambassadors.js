@@ -11,8 +11,9 @@
  * to cover) whose paid_at is inside the campaign window, plus the offline amount staff enter. Nothing is seeded.
  *
  * What is public: the campaign's goal, dates, total, gift and donor counts, and for APPROVED ambassadors only their
- * slug, display name, bio (unless staff hid it), photo link, goal, total and gift count. Never an email address, a
- * donor's name, an account id or a staff note.
+ * slug, display name, bio (unless staff hid it), photo link, goal, total and gift count. The "Recent gifts" list shows
+ * each gift's amount and time with "First L." only for a donor who did not choose anonymous, else "Anonymous".
+ * Never an email address, a full last name, an account or gift id, an address, a dedication or a staff note.
  */
 'use strict';
 
@@ -24,6 +25,7 @@ const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BIO_MAX = 600;
 const LEADERBOARD_MAX = 10;
+const RECENT_MAX = 10;        // the "Recent gifts" list on the year-end page and on each ambassador's page
 const SUPPORT_EMAIL = 'info@lajdf.com';
 // D1: campaign emails are signed by this role, never by a real person.
 const SIGNER = { name: 'Leah Rosen', title: 'Donor Relations Coordinator' };
@@ -142,10 +144,11 @@ async function loadCampaign(db, slug) {
 }
 
 // Fee and ambassador columns come from db/payments.sql and db/ambassadors.sql; read without them if not applied.
+// is_anonymous is in db/schema.sql, so every variant can read it (lane campaign2: the recent gifts list).
 const DON_COLS = [
-  'id,amount_cents,refunded_cents,status,paid_at,donor_id,donor_email,ambassador_id,fee_covered,fee_cents',
-  'id,amount_cents,refunded_cents,status,paid_at,donor_id,donor_email,ambassador_id',
-  'id,amount_cents,refunded_cents,status,paid_at,donor_id,donor_email',
+  'id,amount_cents,refunded_cents,status,paid_at,donor_id,donor_email,is_anonymous,ambassador_id,fee_covered,fee_cents',
+  'id,amount_cents,refunded_cents,status,paid_at,donor_id,donor_email,is_anonymous,ambassador_id',
+  'id,amount_cents,refunded_cents,status,paid_at,donor_id,donor_email,is_anonymous',
 ];
 /** Completed gifts inside the campaign window (optionally one ambassador's), 1000 at a time. */
 async function campaignDonations(db, c, ambassadorId) {
@@ -178,14 +181,69 @@ async function ambassadorBySlug(db, slug) {
   catch (e) { if (tableMissing(e)) return null; throw e; }
 }
 
+/* ------------------------------------------------------------------ recent gifts (lane campaign2) */
+/**
+ * The newest gifts for the "Recent gifts" list: completed, never refunded (not even in part), paid inside the campaign
+ * window, newest first. `ambassadorId` limits it to gifts made through that ambassador's link. Offline amounts are
+ * not gifts and are never listed.
+ */
+function pickRecent(c, donations, ambassadorId, max) {
+  return (donations || [])
+    .filter((d) => String(d.status || '').toLowerCase() === 'completed' && !(Number(d.refunded_cents) > 0) && netCents(d) > 0 && inWindow(d, c) &&
+      (!ambassadorId || d.ambassador_id === ambassadorId))
+    .sort((x, y) => (x.paid_at < y.paid_at ? 1 : x.paid_at > y.paid_at ? -1 : String(x.id) < String(y.id) ? 1 : -1))
+    .slice(0, max || RECENT_MAX);
+}
+
+/** Names as people typed them, made tidy: "dana" or "DANA" -> "Dana". Letters, marks, spaces, apostrophes, dots, hyphens. */
+function tidyName(v) {
+  let s = oneLine(String(v == null ? '' : v).replace(/<[^>]*>/g, ' '), 60).replace(/[^\p{L}\p{M}' .-]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  if (s && (s === s.toUpperCase() || s === s.toLowerCase())) s = s.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, p, ch) => p + ch.toUpperCase());
+  return s;
+}
+/** "First L." from a donor's names, "First" with no last name, '' with no usable first name. Never more of the last name. */
+function publicName(first, last) {
+  const f = (tidyName(first).split(' ')[0] || '').replace(/^[.'-]+|[.'-]+$/g, '').slice(0, 24);
+  if (!f || !/\p{L}/u.test(f)) return '';
+  const l = (tidyName(last).match(/\p{L}/u) || [''])[0];
+  return l ? f + ' ' + l.toUpperCase() + '.' : f;
+}
+
+/** donor id -> "First L." for the non-anonymous gifts given. A failed read leaves every gift Anonymous. Never throws. */
+async function donorNames(db, gifts) {
+  const ids = Array.from(new Set((gifts || []).filter((d) => d.is_anonymous === false && UUID.test(String(d.donor_id || ''))).map((d) => d.donor_id)));
+  const out = {};
+  if (!ids.length) return out;
+  try {
+    const rows = (await db.rest('donors?select=id,first_name,last_name&id=in.(' + ids.join(',') + ')')) || [];
+    rows.forEach((r) => { const n = publicName(r.first_name, r.last_name); if (n) out[r.id] = n; });
+  } catch (e) { /* names are optional: everyone shows as Anonymous */ }
+  return out;
+}
+
+/**
+ * One public line: { name, amount_cents, at }. "Anonymous" unless the donor clearly chose to be named (is_anonymous
+ * false) AND a first name is on file. The time is cut to the minute. Nothing else: no id, email, last name, address,
+ * dedication or ambassador.
+ */
+function publicGift(d, names) {
+  const named = d.is_anonymous === false && names && names[d.donor_id];
+  const t = new Date(d.paid_at).getTime();
+  return { name: named || 'Anonymous', amount_cents: netCents(d), at: new Date(t - (t % 60000)).toISOString() };
+}
+
 /** Everything the year-end page shows. `slug` (optional) adds that ambassador's card when approved. */
 async function publicState(db, slug, now) {
   const c = await loadCampaign(db);
-  if (!c) return { ok: true, campaign: null, leaderboard: [], ambassador: null };
+  if (!c) return { ok: true, campaign: null, leaderboard: [], ambassador: null, recent: [] };
   const [dons, ambs] = await Promise.all([campaignDonations(db, c), allAmbassadors(db)]);
   const sum = summarize(c, dons);
-  const card = slug ? publicCard(ambs.rows.find((a) => a.slug === String(slug).toLowerCase()), sum) : null;
-  return { ok: true, campaign: campaignView(c, sum, now), leaderboard: leaderboard(ambs.rows, sum), ambassador: card };
+  const amb = slug ? ambs.rows.find((a) => a.slug === String(slug).toLowerCase()) : null;
+  const card = amb ? publicCard(amb, sum) : null;
+  const all = pickRecent(c, dons), mine = card ? pickRecent(c, dons, amb.id) : [];
+  const names = await donorNames(db, all.concat(mine));
+  if (card) card.recent = mine.map((d) => publicGift(d, names));
+  return { ok: true, campaign: campaignView(c, sum, now), leaderboard: leaderboard(ambs.rows, sum), ambassador: card, recent: all.map((d) => publicGift(d, names)) };
 }
 
 /* ------------------------------------------------------------------ input */
@@ -566,7 +624,7 @@ function adminActions(h) {
 module.exports = {
   CAMPAIGN, STATUSES, SLUG_RE, UUID, BIO_MAX, LEADERBOARD_MAX, SIGNER, SUPPORT_EMAIL, ATTRIBUTE_WINDOW_MS, Bad,
   money, netCents, counted, inWindow, summarize, leaderboard, publicCard, campaignView, daysLeft, laToUtc, laDay, longDay,
-  loadCampaign, campaignDonations, allAmbassadors, ambassadorBySlug, publicState,
+  loadCampaign, campaignDonations, allAmbassadors, ambassadorBySlug, publicState, RECENT_MAX, pickRecent, publicName, publicGift, donorNames,
   slugify, photoOk, cleanBio, cleanProfile, freeSlug, ownView, memberState, apply, update, attribute, subscriptionAmbassador,
   giftEmailData, notifyGift, staffView, adminActions, isMissing, tableMissing, pageUrl, mine,
 };

@@ -8,15 +8,18 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&display=swap">
-  <link rel="stylesheet" href="css/flyer.css?v=1">
+  <link rel="stylesheet" href="css/flyer.css?v=2">
   <link rel="icon" href="favicon.ico">
 </head>
 <body class="f-page">
   <!-- Printable flyer for the year-end campaign. flyer.html is US Letter; flyer.html?format=square is 1080x1080 for
        WhatsApp status and Instagram; flyer.html?a=<slug> adds the ambassador's name and personal link. js/flyer.js
-       draws the QR code (js/vendor/qrcode.js, offline) and reads the public ambassador card from GET /api/ambassadors. -->
+       draws the QR code (js/vendor/qrcode.js, offline) and reads the public ambassador card from GET /api/ambassadors.
+       On the square page, "Download PNG" redraws the same flyer on a 1080x1080 canvas (not a screenshot). -->
   <div class="f-bar">
     <button type="button" class="f-print" id="f-print">Print or save as PDF</button>
+    <!-- Square only (js/flyer.js shows it): a 1080x1080 PNG drawn on a canvas, for WhatsApp status and Instagram -->
+    <button type="button" class="f-print f-png" id="f-png" hidden disabled>Download PNG</button>
     <p class="f-tip">In the print window, choose "Save as PDF" or your printer, paper size Letter, margins None, and turn on "Background graphics".</p>
   </div>
 
@@ -56,6 +59,6 @@
   </div>
 
   <script src="js/vendor/qrcode.js?v=1"></script>
-  <script src="js/flyer.js?v=1"></script>
+  <script src="js/flyer.js?v=2"></script>
 </body>
 </html>

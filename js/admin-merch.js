@@ -43,25 +43,26 @@
         <label class="f">From<input type="date" name="from" value="${st.from}"></label>
         <label class="f">To<input type="date" name="to" value="${st.to}"></label>
       </form>
-      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Ordered</th><th>Buyer and shipping address</th><th>Items</th><th class="num">Total</th><th>Status</th><th></th></tr></thead><tbody id="mo-rows"></tbody></table></div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Ordered</th><th>Buyer and delivery</th><th>Items</th><th class="num">Total</th><th>Status</th><th></th></tr></thead><tbody id="mo-rows"></tbody></table></div>
       <div id="mo-pager"></div>
       <p class="small muted" style="margin-top:10px;">A merch order is a purchase, not a donation: it is not in the Donations totals and the buyer gets an order confirmation, not a tax receipt. Cancelling an order here does not move money. Refund it in Square, and this list shows it as refunded once Square reports it.</p>`);
 
     var form = $('#mo-filters'), body = $('#mo-rows');
     function params() { var o = {}; ['status', 'q', 'from', 'to'].forEach(function (k) { if (st[k]) o[k] = st[k]; }); return o; }
+    var pickup = function (o) { return o.delivery === 'pickup'; };
     function actions(o) {
-      if (o.status === 'paid') return html`<button type="button" class="btn sm primary" data-act="fulfilled">Mark shipped</button> <button type="button" class="link bad" data-act="ask-cancel">Cancel</button>`;
-      if (o.status === 'fulfilled') return html`<button type="button" class="link" data-act="paid">Undo shipped</button>`;
+      if (o.status === 'paid') return html`<button type="button" class="btn sm primary" data-act="fulfilled">${pickup(o) ? 'Mark picked up' : 'Mark shipped'}</button> <button type="button" class="link bad" data-act="ask-cancel">Cancel</button>`;
+      if (o.status === 'fulfilled') return html`<button type="button" class="link" data-act="paid">${pickup(o) ? 'Undo picked up' : 'Undo shipped'}</button>`;
       if (o.status === 'pending') return html`<button type="button" class="link bad" data-act="ask-cancel">Cancel</button>`;
       return '';
     }
     function row(o) {
-      var l = LABEL[o.status] || [o.status, 'muted'];
+      var l = o.status === 'fulfilled' && pickup(o) ? ['Picked up', 'info'] : LABEL[o.status] || [o.status, 'muted'];
       var owed = o.status === 'cancelled' && o.paid_at && o.refunded_cents < o.total_cents;
       var extra = [o.shipping_cents ? 'shipping ' + u.money(o.shipping_cents) : '', o.tax_cents ? 'tax ' + u.money(o.tax_cents) : ''].filter(Boolean).join(', ');
-      return html`<tr data-id="${o.id}" data-ref="${o.ref}" data-note="${o.notes}">
+      return html`<tr data-id="${o.id}" data-ref="${o.ref}" data-note="${o.notes}"${pickup(o) ? raw(' data-pickup="1"') : ''}>
         <td class="nowrap">${u.when(o.created_at)}<span class="sub">${o.ref}</span></td>
-        <td class="who-cell">${u.personLink(o.email, o.buyer_name || o.email)}<span class="sub">${o.email}${o.phone ? ' · ' + o.phone : ''}</span><span class="sub">${o.ship_to}</span>${o.notes ? html`<span class="sub">Note: ${o.notes}</span>` : ''}</td>
+        <td class="who-cell">${u.personLink(o.email, o.buyer_name || o.email)}<span class="sub">${o.email}${o.phone ? ' · ' + o.phone : ''}</span>${pickup(o) ? html`<span class="sub"><b>Pick up (free)</b>: email the buyer when it is ready</span>` : html`<span class="sub">Ship: ${o.ship_to}</span>`}${o.notes ? html`<span class="sub">Note: ${o.notes}</span>` : ''}</td>
         <td>${o.items.map(function (i) { return html`<div>${i.qty} &times; ${i.name}${i.size ? html` <b>${i.size}</b>` : ''}</div>`; })}</td>
         <td class="num"><b>${u.money(o.total_cents)}</b>${extra ? html`<span class="sub">incl. ${extra}</span>` : ''}${o.refunded_cents ? html`<span class="sub">refunded ${u.money(o.refunded_cents)}</span>` : ''}</td>
         <td>${u.pill(l[0], l[1])}${o.status === 'fulfilled' && o.fulfilled_at ? html`<span class="sub">${u.shortDay(o.fulfilled_at)}</span>` : ''}${owed ? html`<span class="sub" style="color:var(--bad)">Refund ${u.money(o.total_cents - o.refunded_cents)} in Square</span>` : ''}${o.status === 'pending' ? html`<span class="sub">payment not confirmed</span>` : ''}</td>
@@ -91,7 +92,7 @@
       btn.disabled = true;
       S.call('merch.set_status', { id: tr.getAttribute('data-id'), status: to }).then(function (r) {
         if (to === 'cancelled' && r.refund_needed) S.toast('Order ' + ref + ' is cancelled. The buyer has NOT been refunded yet: refund ' + u.money(r.refund_cents) + ' in Square now.', true);
-        else S.toast(to === 'fulfilled' ? 'Order ' + ref + ' marked shipped.' : to === 'paid' ? 'Order ' + ref + ' is back to paid, not shipped.' : 'Order ' + ref + ' is cancelled.');
+        else S.toast(to === 'fulfilled' ? 'Order ' + ref + (tr.getAttribute('data-pickup') ? ' marked picked up.' : ' marked shipped.') : to === 'paid' ? 'Order ' + ref + ' is back to paid, not handed over yet.' : 'Order ' + ref + ' is cancelled.');
         load();
       }, function (e) { S.toast(errText(e), true); btn.disabled = false; load(); });
     }
@@ -130,7 +131,7 @@
       <section class="panel"><h2>Sales tax and shipping</h2><div class="panel-b">
         <form id="mi-settings" class="inline" autocomplete="off" style="align-items:flex-end;margin-top:0;">
           <label class="f">Sales tax, percent<input type="number" name="tax" min="0" max="20" step="0.01" inputmode="decimal" style="width:120px" required></label>
-          <label class="f">Flat shipping per order, dollars<input type="number" name="ship" min="0" max="100" step="0.01" inputmode="decimal" style="width:150px" required></label>
+          <label class="f">Flat shipping per order, dollars (pickup is always free)<input type="number" name="ship" min="0" max="100" step="0.01" inputmode="decimal" style="width:150px" required></label>
           <button class="btn primary" type="submit">Save</button>
         </form>
         <p id="mi-smsg" class="small" role="status" aria-live="polite" style="margin-top:8px;"></p>

@@ -6,7 +6,9 @@
  * A merch order is a PURCHASE. Nothing in this file reads or writes donations, donors or donation_intents, and no tax
  * receipt is ever made for an order.
  *
- * Prices, shipping and tax always come from the database. The browser sends only item slugs, sizes and quantities.
+ * Prices, shipping and tax always come from the database. The browser sends only item slugs, sizes and quantities,
+ * and the delivery choice: 'ship' (the flat shipping charge) or 'pickup' (free, no address; db/merch-pickup.sql).
+ * A pickup address is never published: the buyer is told it by email.
  * An item can be ordered only when it is active, has a price and its pre-orders are open (orderable()).
  *
  * `db` in the public and webhook functions is the caller's Supabase helper: db(method, path, body, prefer) -> rows,
@@ -21,6 +23,8 @@ const ORDERS_PER_HOUR = 6;   // per email address
 const STATUSES = ['pending', 'paid', 'fulfilled', 'cancelled', 'refunded'];
 const DEFAULT_SETTINGS = { merch_tax_rate_bps: 0, merch_shipping_cents: 0 };
 const SUPPORT_EMAIL = 'info@lajdf.com';
+const DELIVERY = ['ship', 'pickup'];   // lane campaign2: "shipping $10 or pickup is free" (Brandon, 19 Nov)
+const PICKUP_NOTE = "We'll email you when your order is ready to pick up. Pickup details are sent by email only.";
 // The 50 states and DC. Shipping is US only.
 const STATES = ('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY').split(' ');
 
@@ -89,15 +93,24 @@ function publicView(c) {
   return {
     ok: true, open: items.some((i) => i.orderable), items,
     shipping_cents: c.settings.merch_shipping_cents, tax_rate_bps: c.settings.merch_tax_rate_bps, max_qty: MAX_QTY,
+    pickup: true,   // the page may offer "Pick up (free)"; shipping is then 0
   };
 }
 
 /* ------------------------------------------------------------------ the order */
-/** Buyer and shipping fields from the request. Throws Bad('invalid_fields', { fields }) naming what is wrong. */
+/** 'pickup' only when the request says so exactly; anything else (or nothing, from an older page) is 'ship'. */
+const deliveryOf = (body) => (body && body.delivery === 'pickup' ? 'pickup' : 'ship');
+
+/**
+ * Buyer, delivery and shipping fields from the request. Throws Bad('invalid_fields', { fields }) naming what is wrong.
+ * A pickup order needs no address: every ship_ field is null and whatever was sent is ignored.
+ */
 function parseBuyer(body) {
   const b = (body && typeof body.buyer === 'object' && body.buyer) || {}, s = (body && typeof body.ship === 'object' && body.ship) || {};
+  if (body && body.delivery !== undefined && body.delivery !== null && !DELIVERY.includes(body.delivery)) throw new Bad('invalid_fields', { fields: ['delivery'] });
+  const delivery = deliveryOf(body);
   const out = {
-    buyer_name: text(b.name, 120), email: text(b.email, 254).toLowerCase(), phone: text(b.phone, 30) || null,
+    buyer_name: text(b.name, 120), email: text(b.email, 254).toLowerCase(), phone: text(b.phone, 30) || null, delivery,
     ship_address1: text(s.address1, 120), ship_address2: text(s.address2, 120) || null, ship_city: text(s.city, 80),
     ship_state: text(s.state, 2).toUpperCase(), ship_postal: text(s.postal, 10), ship_country: 'US',
   };
@@ -105,11 +118,15 @@ function parseBuyer(body) {
   if (out.buyer_name.length < 2) bad.push('name');
   if (!EMAIL.test(out.email)) bad.push('email');
   if (out.phone && !/^[0-9+().\- ]{7,30}$/.test(out.phone)) bad.push('phone');
-  if (out.ship_address1.length < 3) bad.push('address1');
-  if (out.ship_city.length < 2) bad.push('city');
-  if (!STATES.includes(out.ship_state)) bad.push('state');
-  if (!/^[0-9]{5}(-[0-9]{4})?$/.test(out.ship_postal)) bad.push('postal');
-  if (s.country !== undefined && s.country !== null && String(s.country).toUpperCase() !== 'US') bad.push('country');
+  if (delivery === 'pickup') {
+    Object.assign(out, { ship_address1: null, ship_address2: null, ship_city: null, ship_state: null, ship_postal: null });
+  } else {
+    if (out.ship_address1.length < 3) bad.push('address1');
+    if (out.ship_city.length < 2) bad.push('city');
+    if (!STATES.includes(out.ship_state)) bad.push('state');
+    if (!/^[0-9]{5}(-[0-9]{4})?$/.test(out.ship_postal)) bad.push('postal');
+    if (s.country !== undefined && s.country !== null && String(s.country).toUpperCase() !== 'US') bad.push('country');
+  }
   if (bad.length) throw new Bad('invalid_fields', { fields: bad });
   return out;
 }
@@ -118,9 +135,10 @@ function parseBuyer(body) {
  * Prices an order from the catalogue. `lines` is what the browser sent: [{ slug, size, qty }]; any price in it is
  * ignored. Returns { items, subtotal_cents, shipping_cents, tax_cents, tax_rate_bps, total_cents }.
  * Throws Bad: 'empty_cart', 'invalid_items', 'not_orderable' (with the slug), 'bad_size', 'bad_quantity'.
- * Tax is the rate times the items subtotal, rounded to the cent. Shipping is one flat charge per order.
+ * Tax is the rate times the items subtotal, rounded to the cent. Shipping is one flat charge per order, and 0 when
+ * `delivery` is 'pickup' (decided here, on the server, never from the browser's numbers).
  */
-function priceOrder(catalog, lines) {
+function priceOrder(catalog, lines, delivery) {
   if (!Array.isArray(lines) || !lines.length) throw new Bad('empty_cart');
   if (lines.length > MAX_LINES * 2) throw new Bad('invalid_items');
   const bySlug = {};
@@ -144,14 +162,15 @@ function priceOrder(catalog, lines) {
   const items = Array.from(merged.values());
   if (items.length > MAX_LINES) throw new Bad('invalid_items');
   const subtotal = items.reduce((s, i) => s + i.qty * i.unit_cents, 0);
-  const bps = catalog.settings.merch_tax_rate_bps, shipping = catalog.settings.merch_shipping_cents;
+  const bps = catalog.settings.merch_tax_rate_bps, shipping = delivery === 'pickup' ? 0 : catalog.settings.merch_shipping_cents;
   const tax = Math.round(subtotal * bps / 10000);
   return { items, subtotal_cents: subtotal, shipping_cents: shipping, tax_cents: tax, tax_rate_bps: bps, total_cents: subtotal + shipping + tax };
 }
 
 const lineLabel = (i) => i.name + (i.size ? ' (' + i.size + ')' : '');
 const itemsText = (items) => (items || []).map((i) => i.qty + ' x ' + lineLabel(i)).join(', ');
-const shipTo = (o) => [o.buyer_name, o.ship_address1, o.ship_address2, [o.ship_city, [o.ship_state, o.ship_postal].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).join(', ');
+const isPickup = (o) => !!o && o.delivery === 'pickup';
+const shipTo = (o) => (isPickup(o) ? '' : [o.buyer_name, o.ship_address1, o.ship_address2, [o.ship_city, [o.ship_state, o.ship_postal].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).join(', '));
 
 /** Square order line items: every amount comes from the stored order, so the Square total equals ours to the cent. */
 function squareLineItems(order) {
@@ -222,6 +241,10 @@ function confirmationData(order) {
     tax: order.tax_cents > 0 ? money(order.tax_cents) : '',
     total: money(order.total_cents),
     ship_to: shipTo(order),
+    delivery: isPickup(order) ? 'Pick up (free)' : 'Ship to me',
+    delivery_line: isPickup(order)
+      ? PICKUP_NOTE + ' We cannot promise a date yet.'
+      : 'We will ship them to the address below once they are made, and we will email you when they are on the way. We cannot promise a ship date yet.',
   };
 }
 
@@ -248,7 +271,7 @@ async function notifyOnce(db, send, order) {
         template: 'internal-staff-notification', idempotencyKey: 'staff-merch-' + o.id, replyTo: o.email,
         data: {
           event_type: 'merch pre-order',
-          summary: 'Merch pre-order ' + orderRef(o.id) + ': ' + itemsText(o.items) + '. Total ' + money(o.total_cents) + '. This is a purchase, not a donation: no tax receipt was sent. Ships to ' + [o.ship_city, o.ship_state].filter(Boolean).join(', ') + '. See Merch in the staff area.',
+          summary: 'Merch pre-order ' + orderRef(o.id) + ': ' + itemsText(o.items) + '. Total ' + money(o.total_cents) + '. This is a purchase, not a donation: no tax receipt was sent. ' + (isPickup(o) ? 'PICKUP order (free): email the buyer when it is ready to pick up.' : 'Ships to ' + [o.ship_city, o.ship_state].filter(Boolean).join(', ') + '.') + ' See Merch in the staff area.',
           contact_name: o.buyer_name, contact_email: o.email, contact_phone: o.phone || '', sms_consent: '', anonymous: '',
           amount: money(o.total_cents), frequency: 'Merch pre-order (not a donation)', dedication: '', receipt_id: orderRef(o.id),
           submitted_at: new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles' }), source_page: 'merch',
@@ -318,7 +341,8 @@ function orderView(o) {
   const items = Array.isArray(o.items) ? o.items : [];
   return {
     id: o.id, ref: orderRef(o.id), created_at: o.created_at, status: o.status, buyer_name: o.buyer_name || '', email: o.email || '', phone: o.phone || '',
-    ship_to: [o.ship_address1, o.ship_address2, [o.ship_city, [o.ship_state, o.ship_postal].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).join(', '),
+    delivery: isPickup(o) ? 'pickup' : 'ship',
+    ship_to: isPickup(o) ? '' : [o.ship_address1, o.ship_address2, [o.ship_city, [o.ship_state, o.ship_postal].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).join(', '),
     ship_address1: o.ship_address1 || '', ship_address2: o.ship_address2 || '', ship_city: o.ship_city || '', ship_state: o.ship_state || '', ship_postal: o.ship_postal || '',
     items: items.map((i) => ({ slug: i.slug, name: i.name, size: i.size || '', qty: Number(i.qty) || 0, unit_cents: Number(i.unit_cents) || 0 })),
     items_text: itemsText(items), pieces: items.reduce((s, i) => s + (Number(i.qty) || 0), 0),
@@ -380,7 +404,7 @@ function adminActions(h) {
     const status = STATUSES.includes(b.status) ? b.status : b.status === 'open' ? 'open' : '';
     const rows = views.filter((o) =>
       (!status || (status === 'open' ? o.status === 'paid' || o.status === 'pending' : o.status === status)) &&
-      inRange(o.created_at, r) && matches(b.q, o.buyer_name, o.email, o.ref, o.items_text, o.ship_city));
+      inRange(o.created_at, r) && matches(b.q, o.buyer_name, o.email, o.ref, o.items_text, o.ship_city, o.delivery === 'pickup' ? 'pickup pick up' : ''));
     if (b.format === 'csv') {
       await audit(ctx, 'export', 'merch_orders', null, { count: rows.length, status: status || 'all' });
       const lines = [];
@@ -388,7 +412,7 @@ function adminActions(h) {
       const d = (c) => ((Number(c) || 0) / 100).toFixed(2);
       return csvReply('merch-orders', [
         [(x) => x.o.created_at, 'Ordered'], [(x) => x.o.ref, 'Order'], [(x) => x.o.status, 'Status'], [(x) => x.i.name, 'Item'], [(x) => x.i.size, 'Size'], [(x) => x.i.qty, 'Quantity'],
-        [(x) => d(x.i.unit_cents), 'Unit price'], [(x) => d(x.i.qty * x.i.unit_cents), 'Line total'], [(x) => d(x.o.shipping_cents), 'Order shipping'], [(x) => d(x.o.tax_cents), 'Order tax'], [(x) => d(x.o.total_cents), 'Order total'],
+        [(x) => d(x.i.unit_cents), 'Unit price'], [(x) => d(x.i.qty * x.i.unit_cents), 'Line total'], [(x) => (x.o.delivery === 'pickup' ? 'Pick up' : 'Ship'), 'Delivery'], [(x) => d(x.o.shipping_cents), 'Order shipping'], [(x) => d(x.o.tax_cents), 'Order tax'], [(x) => d(x.o.total_cents), 'Order total'],
         [(x) => x.o.buyer_name, 'Buyer'], [(x) => x.o.email, 'Email'], [(x) => x.o.phone, 'Phone'], [(x) => x.o.ship_address1, 'Address 1'], [(x) => x.o.ship_address2, 'Address 2'],
         [(x) => x.o.ship_city, 'City'], [(x) => x.o.ship_state, 'State'], [(x) => x.o.ship_postal, 'ZIP'], [(x) => x.o.fulfilled_at || '', 'Shipped'], [(x) => x.o.square_payment_id, 'Square payment'], [(x) => x.o.notes, 'Staff note'],
       ], lines);
@@ -488,7 +512,7 @@ function adminActions(h) {
 }
 
 module.exports = {
-  MAX_QTY, MAX_LINES, MAX_PRICE_CENTS, ORDERS_PER_HOUR, STATUSES, STATES, DEFAULT_SETTINGS, SUPPORT_EMAIL, UUID, Bad,
+  MAX_QTY, MAX_LINES, MAX_PRICE_CENTS, ORDERS_PER_HOUR, STATUSES, STATES, DEFAULT_SETTINGS, SUPPORT_EMAIL, UUID, Bad, DELIVERY, PICKUP_NOTE, deliveryOf, isPickup,
   orderable, cleanItem, cleanSettings, loadCatalog, publicView, parseBuyer, priceOrder, squareLineItems,
   applyPayment, notifyOnce, onPaymentEvent, onRefundEvent, findOrderForPayment,
   orderRef, money, itemsText, itemsHtml, confirmationData, lineLabel, shipTo, orderView, productionTotals, adminActions, tableMissing,

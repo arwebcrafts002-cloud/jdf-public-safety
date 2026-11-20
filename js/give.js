@@ -12,6 +12,11 @@
    4. The video slot plays a real video once data-src is set.
    5. Phones: the sticky give bar hides while another Give button
       is on screen.
+   6. Recent gifts (lane campaign2): the newest campaign gifts, or on
+      an ambassador's page the gifts through their link, from the same
+      GET /api/ambassadors answer. The server sends only "First L." or
+      "Anonymous", the amount and the time; this file adds "2 hours ago".
+   7. Leaderboard rows link to each ambassador's page.
    ============================================================ */
 (function () {
   'use strict';
@@ -83,14 +88,74 @@
     if (!c.open && c.ends_at && Date.parse(c.ends_at) < Date.now()) $('g-raised-of').textContent = 'raised. The campaign has ended. Thank you.';
   }
 
-  function drawBoard(rows) {
+  // Each row opens that ambassador's page (give.html?a=<slug>); the one whose page this is is marked as current.
+  function drawBoard(rows, current) {
     var ol = $('g-lb');
     if (!ol || !rows || !rows.length) return;
-    ol.innerHTML = rows.map(function (r) {
-      return '<li><a href="give.html?a=' + encodeURIComponent(r.slug) + '"><span class="g-lb-rank">' + r.rank + '</span><span class="g-lb-face" aria-hidden="true">' + esc(initials(r.display_name)) + '</span>' +
+    ol.innerHTML = rows.filter(function (r) { return AMB_RE.test(String(r.slug || '')); }).map(function (r) {
+      var here = current && r.slug === current;
+      return '<li><a href="give.html?a=' + encodeURIComponent(r.slug) + '"' + (here ? ' aria-current="page" class="is-here"' : '') + ' aria-label="' + esc(r.display_name + ', rank ' + r.rank + ', ' + usd(r.raised_cents) + ' raised. Open their page.') + '">' +
+        '<span class="g-lb-rank">' + r.rank + '</span><span class="g-lb-face" aria-hidden="true">' + esc(initials(r.display_name)) + '</span>' +
         '<span><span class="g-lb-name">' + esc(r.display_name) + '</span><span class="g-lb-gifts">' + r.gifts + (r.gifts === 1 ? ' gift' : ' gifts') + '</span></span>' +
-        '<span class="g-lb-amt">' + usd(r.raised_cents) + '</span></a></li>';
+        '<span class="g-lb-amt">' + usd(r.raised_cents) + '</span><span class="g-lb-go" aria-hidden="true"></span></a></li>';
     }).join('');
+  }
+
+  /* ---------------- recent gifts ---------------- */
+  var money = function (c) { c = Math.round(Number(c) || 0); return '$' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 }); };
+  /** "just now", "5 minutes ago", "2 hours ago", "yesterday", "3 days ago", then "Dec 3". */
+  function ago(iso, now) {
+    var t = Date.parse(iso);
+    if (!isFinite(t)) return '';
+    var s = Math.max(0, ((now || Date.now()) - t) / 1000);
+    if (s < 60) return 'just now';
+    var m = Math.floor(s / 60); if (m < 60) return m === 1 ? '1 minute ago' : m + ' minutes ago';
+    var h = Math.floor(m / 60); if (h < 24) return h === 1 ? '1 hour ago' : h + ' hours ago';
+    var d = Math.floor(h / 24); if (d === 1) return 'yesterday';
+    if (d < 7) return d + ' days ago';
+    return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Los_Angeles' });
+  }
+  var PHONE_SHOWS = 5;
+  function drawRecent(list, amb) {
+    var box = $('g-recent'), ol = $('g-recent-list'), more = $('g-recent-more');
+    if (!box || !ol || !Array.isArray(list)) return;
+    var rows = list.slice(0, 10);
+    if (amb) {
+      var fn = firstName(amb.display_name);
+      $('g-recent-h').textContent = 'Gifts through ' + fn + (/s$/i.test(fn) ? "'" : "'s") + ' page';
+      $('g-recent-sub').textContent = rows.length ? 'Newest first.' : '';
+    } else if (!rows.length) return;   // the general page stays quiet until the first gift
+    ol.textContent = '';
+    if (!rows.length) {
+      var none = doc.createElement('li');
+      none.className = 'g-recent-none';
+      none.textContent = 'No gifts through this page yet. Yours can be the first.';
+      ol.appendChild(none);
+    }
+    rows.forEach(function (g) {
+      var li = doc.createElement('li'), who = doc.createElement('span'), when = doc.createElement('span'), amt = doc.createElement('span');
+      var name = String(g.name || '').slice(0, 40) || 'Anonymous';
+      li.className = name === 'Anonymous' ? 'is-anon' : '';
+      who.className = 'g-recent-who'; who.textContent = name;
+      when.className = 'g-recent-when'; when.textContent = ago(g.at);
+      amt.className = 'g-recent-amt'; amt.textContent = money(g.amount_cents);
+      var text = doc.createElement('span');
+      text.appendChild(who); text.appendChild(when);
+      li.appendChild(text); li.appendChild(amt);
+      ol.appendChild(li);
+    });
+    // Phones show the first five; the rest open in place.
+    if (rows.length > PHONE_SHOWS + 1) {   // never "Show 1 more"
+      ol.classList.add('is-short');
+      more.hidden = false;
+      more.textContent = 'Show ' + (rows.length - PHONE_SHOWS) + ' more';
+      more.onclick = function () {
+        var open = ol.classList.toggle('is-short') === false;
+        more.setAttribute('aria-expanded', open ? 'true' : 'false');
+        more.textContent = open ? 'Show fewer' : 'Show ' + (rows.length - PHONE_SHOWS) + ' more';
+      };
+    }
+    box.hidden = false;
   }
 
   function drawAmbassador(a) {
@@ -137,11 +202,13 @@
         if (!j || !j.ok) return;
         drawCampaign(j.campaign);
         if (j.campaign && j.campaign.video_url) video(j.campaign.video_url, j.campaign.poster_url);
-        drawBoard(j.leaderboard);
+        var card = ref.slug && j.campaign ? j.ambassador : null;
+        drawBoard(j.leaderboard, card ? card.slug : '');
         if (ref.slug && j.campaign) {
           if (j.ambassador) drawAmbassador(j.ambassador);
           else { forget(); tagLinks(''); }   // not (or no longer) an approved ambassador: give normally
         }
+        if (j.campaign) drawRecent(card ? (card.recent || []) : j.recent, card);
       })
       .catch(function () { /* the static goal and date stay */ });
 
@@ -179,6 +246,7 @@
     fig.classList.add('is-live');
   }
   video();
+  window.JDFGive = { ago: ago };   // for tests
 
   /* ---------------- sticky give bar ---------------- */
   (function sticky() {

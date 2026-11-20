@@ -38,10 +38,24 @@
   function item(slug) { return cat.items.filter(function (i) { return i.slug === slug && i.orderable; })[0] || null; }
 
   /* ---------- totals (display only; same arithmetic as api/_lib/merch.js) ---------- */
+  // Delivery: 'ship' (the flat charge) or 'pickup' (free). The server prices pickup at 0 shipping itself.
+  function delivery() {
+    var r = form.querySelector('input[name="delivery"]:checked');
+    return r && r.value === 'pickup' && cat.pickup !== false ? 'pickup' : 'ship';
+  }
   function totals() {
     var sub = cart.reduce(function (s, l) { var i = item(l.slug); return s + (i ? i.price_cents * l.qty : 0); }, 0);
-    var ship = sub ? cat.shipping_cents : 0, tax = Math.round(sub * cat.tax_rate_bps / 10000);
-    return { subtotal: sub, shipping: ship, tax: tax, total: sub + ship + tax };
+    var pick = delivery() === 'pickup';
+    var ship = sub && !pick ? cat.shipping_cents : 0, tax = Math.round(sub * cat.tax_rate_bps / 10000);
+    return { subtotal: sub, shipping: ship, tax: tax, total: sub + ship + tax, pickup: pick };
+  }
+  var dollars = function (c) { return c % 100 ? money(c) : '$' + (c / 100).toLocaleString('en-US'); };
+  // Pickup hides the address fields (and stops requiring them) and shows the email-only note.
+  function deliveryUI() {
+    var pick = delivery() === 'pickup';
+    Array.prototype.forEach.call(form.querySelectorAll('[data-addr]'), function (n) { n.hidden = pick; });
+    ['address1', 'city', 'state', 'postal'].forEach(function (n) { form.elements[n].required = !pick; });
+    $('pickup-note', form).hidden = !pick;
   }
   function countOf(slug) { return cart.reduce(function (s, l) { return s + (l.slug === slug ? l.qty : 0); }, 0); }
 
@@ -126,7 +140,9 @@
     $('empty', root).hidden = has;
     $('totals', root).hidden = !has;
     $('subtotal', root).textContent = money(t.subtotal);
-    $('ship-row', root).hidden = !t.shipping; $('shipping', root).textContent = money(t.shipping);
+    $('ship-row', root).hidden = !t.shipping && !t.pickup;
+    $('ship-dt', root).textContent = t.pickup ? 'Pickup' : 'Shipping';
+    $('shipping', root).textContent = t.pickup ? 'Free' : money(t.shipping);
     $('tax-row', root).hidden = !t.tax; $('tax', root).textContent = money(t.tax);
     $('total', root).textContent = money(t.total);
     form.classList.toggle('is-idle', !has);
@@ -180,12 +196,13 @@
   /* ---------- checkout ---------- */
   function fields() {
     var v = function (n) { return (form.elements[n].value || '').trim(); };
-    return { name: v('name'), email: v('email'), phone: v('phone'), address1: v('address1'), address2: v('address2'), city: v('city'), state: v('state'), postal: v('postal'), company: form.elements.company.value };
+    return { name: v('name'), email: v('email'), phone: v('phone'), address1: v('address1'), address2: v('address2'), city: v('city'), state: v('state'), postal: v('postal'), company: form.elements.company.value, delivery: delivery() };
   }
   function firstProblem(f) {
     if (f.name.length < 2) return ['name', 'Please enter your full name.'];
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(f.email)) return ['email', 'Please enter a valid email address.'];
     if (f.phone && !/^[0-9+().\- ]{7,30}$/.test(f.phone)) return ['phone', 'Please check the phone number, or leave it empty.'];
+    if (f.delivery === 'pickup') return null;   // no address for pickup
     if (f.address1.length < 3) return ['address1', 'Please enter your street address.'];
     if (f.city.length < 2) return ['city', 'Please enter your city.'];
     if (!f.state) return ['state', 'Please choose your state.'];
@@ -231,7 +248,8 @@
         return post({
           items: cart.map(function (l) { return { slug: l.slug, size: l.size || null, qty: l.qty }; }),
           buyer: { name: f.name, email: f.email, phone: f.phone || undefined },
-          ship: { address1: f.address1, address2: f.address2 || undefined, city: f.city, state: f.state, postal: f.postal, country: 'US' },
+          delivery: f.delivery,
+          ship: f.delivery === 'pickup' ? undefined : { address1: f.address1, address2: f.address2 || undefined, city: f.city, state: f.state, postal: f.postal, country: 'US' },
           token: token, verificationToken: vt || undefined, idempotencyKey: attemptKey, expectedTotalCents: t.total, company: f.company
         });
       });
@@ -247,7 +265,7 @@
         if (j.error === 'not_orderable') load().then(function (c) { if (c) { cat = c; prune(); drawItems(); save(); drawCart(); } });
         return say(j.message || (j.error === 'payment_failed' ? 'We could not complete the payment. Nothing was charged. Please try again.' : 'Please check your details and try again.'), true);
       }
-      if (r.status === 503) { fresh(); setBusy(false); return say('Pre-orders are not switched on yet. Nothing was charged.', true); }
+      if (r.status === 503) { fresh(); setBusy(false); return say(j.error === 'pickup_unavailable' && j.message ? j.message : 'Pre-orders are not switched on yet. Nothing was charged.', true); }
       if ((r.status === 403 || r.status === 429) && !j.error) { fresh(); setBusy(false); return say('Too many attempts from this connection. Please wait a few minutes and try again.', true); }
       if (j.error === 'storage_failed') { setBusy(false); return say('We could not save your order, so nothing was charged. Please try again in a minute.', true); }
       setBusy(false);
@@ -267,10 +285,13 @@
     done.textContent = '';
     done.appendChild(el('h3', '', j.status === 'paid' ? 'Your pre-order is in.' : 'We have your pre-order.'));
     if (j.orderRef) done.appendChild(el('p', 'mx-ref', 'Order ' + j.orderRef + (j.totalCents ? ', ' + money(j.totalCents) + ' charged' : '')));
+    var pick = f.delivery === 'pickup';
     done.appendChild(el('p', '', j.status === 'paid'
-      ? 'A confirmation is on its way to ' + f.email + '. We will ship your order once the items are produced, and we will email you when it is on its way.'
+      ? 'A confirmation is on its way to ' + f.email + '. ' + (pick
+        ? "You chose pickup. We'll email you when your order is ready to pick up. Pickup details are sent by email only."
+        : 'We will ship your order once the items are produced, and we will email you when it is on its way.')
       : 'Your payment is still being confirmed. A confirmation will go to ' + f.email + ' as soon as it is. You do not need to pay again.'));
-    var p = el('p', '', 'To change or cancel your order before it ships, write to ');
+    var p = el('p', '', pick ? 'To change or cancel your order before you pick it up, write to ' : 'To change or cancel your order before it ships, write to ');
     var a = el('a', '', 'info@lajdf.com'); a.href = 'mailto:info@lajdf.com';
     p.appendChild(a); p.appendChild(document.createTextNode('. This was a purchase, not a tax-deductible donation.'));
     done.appendChild(p);
@@ -292,7 +313,14 @@
     if (cta) { cta.textContent = 'See what you can pre-order'; cta.setAttribute('href', '#merch-heading'); }
     if (intro) intro.textContent = 'The pictures are design mock-ups, and the final items may differ once they are produced. Items marked Pre-order can be paid for now and ship when they are made.';
     root.hidden = false;
-    restore(); drawItems(); drawCart();
+    // "Ship to me ($10)" from the shipping charge staff set; "Ship to me (free)" when it is 0. No pickup option if the
+    // server says pickup is off.
+    $('ship-label', form).textContent = 'Ship to me (' + (cat.shipping_cents ? dollars(cat.shipping_cents) : 'free') + ')';
+    if (cat.pickup === false) $('deliver', form).hidden = true;
+    Array.prototype.forEach.call(form.querySelectorAll('input[name="delivery"]'), function (r) {
+      r.addEventListener('change', function () { deliveryUI(); changed(); });
+    });
+    restore(); deliveryUI(); drawItems(); drawCart();
     form.addEventListener('submit', submit);
   }
 

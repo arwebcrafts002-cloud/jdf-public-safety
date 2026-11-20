@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="css/founders.css">
   <link rel="stylesheet" href="css/home.css?v=1">
   <link rel="stylesheet" href="css/pages.css?v=1">
-  <link rel="stylesheet" href="css/merch.css?v=1">
+  <link rel="stylesheet" href="css/merch.css?v=2">
   <link rel="stylesheet" href="css/site-shell.css?v=6">
   <!-- seo -->
   <link rel="canonical" href="https://www.lajdf.com/merch">
@@ -248,7 +248,7 @@
             <ul class="mx-lines" data-mx="lines" aria-label="Items in your pre-order"></ul>
             <dl class="mx-totals" data-mx="totals" hidden>
               <div><dt>Items</dt><dd data-mx="subtotal"></dd></div>
-              <div data-mx="ship-row"><dt>Shipping</dt><dd data-mx="shipping"></dd></div>
+              <div data-mx="ship-row"><dt data-mx="ship-dt">Shipping</dt><dd data-mx="shipping"></dd></div>
               <div data-mx="tax-row"><dt>Sales tax</dt><dd data-mx="tax"></dd></div>
               <div class="mx-total"><dt>Total, charged today</dt><dd data-mx="total"></dd></div>
             </dl>
@@ -260,18 +260,26 @@
             </div>
           </div>
           <form class="mx-col mx-form" data-mx="form" novalidate>
-            <h3>Shipping and payment</h3>
+            <h3>Delivery and payment</h3>
+            <!-- Delivery (lane campaign2): ship for the flat charge, or pick up for free. Pickup hides the address
+                 fields; the pickup place is sent by email only and never shown on this page. -->
+            <fieldset class="mx-deliver" data-mx="deliver">
+              <legend>How would you like to get your order?</legend>
+              <label class="mx-opt"><input type="radio" name="delivery" value="ship" checked><span><b data-mx="ship-label">Ship to me</b><small>Within the United States.</small></span></label>
+              <label class="mx-opt"><input type="radio" name="delivery" value="pickup"><span><b>Pick up (free)</b><small>No shipping charge.</small></span></label>
+            </fieldset>
+            <p class="mx-pickup-note" data-mx="pickup-note" hidden>We'll email you when your order is ready to pick up. Pickup details are sent by email only.</p>
             <div class="mx-fields">
               <label class="mx-f mx-wide">Full name<input name="name" type="text" autocomplete="name" maxlength="120" required></label>
               <label class="mx-f">Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
               <label class="mx-f">Phone <span>optional</span><input name="phone" type="tel" autocomplete="tel" maxlength="30"></label>
-              <label class="mx-f mx-wide">Street address<input name="address1" type="text" autocomplete="address-line1" maxlength="120" required></label>
-              <label class="mx-f mx-wide">Apartment, suite <span>optional</span><input name="address2" type="text" autocomplete="address-line2" maxlength="120"></label>
-              <label class="mx-f">City<input name="city" type="text" autocomplete="address-level2" maxlength="80" required></label>
-              <label class="mx-f mx-half">State<select name="state" autocomplete="address-level1" required><option value="">Choose</option></select></label>
-              <label class="mx-f mx-half">ZIP code<input name="postal" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="10" required></label>
+              <label class="mx-f mx-wide" data-addr>Street address<input name="address1" type="text" autocomplete="address-line1" maxlength="120" required></label>
+              <label class="mx-f mx-wide" data-addr>Apartment, suite <span>optional</span><input name="address2" type="text" autocomplete="address-line2" maxlength="120"></label>
+              <label class="mx-f" data-addr>City<input name="city" type="text" autocomplete="address-level2" maxlength="80" required></label>
+              <label class="mx-f mx-half" data-addr>State<select name="state" autocomplete="address-level1" required><option value="">Choose</option></select></label>
+              <label class="mx-f mx-half" data-addr>ZIP code<input name="postal" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="10" required></label>
             </div>
-            <p class="mx-hint">We ship within the United States only.</p>
+            <p class="mx-hint" data-addr>We ship within the United States only.</p>
             <div class="mx-cardwrap">
               <span class="mx-cardlabel" id="mx-card-l">Card</span>
               <div id="mx-card" class="mx-card" aria-labelledby="mx-card-l"></div>
@@ -386,6 +394,6 @@
   <script src="js/widget.js?v=2"></script>
   <script src="js/config.js"></script>
   <script src="js/square-pay.js"></script>
-  <script src="js/merch.js?v=1"></script>
+  <script src="js/merch.js?v=2"></script>
 </body>
 </html>

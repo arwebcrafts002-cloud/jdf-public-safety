@@ -468,6 +468,8 @@
    "marketing": false,
    "tags": [
     "body_html",
+    "delivery",
+    "delivery_line",
     "first_name",
     "mailing_address",
     "order_date",
@@ -480,7 +482,7 @@
     "tax",
     "total"
    ],
-   "source": "e28935283aea987a",
+   "source": "c302704dba34cc0a",
    "note": "The items, prices and shipping in this preview are samples. Real prices are set under Merch in the staff area."
   },
   {
