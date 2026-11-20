@@ -226,9 +226,12 @@ async function donorNames(db, gifts) {
  * false) AND a first name is on file. The time is cut to the minute. Nothing else: no id, email, last name, address,
  * dedication or ambassador.
  */
+// Donors before this moment never saw the line that names appear on the campaign page, so their gifts stay Anonymous.
+const NAMES_SHOWN_FROM = Date.parse('2026-11-20T03:00:00Z');
+
 function publicGift(d, names) {
-  const named = d.is_anonymous === false && names && names[d.donor_id];
   const t = new Date(d.paid_at).getTime();
+  const named = t >= NAMES_SHOWN_FROM && d.is_anonymous === false && names && names[d.donor_id];
   return { name: named || 'Anonymous', amount_cents: netCents(d), at: new Date(t - (t % 60000)).toISOString() };
 }
 
