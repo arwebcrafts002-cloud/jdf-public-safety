@@ -24,6 +24,8 @@ module.exports = async (req, res) => {
   const started = Date.now();
   const budget = Number(process.env.EMAIL_SEND_BUDGET_MS) || 8000;
   const results = [];
+  // Merge safe duplicate donors first (api/_lib/auto-merge.js). It never throws and never blocks the email work.
+  const merges = await require('./_lib/auto-merge.js').run(E.sb);
   try {
     const now = new Date().toISOString();
     const due = await E.sb('/rest/v1/email_campaigns?select=id&status=eq.scheduled&scheduled_at=lte.' + encodeURIComponent(now) + '&order=scheduled_at.asc&limit=5');
@@ -37,7 +39,7 @@ module.exports = async (req, res) => {
       const out = await E.runCampaign(claimed, left);
       results.push({ id, done: !!out.done, sent: out.sent || 0, failed: out.failed || 0, error: out.error });
     }
-    return res.status(200).json({ ok: true, results });
+    return res.status(200).json({ ok: true, results, merges });
   } catch (e) {
     return res.status(500).json({ ok: false, error: 'failed' });
   }
