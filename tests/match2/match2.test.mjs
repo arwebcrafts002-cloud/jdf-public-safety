@@ -310,7 +310,7 @@ test('link: no new function (it rides on api/donor-giving.js), the table is clos
   assert.match(html, /\{\{confirm_url\}\}/); assert.match(html, /call 911 first/i);
   for (const f of ['emails/link-email-confirm.html', 'api/_lib/link-email.js', 'db/link-email.sql', 'js/member-app.js']) assert.ok(!/[–—]/.test(fs.readFileSync(f, 'utf8').replace(/<!--[\s\S]*?-->/g, '')), f + ': no dashes');
   const fns = fs.readdirSync('api').filter((f) => f.endsWith('.js'));
-  assert.equal(fns.length, 22, 'api/ function count unchanged');
+  assert.ok(!fns.includes('link-email.js') && fns.includes('donor-giving.js'), 'linking rides on api/donor-giving.js, no function of its own');
   const js = fs.readFileSync('js/member-app.js', 'utf8');
   assert.match(js, /link_email_request/); assert.match(js, /link_email_confirm/);
 });

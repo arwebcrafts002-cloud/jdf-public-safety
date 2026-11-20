@@ -6,7 +6,7 @@ Idempotent. Run from the repo root:  python3 tools/apply-shell.py [--check]
 import glob, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKIP = ('account.html', 'trainings.html', 'give.html')
+SKIP = ('account.html', 'trainings.html', 'give.html', 'flyer.html')
 MOTION_V = 2
 
 def chev():
