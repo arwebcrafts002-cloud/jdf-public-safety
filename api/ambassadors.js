@@ -17,6 +17,14 @@
  *   photo_save   { path }            After the browser's upload: checks the file and records its public address.     (Bearer token)
  *   The public GET also returns the campaign's video_url and poster_url (staff set them, db/media.sql).
  *
+ * Lane invite (api/_lib/invites.js, db/invites.sql). Sends 'ambassador-invite-staff' (staff) and 'ambassador-invite-member' (a member):
+ *   GET  ?optout=<token>               The link at the bottom of every invitation email: stops invitations to that address.
+ *   join_context { token | code }      Public: what the landing page (ambassador-join.html) shows: who invited, name and email to prefill.
+ *   invite_claim { token }             The signed-in member takes an invitation (account created). One person per token.      (Bearer token)
+ *   referral                           The member's own referral link, invites left today, and the people they invited.        (Bearer token)
+ *   invite_send  { people:[{name,email}], note }   Up to 10 people at once, 20 a day, confirmed email only.                     (Bearer token)
+ *   apply also accepts invite_token and referral_code, and stores invite_id and referred_by on the application.
+ *
  * The member actions need a confirmed email and a profile. Staff approve, pause and reject in /api/admin-tools.
  * POSTs are JSON from our own origin only (the same requestGuard as api/square-pay.js).
  *
@@ -27,6 +35,7 @@ const A = require('./_lib/ambassadors.js');
 const T = require('./training-notify.js').lib;
 const pay = require('./square-pay.js')._test;
 const M = require('./_lib/media.js');
+const I = require('./_lib/invites.js');   // lane invite: invitations and referrals
 
 async function member(ctx, req) {
   const token = String((req.headers && req.headers.authorization) || '').replace(/^Bearer\s+/i, '').trim();
@@ -44,6 +53,20 @@ async function handler(req, res, opts) {
   const ctx = T.makeCtx(env, opts && opts.ctx);
   const configured = !!(env.SUPABASE_URL && (env.SUPABASE_SERVICE_ROLE_KEY || (opts && opts.ctx && opts.ctx.db)));
 
+  if (req.method === 'GET' && req.query && typeof req.query.optout === 'string') {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    const page = (title, text) => { res.setHeader('Content-Type', 'text/html; charset=utf-8'); return res.status(200).send(require('./_lib/email.js').htmlPage(title, '<p>' + text + '</p>')); };
+    try {
+      const r = configured ? await I.optOut(ctx.db, req.query.optout, ctx.now()) : { ok: false };
+      return r.ok
+        ? page('No more invitations', 'Done. We will not send ambassador invitations to this address again. If this was a mistake, write to info@lajdf.com.')
+        : page('Link not recognized', 'We could not match this link. If you want no more invitations, write to info@lajdf.com and we will stop them.');
+    } catch (err) {
+      console.error('ambassadors: opt-out failed', String(err && err.message).slice(0, 60));
+      return page('Please try again', 'Something went wrong. Please try again, or write to info@lajdf.com.');
+    }
+  }
   if (req.method === 'GET') {
     if (!configured) return res.status(200).json({ ok: true, campaign: null, leaderboard: [], ambassador: null, recent: [] });
     try {
@@ -69,8 +92,15 @@ async function handler(req, res, opts) {
 
   try {
     if (action === 'attribute') return res.status(200).json(Object.assign({ ok: true }, await A.attribute(ctx.db, body, ctx.now())));
-    if (!['me', 'apply', 'update', 'photo_upload', 'photo_save'].includes(action)) return res.status(400).json({ ok: false, error: 'unknown_action' });
+    if (action === 'join_context') return res.status(200).json(Object.assign({ ok: true }, await I.joinContext(ctx.db, body, ctx.now())));
+    if (!['me', 'apply', 'update', 'photo_upload', 'photo_save', 'invite_claim', 'referral', 'invite_send'].includes(action)) return res.status(400).json({ ok: false, error: 'unknown_action' });
     const me = await member(ctx, req);
+    if (action === 'invite_claim') return res.status(200).json(Object.assign({ ok: true }, await I.claim(ctx.db, me, String(body.token || ''), ctx.now())));
+    if (action === 'referral') return res.status(200).json(Object.assign({ ok: true }, await I.memberOverview(ctx.db, me, ctx.now())));
+    if (action === 'invite_send') {
+      const out = await I.memberInvite(ctx, me, body);
+      return res.status(200).json(Object.assign({ ok: true }, out, await I.memberOverview(ctx.db, me, ctx.now())));
+    }
     if (action === 'me') return res.status(200).json(Object.assign({ ok: true }, await A.memberState(ctx.db, me, ctx.now())));
     if (action === 'photo_upload') return res.status(200).json(Object.assign({ ok: true }, await M.memberPhotoUrl(ctx, await A.mine(ctx.db, me.id), body, A.Bad)));
     if (action === 'photo_save') {

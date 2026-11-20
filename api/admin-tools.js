@@ -1224,6 +1224,9 @@ Object.assign(ACTIONS, require('./_lib/ambassadors.js').adminActions({ Refuse, a
 // Lane voices: testimonials and the upload links for them and the campaign video (api/_lib/media.js, api/_lib/storage.js).
 Object.assign(ACTIONS, require('./_lib/media.js').adminActions({ Refuse, audit }));
 
+// Lane invite: staff bulk invitations to become ambassadors (preview, send, list, resend, revoke). api/_lib/invites.js.
+Object.assign(ACTIONS, require('./_lib/invites.js').adminActions({ Refuse, audit, pageOf, wantsPage, matches }));
+
 async function handler(req, res, opts) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');

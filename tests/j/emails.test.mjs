@@ -50,6 +50,8 @@ FROZEN['merch-order-confirmation'] = { subject: 'Your JDF merch pre-order {{orde
 FROZEN['link-email-confirm'] = { subject: 'Confirm linking this email to a JDF account', tags: ['confirm_url', 'mailing_address', 'member_hint'] };
 // Lane campaign: the ambassador's "a gift through your link" email.
 FROZEN['ambassador-new-gift'] = { subject: '{{donor_name}} just gave {{gift_amount}} through your link', tags: ['account_url', 'campaign_line', 'donor_name', 'first_name', 'gift_amount', 'gift_count', 'gift_type', 'goal', 'mailing_address', 'page_url', 'raised', 'signer_name', 'signer_title'] };
+FROZEN['ambassador-invite-staff'] = { subject: "You're invited to be a JDF Public Safety ambassador", tags: ['first_name', 'goal', 'join_url', 'mailing_address', 'note', 'optout_url', 'reason_line', 'signer_name', 'signer_title'] };
+FROZEN['ambassador-invite-member'] = { subject: '{{inviter_first}} invited you to be a JDF Public Safety ambassador', tags: ['first_name', 'goal', 'inviter_first', 'join_url', 'mailing_address', 'note', 'optout_url', 'reason_line', 'signer_name', 'signer_title'] };
 for (const [n, s] of Object.entries(THANKS_SUBJECTS)) FROZEN['monthly-thanks-' + n] = { subject: s + ' Thank you, {{first_name}}.', tags: THANKS_TAGS };
 
 const RECEIPTS = ['donation-receipt', 'monthly-donor-welcome', 'annual-giving-statement', ...Object.keys(THANKS_SUBJECTS).map((n) => 'monthly-thanks-' + n)];

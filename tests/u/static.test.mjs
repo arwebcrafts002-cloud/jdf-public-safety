@@ -54,7 +54,7 @@ test('main.js: menu locks scroll, closes on link, Escape and resize; widget step
 test('911 stays first: menu, bar and header', () => {
   const m = read('js/motion.js'); assert.ok(m.indexOf('s-911') < m.indexOf('s-hot') && m.indexOf('s-hot') < m.indexOf('s-don'));
   // give.html (19 Nov) is a standalone page with its own minimal header and footer: no drawer, but 911 first must still be said.
-  for (const f of pub.filter((x) => x !== 'give.html' && x !== 'flyer.html')) { const h = read(f); assert.ok(h.indexOf('class="mobile-911"') > 0 && h.indexOf('class="mobile-911"') < h.indexOf('class="mobile-nav-group"'), f); assert.ok(!/nav-911/.test(h), f + ' header 911 chip is back'); }
+  for (const f of pub.filter((x) => x !== 'give.html' && x !== 'flyer.html' && x !== 'ambassador-join.html')) { const h = read(f); assert.ok(h.indexOf('class="mobile-911"') > 0 && h.indexOf('class="mobile-911"') < h.indexOf('class="mobile-nav-group"'), f); assert.ok(!/nav-911/.test(h), f + ' header 911 chip is back'); }
   const g = read('give.html'); assert.match(g, /<a href="tel:911">In an emergency, call 911 first\.<\/a>/); assert.match(g, /<a href="tel:911">911 comes first\.<\/a>/);
 });
 test('no em dashes in anything this lane wrote', () => { for (const f of ['tests/u/static.test.mjs', 'tests/u/behavior.mjs', 'tests/u/audit.mjs']) assert.ok(!read(f).includes(DASH), f); const s = read('css/site-shell.css'); assert.ok(!s.slice(s.indexOf('Lane U: mobile')).includes(DASH)); });

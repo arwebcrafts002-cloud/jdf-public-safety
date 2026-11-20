@@ -226,6 +226,10 @@ const HTML_CAP = 200000;   // db/staff-app.sql: email_sends.html is at most 200 
 async function logSend(row) {
   if (!dbConfigured()) return;
   const clean = Object.assign({}, row);
+  // One-time links (ambassador invitations, link-another-email) must not sit in the log where staff can reuse them.
+  const redact = (v) => String(v).replace(/(ambassador-join\?t=|[?&]link_email=)[^"'&\s<>]+/g, '$1[redacted]');
+  if (typeof clean.html === 'string') clean.html = redact(clean.html);
+  if (clean.data != null) { try { clean.data = JSON.parse(redact(JSON.stringify(clean.data))); } catch (e) { clean.data = null; } }
   if (clean.error) clean.error = String(clean.error).slice(0, 300);
   if (typeof clean.html === 'string' && clean.html.length > HTML_CAP) clean.html = null;
   if (clean.data !== undefined && clean.data !== null) {
