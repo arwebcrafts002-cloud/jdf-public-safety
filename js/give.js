@@ -90,7 +90,22 @@
     var t = Math.floor(ms / 1000), d = Math.floor(t / 86400), h = Math.floor(t % 86400 / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
     return d + 'd ' + two(h) + 'h ' + two(m) + 'm ' + two(s) + 's';
   }
-  function tick() { var el = $('g-days'); if (el) el.textContent = countdown(endsAt - Date.now()); }
+  // Shown as four separate units (days, hours, minutes, seconds) with small labels; the plain text stays for screen readers.
+  function tick() {
+    var el = $('g-days'); if (!el) return;
+    var ms = endsAt - Date.now();
+    el.setAttribute('aria-label', 'Time left until December 31: ' + countdown(ms));
+    if (ms <= 0) { el.textContent = 'Ended'; return; }
+    if (typeof el.querySelector !== 'function' || typeof el.querySelectorAll !== 'function') { el.textContent = countdown(ms); return; }
+    var t = Math.floor(ms / 1000), v = [Math.floor(t / 86400), two(Math.floor(t % 86400 / 3600)), two(Math.floor(t % 3600 / 60)), two(t % 60)];
+    if (!el.querySelector('.g-cd')) {
+      el.innerHTML = ['days', 'hrs', 'min', 'sec'].map(function (u, i) {
+        return '<span class="g-cd g-cd-' + u + '" aria-hidden="true"><b></b><small>' + u + '</small></span>' + (i < 3 ? '<i class="g-cd-sep" aria-hidden="true">:</i>' : '');
+      }).join('');
+    }
+    var b = el.querySelectorAll('.g-cd b');
+    for (var i = 0; i < 4; i++) if (b[i].textContent !== String(v[i])) b[i].textContent = v[i];
+  }
   tick();
   if (window.setInterval) setInterval(tick, 1000);
 

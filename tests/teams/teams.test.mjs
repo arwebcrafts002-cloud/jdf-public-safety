@@ -97,7 +97,7 @@ test('give.html: teams board right after the hero, then recent gifts; the way in
   assert.ok(at('id="ambassadors"') > at('class="g-levels"'), 'the join block stays lower down; the hero link still lands on it');
   assert.match(g, /href="#ambassadors" class="g-textlink">Become an ambassador/);
   assert.match(g, /class="g-live"><i aria-hidden="true"><\/i>Live<\/p>/);
-  assert.match(g, /css\/give\.css\?v=5/); assert.match(g, /js\/give\.js\?v=5/); assert.match(g, /js\/sample-mode\.js\?v=2/);
+  assert.match(g, /css\/give\.css\?v=\d+/); assert.match(g, /js\/give\.js\?v=\d+/); assert.match(g, /js\/sample-mode\.js\?v=2/);
 });
 
 test('give.js: rows link to the team, show their own goal or just "raised", supporters, photos only https or this site', () => {

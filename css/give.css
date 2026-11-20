@@ -503,3 +503,14 @@ body.g-page {
 @media (prefers-reduced-motion: reduce) { .g-bar i { transition: none; } .g-live i { animation: none; } .g-meter.is-live .g-bar i::after { animation: none; display: none; } }
 
 @media print { .g-top, .g-sticky { display: none; } }
+
+/* Countdown as separate units (Brandon, 19 Nov): days stand out in orange, then hours and minutes, seconds lighter. */
+#g-days { display: flex; align-items: flex-start; gap: 6px; flex-wrap: nowrap; font-variant-numeric: tabular-nums; }
+#g-days .g-cd { display: flex; flex-direction: column; align-items: center; min-width: 2.1em; padding: 4px 6px 3px; border-radius: 8px; background: #f3f5fa; line-height: 1; }
+#g-days .g-cd b { font-size: 1em; font-weight: 800; color: #0b1329; }
+#g-days .g-cd small { margin-top: 4px; font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #6b7590; }
+#g-days .g-cd-days { background: #fdf1dc; }
+#g-days .g-cd-days b { color: #b45309; font-size: 1.15em; }
+#g-days .g-cd-sec b { color: #6b7590; font-weight: 700; }
+#g-days .g-cd-sep { font-style: normal; font-weight: 700; color: #c3c9d8; padding-top: 4px; }
+@media (max-width: 480px) { #g-days { gap: 3px; } #g-days .g-cd { min-width: 1.9em; padding: 3px 4px 2px; } #g-days .g-cd small { font-size: 9px; } #g-days .g-cd-sep { display: none; } }
