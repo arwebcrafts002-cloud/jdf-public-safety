@@ -126,10 +126,14 @@ try {
 
   // ---------------- pending member ----------------
   const pSess = await api('/rest/v1/training_sessions?select=id&id=eq.' + far, { bearer: users.pending.token });
-  check('pending member cannot see the schedule', Array.isArray(pSess.json) && pSess.json.length === 0);
+  // 24 Nov 2026 (db/class-requests.sql): pending members see the schedule and can REQUEST a seat; a request holds
+  // no seat and never reveals a location.
+  check('pending member can see the published schedule', Array.isArray(pSess.json) && pSess.json.length === 1);
   const pReg = await reg('pending', far);
-  check('pending member cannot register', pReg.status >= 400 && /not_approved/.test(pReg.text), pReg.text.slice(0, 80));
-  check('pending member cannot read locations', !(await seesLoc('pending', near)));
+  check('pending member gets a request, not a seat', /requested/.test(pReg.text), pReg.text.slice(0, 80));
+  const pReg2 = await reg('pending', near);
+  check('pending member near-term request is also only requested', /requested/.test(pReg2.text), pReg2.text.slice(0, 80));
+  check('pending member with a request cannot read locations', !(await seesLoc('pending', near)) && !(await seesLoc('pending', far)));
 
   // ---------------- approved member and the reveal window ----------------
   const aSess = await api('/rest/v1/training_sessions?select=id&id=eq.' + far, { bearer: users.approved.token });

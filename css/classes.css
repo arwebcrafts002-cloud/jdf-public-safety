@@ -1,0 +1,73 @@
+/* Self-defense program (Brandon, 24 Nov 2026).
+   sd-  : self-defense.html, plus the small flyer card (sd-feature) on index, programs and training.
+   cl-  : the member Classes section in account.html (flyer when there are no dates, interest list). */
+
+/* ---------- self-defense.html hero: copy beside the flyer ---------- */
+.sd-hero { padding-top: clamp(40px, 6vw, 72px); }
+.sd-hero-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
+.sd-kicker { display: inline-block; margin: 0 0 12px; font: 700 14px/1.3 var(--font-head, 'Outfit', sans-serif); letter-spacing: .04em; text-transform: uppercase; color: #b45309; }
+.sd-hero h1 { margin: 0; font: 800 clamp(32px, 4.4vw, 52px)/1.08 var(--font-head, 'Outfit', sans-serif); letter-spacing: -.02em; color: #0b1329; text-transform: none; text-wrap: balance; }
+.sd-hero h1 span { color: #b45309; }
+.sd-hero .pg-lead { margin-top: 18px; }
+.sd-dates { margin: 18px 0 0; padding: 12px 16px; border-left: 4px solid #e59a0e; background: #fff7e6; border-radius: 0 10px 10px 0; font-size: 16px; line-height: 1.55; color: #1e293b; max-width: 60ch; }
+.sd-hero .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.sd-hero .btn.outline { color: #0b1329; border-color: #0b1329; }
+
+.sd-flyer { margin: 0; }
+.sd-flyer a { display: block; border-radius: 16px; overflow: hidden; box-shadow: 0 18px 50px rgba(11, 19, 41, .22); transition: transform .25s ease, box-shadow .25s ease; }
+.sd-flyer a:hover, .sd-flyer a:focus-visible { transform: translateY(-3px); box-shadow: 0 24px 60px rgba(11, 19, 41, .28); }
+.sd-flyer img { display: block; width: 100%; height: auto; }
+.sd-flyer figcaption { margin-top: 10px; font-size: 14px; color: #475569; text-align: center; }
+
+/* ---------- Levels and programs ---------- */
+.sd-levels { list-style: none; counter-reset: lvl; margin: 28px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.sd-levels li { counter-increment: lvl; padding: 20px 18px; border: 1px solid #e2e8f0; border-top: 4px solid #0b1329; border-radius: 12px; background: #fff; }
+.sd-levels li::before { content: "Level " counter(lvl); display: block; margin-bottom: 6px; font: 700 13px/1 var(--font-head, 'Outfit', sans-serif); letter-spacing: .04em; text-transform: uppercase; color: #b45309; }
+.sd-levels b { display: block; font: 700 18px/1.3 var(--font-head, 'Outfit', sans-serif); color: #0b1329; }
+.sd-levels span { display: block; margin-top: 6px; font-size: 15px; line-height: 1.55; color: #475569; }
+.sd-programs { margin: 32px 0 0; padding-top: 24px; border-top: 2px solid #0b1329; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 48px; }
+.sd-programs h3 { margin: 0 0 6px; font: 700 20px/1.25 var(--font-head, 'Outfit', sans-serif); text-transform: none; letter-spacing: 0; color: #0b1329; }
+.sd-programs p { margin: 0; font-size: 16px; line-height: 1.6; color: #475569; }
+.sd-programs em { font-style: normal; font-weight: 700; color: #b45309; }
+
+/* ---------- The small flyer card used on other pages ---------- */
+.sd-feature { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 24px; align-items: center; margin: 0; padding: 20px; border: 1px solid #e2e8f0; border-radius: 16px; background: #fff; box-shadow: 0 10px 30px rgba(11, 19, 41, .08); }
+.sd-feature > a { display: block; border-radius: 10px; overflow: hidden; }
+.sd-feature img { display: block; width: 100%; height: auto; transition: transform .25s ease; }
+.sd-feature > a:hover img, .sd-feature > a:focus-visible img { transform: scale(1.03); }
+.sd-feature .sd-kicker { margin-bottom: 6px; font-size: 12px; }
+.sd-feature h2, .sd-feature h3 { margin: 0; font: 800 clamp(22px, 2.4vw, 28px)/1.2 var(--font-head, 'Outfit', sans-serif); text-transform: none; letter-spacing: -.01em; color: #0b1329; }
+.sd-feature p { margin: 8px 0 0; font-size: 16px; line-height: 1.6; color: #475569; max-width: 60ch; }
+.sd-feature .sd-feature-act { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 14px; }
+.sd-feature-wrap { padding: clamp(28px, 4vw, 48px) 0; }
+
+@media (max-width: 900px) {
+  .sd-hero-grid { grid-template-columns: 1fr; }
+  .sd-flyer { max-width: 420px; margin: 0 auto; }
+  .sd-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sd-programs { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .sd-levels { grid-template-columns: 1fr; }
+  .sd-feature { grid-template-columns: 1fr; }
+  .sd-feature > a { max-width: 260px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sd-flyer a, .sd-feature img { transition: none; }
+}
+
+/* ---------- Member Classes section (account.html) ---------- */
+.cl-flyer { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; align-items: center; margin: 0 0 20px; padding: 18px; border: 1px solid var(--m-line, #e2e7ee); border-radius: 16px; background: #fff; }
+.cl-flyer a { display: block; border-radius: 10px; overflow: hidden; }
+.cl-flyer img { display: block; width: 100%; height: auto; }
+.cl-flyer figcaption b { display: block; font: 700 19px/1.3 var(--font-head, 'Outfit', sans-serif); color: var(--m-ink, #0b1329); }
+.cl-flyer figcaption span { display: block; margin: 6px 0 10px; font-size: 15.5px; line-height: 1.55; color: var(--m-muted, #566176); }
+@media (max-width: 560px) { .cl-flyer { grid-template-columns: 1fr; } .cl-flyer a { max-width: 260px; } }
+
+.cl-int-form fieldset { margin: 0 0 16px; padding: 0; border: 0; }
+.cl-int-form legend { margin-bottom: 8px; font-weight: 700; font-size: 15px; color: var(--m-ink, #0b1329); }
+.cl-int-form fieldset label { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15.5px; cursor: pointer; }
+.cl-int-form fieldset input { width: 18px; height: 18px; accent-color: var(--m-ink, #0b1329); }
+.cl-int-form fieldset small { display: block; margin-top: 4px; color: var(--m-muted, #566176); font-size: 13.5px; }
+.cl-int-form textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1.5px solid var(--m-line, #e2e7ee); border-radius: 10px; font: inherit; resize: vertical; }
+.cl-int-summary { margin: 0 0 12px; font-size: 15.5px; line-height: 1.6; }

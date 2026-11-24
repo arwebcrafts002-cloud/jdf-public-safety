@@ -3,6 +3,8 @@
  *
  * POST /api/training-notify   { session_id }                       a member just registered
  * POST /api/training-notify   { session_id, event: 'cancelled' }   a member just cancelled: email whoever got the seat
+ *   A member whose account is still pending may call the first form too: their row is 'requested' (no seat,
+ *   db/class-requests.sql) and they get the "request received" email (never an address) plus a staff alert.
  *   Header: Authorization: Bearer <the member's Supabase access token>
  * GET  /api/training-notify                                         scheduled job: reminders and promotion emails
  *   Header: Authorization: Bearer <CRON_SECRET>  (Vercel Cron sends this itself once CRON_SECRET is set)
@@ -17,7 +19,7 @@
  *     - the confirmation (or the "you have a seat" promotion email), and only if the class is already
  *       inside the reveal window;
  *     - the reminder, sent once the window opens.
- *   Change and cancellation emails, waitlist emails, staff alerts and logs never contain it.
+ *   Request-received, new-class-date, change and cancellation emails, waitlist emails, staff alerts and logs never contain it.
  *
  * Email goes through lane B's shared library: sendTemplate({ template, to, data, idempotencyKey })
  * in ./_lib/email.js, which never throws. It is loaded with import() so this CommonJS file works whether
@@ -430,11 +432,136 @@ async function staffAlert(ctx, info) {
       data: {
         event_type: info.event_type, summary: info.summary, session_name: info.session_name || '',
         contact_name: info.contact_name || '', contact_email: info.contact_email || '',
-        submitted_at: fmtStamp(ctx.now()), admin_url: siteUrl(ctx.env) + '/admin.html#classes',
+        submitted_at: fmtStamp(ctx.now()), admin_url: siteUrl(ctx.env) + '/admin.html' + (info.admin_path || '#classes'),
       },
       idempotencyKey: 'staff:' + info.key + ':' + addr,
     });
   }
+}
+
+async function sendWaitlistEmail(ctx, s, reg, t) {
+  if (!(await claim(ctx.db, reg.id, 'notified_at', '&status=eq.waitlist'))) { t.skipped++; return false; }
+  const r = await ctx.send({ template: 'training-waitlist', to: memberEmail(reg), data: baseData(ctx.env, s, reg), idempotencyKey: 'training-waitlist:' + reg.id + ':' + reg.created_at });
+  if (r && r.ok) { t.sent++; return true; }
+  await release(ctx.db, reg.id, ['notified_at']);
+  fail(t, (r && r.error) || 'email_failed');
+  return false;
+}
+
+// A member whose account is still pending asked for a seat (db/class-requests.sql: status 'requested', no seat).
+// They get "we have your request" (no address, ever: they hold no seat) and staff get an alert. notified_at
+// marks it sent; approval (on_profile_approved) clears it again, so the confirmation that follows is sent too.
+const pendingOk = (reg) => { const p = one(reg.profiles); return !!(p && p.status === 'pending' && memberEmail(reg)); };
+
+async function requestReceived(ctx, s, reg) {
+  const t = tally();
+  if (!pendingOk(reg)) return { status: 403, error: 'not_allowed' };
+  if (!(await claim(ctx.db, reg.id, 'notified_at', '&status=eq.requested'))) return { status: 200, already_sent: true };
+  const classes = siteUrl(ctx.env) + '/account.html#classes';
+  const data = Object.assign(baseData(ctx.env, s, reg), { schedule_url: classes, cancel_url: classes });
+  const r = await ctx.send({ template: 'training-request-received', to: memberEmail(reg), data, idempotencyKey: 'training-request:' + reg.id + ':' + reg.created_at });
+  if (!(r && r.ok)) {
+    await release(ctx.db, reg.id, ['notified_at']);
+    fail(t, (r && r.error) || 'email_failed');
+    return { status: 502, error: 'email_failed', tally: t };
+  }
+  t.sent++;
+  const p = one(reg.profiles) || {};
+  await staffAlert(ctx, {
+    event_type: 'Class request (account pending)', key: 'request:' + reg.id + ':' + reg.created_at,
+    summary: (p.full_name || p.email) + ' asked for a seat in ' + sessionName(s) + ', ' + fmtStamp(s.starts_at) + '. Their account is waiting for approval, so the request holds no seat yet. Approve or block them under Approvals.',
+    session_name: sessionName(s), contact_name: p.full_name || '', contact_email: p.email || '', admin_path: '#approvals?status=pending',
+  });
+  return { status: 200, tally: t };
+}
+
+// Seat and waitlist emails still owed: rows with notified_at empty. This is how members whose requests turned
+// into seats on approval (on_profile_approved sets notified_at = null) hear about it. Safe to call any time: each
+// row is claimed before its email goes out, so nothing is sent twice. `userId` limits it to one member.
+async function flushConfirmations(ctx, userId) {
+  const t = tally();
+  if (!emailConfigured(ctx.env)) { t.errors.email_not_configured = 1; return t; }
+  const q = 'registrations?select=' + REG_SELECT + '&status=in.(confirmed,waitlist)&notified_at=is.null' +
+    (userId && UUID.test(String(userId)) ? '&user_id=eq.' + userId : '') + '&order=created_at&limit=500';
+  const regs = await ctx.db.rest(q);
+  const cache = {};
+  for (const reg of regs) {
+    const s = cache[reg.session_id] || (cache[reg.session_id] = await getSession(ctx.db, reg.session_id));
+    if (!s || s.status !== 'scheduled' || new Date(s.starts_at) <= ctx.now() || !memberOk(reg)) { t.skipped++; continue; }
+    if (reg.status === 'confirmed') await sendSeatEmail(ctx, s, reg, !!reg.promoted_at, t);
+    else await sendWaitlistEmail(ctx, s, reg, t);
+  }
+  return t;
+}
+
+/* ---------- "A new class date was posted", to the interest list (db/class-requests.sql, class_interest) ---------- */
+// Everyone on the interest list whose account is pending or approved (never blocked), and who is not already
+// registered for this session, gets one email per session. The idempotency key is session + member, and
+// email_sends is the record (the email library refuses a key it has already sent). No address, ever.
+const ANNOUNCE_PREFIX = 'training-new-date:';
+const announceKey = (sessionId, userId) => ANNOUNCE_PREFIX + sessionId + ':' + userId;
+
+async function announcePlan(ctx, sessionId) {
+  const s = await getSession(ctx.db, sessionId);
+  if (!s) return { error: 'not_found' };
+  if (s.status !== 'scheduled' || new Date(s.starts_at) <= ctx.now()) return { error: 'session_not_open' };
+  let pub = null;
+  try { pub = ((await ctx.db.rest('training_sessions?select=publish_at&id=eq.' + sessionId))[0] || {}).publish_at || null; } catch (e) { /* db/calendar.sql not applied */ }
+  if (pub && new Date(pub) > ctx.now()) return { error: 'not_published_yet' };
+  const [interest, regs] = await Promise.all([
+    ctx.db.restAll('class_interest?select=user_id,created_at&order=created_at'),
+    ctx.db.rest('registrations?select=user_id,status&session_id=eq.' + sessionId + '&status=neq.cancelled'),
+  ]);
+  const ids = interest.map((x) => x.user_id).filter((id) => UUID.test(String(id)));
+  const profiles = {};
+  for (let i = 0; i < ids.length; i += 200) {
+    const rows = await ctx.db.rest('profiles?select=id,email,full_name,status&id=in.(' + ids.slice(i, i + 200).join(',') + ')');
+    for (const p of rows) profiles[p.id] = p;
+  }
+  const head = ANNOUNCE_PREFIX + sessionId + ':';
+  let sentBefore = new Set();
+  try {
+    const rows = await ctx.db.restAll('email_sends?select=idempotency_key&status=eq.sent&idempotency_key=like.' + encodeURIComponent(head + '*') + '&order=idempotency_key');
+    sentBefore = new Set(rows.map((r) => String(r.idempotency_key).slice(head.length)));
+  } catch (e) { /* no email log yet: the email library still refuses a repeat key */ }
+  const registered = new Set(regs.map((r) => r.user_id));
+  const plan = { session: s, to: [], blocked: 0, registered: 0, already: 0, no_email: 0 };
+  for (const id of ids) {
+    const p = profiles[id];
+    if (!p || !['pending', 'approved'].includes(p.status)) { plan.blocked++; continue; }
+    if (registered.has(id)) { plan.registered++; continue; }
+    if (sentBefore.has(id)) { plan.already++; continue; }
+    if (!String(p.email || '').trim()) { plan.no_email++; continue; }
+    plan.to.push(p);
+  }
+  return plan;
+}
+
+// opts.preview: counts only, sends nothing. opts.budgetMs: stop before the function runs out of time; `remaining`
+// says how many are left, and running it again picks up there (whoever was already emailed is skipped).
+async function announceSession(ctx, sessionId, opts) {
+  const o = opts || {};
+  if (!UUID.test(String(sessionId || ''))) return { error: 'bad_id' };
+  const plan = await announcePlan(ctx, sessionId);
+  if (plan.error) return { error: plan.error };
+  const counts = { recipients: plan.to.length, already_sent: plan.already, already_registered: plan.registered, not_eligible: plan.blocked + plan.no_email };
+  if (o.preview) return Object.assign({ preview: true }, counts);
+  const t = tally();
+  if (!emailConfigured(ctx.env)) { t.errors.email_not_configured = 1; return Object.assign({ tally: t, remaining: plan.to.length }, counts); }
+  const s = plan.session, site = siteUrl(ctx.env), started = Date.now(), budget = o.budgetMs || 8000;
+  let i = 0;
+  for (; i < plan.to.length; i++) {
+    if (Date.now() - started > budget) break;
+    const p = plan.to[i];
+    const data = {
+      first_name: firstName(p), session_name: sessionName(s), session_type: (one(s.training_tracks) || {}).name || '',
+      session_date: fmtDate(s.starts_at), session_time: fmtTime(s.starts_at) + (s.ends_at ? ' to ' + fmtTime(s.ends_at) : '') + ' (Pacific)',
+      session_length: fmtLength(lengthMinutes(s)), area: s.area || '', classes_url: site + '/account.html#classes', site_url: site,
+    };
+    const r = await ctx.send({ template: 'training-new-date', to: String(p.email).trim(), data, idempotencyKey: announceKey(s.id, p.id) });
+    if (r && r.ok) { if (r.duplicate) t.skipped++; else t.sent++; } else fail(t, (r && r.error) || 'email_failed');
+  }
+  return Object.assign({ tally: t, remaining: plan.to.length - i }, counts);
 }
 
 // A member registered (called by the member's own browser, identity already checked).
@@ -445,14 +572,13 @@ async function confirmRegistration(ctx, sessionId, userId) {
   if (!reg || reg.status === 'cancelled') return { status: 404, error: 'no_registration' };
   const s = await getSession(ctx.db, sessionId);
   if (!s || s.status !== 'scheduled' || new Date(s.starts_at) <= ctx.now()) return { status: 404, error: 'no_session' };
+  if (reg.status === 'requested') return requestReceived(ctx, s, reg);
   if (!memberOk(reg)) return { status: 403, error: 'not_approved' };
 
   if (reg.status === 'confirmed') {
     await sendSeatEmail(ctx, s, reg, !!reg.promoted_at, t);
   } else {
-    if (!(await claim(ctx.db, reg.id, 'notified_at', '&status=eq.waitlist'))) return { status: 200, already_sent: true };
-    const r = await ctx.send({ template: 'training-waitlist', to: memberEmail(reg), data: baseData(ctx.env, s, reg), idempotencyKey: 'training-waitlist:' + reg.id + ':' + reg.created_at });
-    if (r && r.ok) t.sent++; else { await release(ctx.db, reg.id, ['notified_at']); fail(t, (r && r.error) || 'email_failed'); }
+    await sendWaitlistEmail(ctx, s, reg, t);
   }
   if (!t.sent && !t.failed) return { status: 200, already_sent: true };
   if (t.sent) {
@@ -506,8 +632,9 @@ async function sendDueReminders(ctx, sessionId) {
 }
 
 async function activeRegs(ctx, sessionId) {
-  const regs = await ctx.db.rest('registrations?select=' + REG_SELECT + '&session_id=eq.' + sessionId + '&status=in.(confirmed,waitlist)&order=created_at');
-  return regs.filter(memberOk);
+  // Requests from pending accounts (db/class-requests.sql) hear about changes and cancellations too. Never an address.
+  const regs = await ctx.db.rest('registrations?select=' + REG_SELECT + '&session_id=eq.' + sessionId + '&status=in.(confirmed,waitlist,requested)&order=created_at');
+  return regs.filter((r) => (r.status === 'requested' ? pendingOk(r) : memberOk(r)));
 }
 
 // Staff changed a session. No address in this email, ever.
@@ -519,7 +646,7 @@ async function sendChangeNotices(ctx, s, changes) {
   for (const reg of await activeRegs(ctx, s.id)) {
     const data = Object.assign(baseData(ctx.env, s, reg), {
       changes: lines.join('\n'),
-      seat_status: reg.status === 'confirmed' ? 'Your seat is still confirmed.' : 'You are still on the waitlist.',
+      seat_status: reg.status === 'confirmed' ? 'Your seat is still confirmed.' : reg.status === 'requested' ? 'Your request is still on file. It becomes a seat, or a place on the waitlist, when your account is approved.' : 'You are still on the waitlist.',
     });
     const r = await ctx.send({ template: 'training-session-changed', to: memberEmail(reg), data, idempotencyKey: 'training-change:' + reg.id + ':' + s.updated_at });
     if (r && r.ok) t.sent++; else fail(t, (r && r.error) || 'email_failed');
@@ -578,9 +705,11 @@ async function handler(req, res, opts) {
 
     const user = await ctx.db.authUser(token);
     if (!user || !UUID.test(String(user.id))) return res.status(401).json({ ok: false, error: 'not_signed_in' });
-    // The member must still be approved. A blocked member gets nothing, even with an old token.
+    // The member must still be approved, or pending for a seat request (db/class-requests.sql). A blocked member
+    // gets nothing, even with an old token.
     const prof = await ctx.db.rest('profiles?select=status&id=eq.' + user.id);
-    if (!prof[0] || prof[0].status !== 'approved' || !user.email_confirmed_at) return res.status(403).json({ ok: false, error: 'not_approved' });
+    const pst = prof[0] && prof[0].status;
+    if (!user.email_confirmed_at || !(pst === 'approved' || (pst === 'pending' && event === 'registered'))) return res.status(403).json({ ok: false, error: 'not_approved' });
 
     if (event === 'cancelled') {
       // The database already moved the next member up; this only sends the email they are owed.
@@ -603,4 +732,5 @@ module.exports.lib = {
   sessionName, sbHeaders, dbError, makeDb, makeCtx, sendTemplate, setSender, emailConfigured, siteUrl,
   SESSION_SELECT, REG_SELECT, getSession, confirmRegistration, flushPromotions, sendDueReminders,
   sendChangeNotices, sendCancelNotices, staffAlert, baseData, addressData, cronAuthorized,
+  requestReceived, flushConfirmations, announcePlan, announceSession, announceKey, ANNOUNCE_PREFIX,
 };

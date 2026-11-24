@@ -213,7 +213,7 @@
     if (!p) { el.innerHTML = '<span class="m-skel w60"></span>'; return; }
     el.innerHTML = p.status === 'approved' ? pill('ok', 'Approved member') + '<span>You can register for classes.</span>'
       : p.status === 'blocked' ? pill('bad', 'Classes not available') + '<span>This account cannot register for classes. Call (213) 260-0061 with questions.</span>'
-      : pill('wait', 'Waiting for approval') + '<span>JDF confirms every new member before class registration opens. Your giving is available now.</span>';
+      : pill('wait', 'Waiting for approval') + '<span>You can request a seat and join the class interest list now. We confirm your seats once your account is approved.</span>';
   }
 
   function dateTile(d) {
@@ -225,18 +225,17 @@
     if (!el) return;
     if (!c) { el.innerHTML = skel(); return; }
     if (c.error) { el.innerHTML = '<p class="m-empty-line">The schedule could not be loaded. Please try again in a minute.</p>'; return; }
-    if (!c.approved) { el.innerHTML = '<p class="m-empty-line">Classes open once JDF approves your account. The schedule and registration then appear here.</p>'; return; }
     var n = c.next;
     if (n) {
       el.innerHTML = '<div class="m-next-body">' + dateTile(n) + '<div><h3>' + esc(n.title) + '</h3><p>' + esc(n.date) + ', ' + esc(n.time) + '</p>' +
-        '<div class="m-row">' + (n.status === 'confirmed' ? pill('ok', 'Seat confirmed') : pill('wait', 'On the waitlist')) + '</div>' +
+        '<div class="m-row">' + (n.status === 'confirmed' ? pill('ok', 'Seat confirmed') : n.status === 'requested' ? pill('wait', 'Requested') : pill('wait', 'On the waitlist')) + '</div>' +
         '<p style="margin-top:10px;font-size:14px;">' + esc(n.place) + '</p></div></div>';
       return;
     }
     var s = c.suggest;
     el.innerHTML = s
       ? '<p class="m-empty-line">You have no upcoming classes. Next on the schedule: <b style="color:var(--m-ink);">' + esc(s.title) + '</b>, ' + esc(s.date) + '.</p>'
-      : '<p class="m-empty-line">No sessions are scheduled yet. New dates appear on the Classes page.</p>';
+      : '<p class="m-empty-line">No dates yet. Join the interest list in Classes and we will email you when dates are posted.</p>';
   }
 
   function renderGive(d) {
@@ -379,12 +378,15 @@
     var regs = pending ? [] : [{ session_id: 's1', status: 'confirmed', payment_status: 'not_required', user_id: user.id }, { session_id: 's2', status: 'waitlist', payment_status: 'not_required', user_id: user.id }];
     var regOf = function (sid) { return regs.filter(function (r) { return r.session_id === sid && r.status !== 'cancelled'; })[0]; };
     var approved = function () { return profile.status === 'approved'; };
+    var notBlocked = function () { return profile.status === 'approved' || profile.status === 'pending'; };
+    var interest = null;   // class_interest row (demo)
     var taken = function (s) { var r = regOf(s.id); return s._others + (r && r.status === 'confirmed' ? 1 : 0); };
 
     function rows(table) {
       if (table === 'profiles') return [profile];
-      if (table === 'training_sessions') return approved() ? sessions.filter(function (s) { return listed(s) && Date.parse(s.starts_at) > now - D; }) : [];
+      if (table === 'training_sessions') return notBlocked() ? sessions.filter(function (s) { return listed(s) && Date.parse(s.starts_at) > now - D; }) : [];
       if (table === 'registrations') return regs;
+      if (table === 'class_interest') return interest ? [interest] : [];
       if (table === 'session_locations') {
         return locs.filter(function (l) {
           var s = byId[l.session_id], r = regOf(l.session_id), start = s ? Date.parse(s.starts_at) : 0;
@@ -409,18 +411,26 @@
       return q;
     }
     function rpc(name, a) {
-      if (name === 'session_availability') return { data: approved() ? sessions.filter(listed).map(function (s) { return { session_id: s.id, taken: taken(s) }; }) : [], error: null };
+      if (name === 'session_availability') return { data: notBlocked() ? sessions.filter(listed).map(function (s) { return { session_id: s.id, taken: taken(s) }; }) : [], error: null };
       if (name === 'register_for_session') {
-        if (!approved()) return { data: null, error: { message: 'not_approved' } };
+        if (!notBlocked()) return { data: null, error: { message: 'not_approved' } };
         var s = byId[a.p_session];
         if (!s || !listed(s) || Date.parse(s.starts_at) <= now) return { data: null, error: { message: 'session_unavailable' } };
         var r = regOf(s.id);
+        if (!approved()) {   // a pending account: stored as a request, no seat until approval
+          if (r) r.status = r.status === 'confirmed' ? r.status : 'requested'; else regs.push({ session_id: s.id, status: 'requested', payment_status: 'not_required', user_id: user.id });
+          return { data: regOf(s.id).status, error: null };
+        }
         if (r && r.status === 'confirmed') return { data: 'confirmed', error: null };
         var st = taken(s) < s.capacity ? 'confirmed' : 'waitlist';
         if (r) r.status = st; else regs.push({ session_id: s.id, status: st, payment_status: 'not_required', user_id: user.id });
         return { data: st, error: null };
       }
       if (name === 'cancel_registration') { regs.forEach(function (r) { if (r.session_id === a.p_session) r.status = 'cancelled'; }); return { data: null, error: null }; }
+      if (name === 'set_class_interest') {
+        interest = { user_id: user.id, programs: (a.p_programs || []).filter(function (x) { return ['civilian', 'women', 'firearms', 'kids', 'not_sure'].indexOf(x) >= 0; }), level: a.p_level || null, note: a.p_note || null };
+        return { data: null, error: null };
+      }
       if (name === 'update_my_profile') { profile.full_name = a.p_full_name; profile.phone = a.p_phone; return { data: null, error: null }; }
       return { data: null, error: { message: 'unknown_rpc' } };
     }

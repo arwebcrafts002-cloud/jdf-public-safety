@@ -27,7 +27,8 @@
     return { from: '', to: '' };
   }
 
-  var EMAIL_NAMES = { changes: 'Change emails', cancellations: 'Cancellation emails', promotions: 'Waitlist seat emails', reminders: 'Reminders' };
+  var EMAIL_NAMES = { changes: 'Change emails', cancellations: 'Cancellation emails', promotions: 'Waitlist seat emails', reminders: 'Reminders',
+    confirmations: 'Class confirmations', announcement: 'New-date emails to the interest list' };
   function emailSummary(emails) {
     if (!emails) return '';
     var parts = [], off = false;
@@ -562,7 +563,9 @@
         ['New donors this month', g.new_donors_month, 'first gift since ' + shortDay(d.month_from + 'T12:00:00Z'), '#people?tag=Donor&first_from=' + d.month_from + '&sort=first_gift&dir=desc', false],
         ['Founders seats', d.founders.taken + ' of ' + d.founders.total, (d.founders.total - d.founders.taken) + ' open', '#donations/founders', false],
         ['Upcoming classes', d.classes.upcoming, d.classes.seats_filled + ' of ' + d.classes.seats_total + ' seats filled', '#classes', false],
-        ['Pending approvals', d.approvals.pending, d.approvals.ready + ' ready to approve', '#approvals?status=pending', d.approvals.pending > 0],
+        ['Pending approvals', d.approvals.pending, d.approvals.ready + ' ready to approve' + ((d.requests || {}).accounts ? ', ' + d.requests.accounts + ' asked for a class' : ''), '#approvals?status=pending', d.approvals.pending > 0],
+        ['Open class requests', (d.requests || {}).open || 0, 'from accounts waiting for approval', '#approvals?status=pending&requests=1', ((d.requests || {}).open || 0) > 0],
+        ['Class interest list', (d.requests || {}).interest || 0, 'want to hear about new dates', '#classes/interest', false],
         ['Unread messages', d.messages.unread, d.messages.read_tracking ? 'concern reports, contact, help widget' : 'open concern reports only', '#messages?read=unread', d.messages.unread > 0],
         ['Newsletter subscribers', d.newsletter.subscribers, 'confirmed', '#people?tag=Newsletter', false],
       ];

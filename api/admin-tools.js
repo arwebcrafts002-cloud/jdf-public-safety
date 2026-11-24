@@ -13,7 +13,8 @@
  * Actions (see ACTIONS at the bottom): me, tracks.list, sessions.list, sessions.attendees, sessions.save, sessions.cancel, sessions.calendar,
  * registrations.remove, reminders.run, members.list, members.set_status, members.note, reports.list,
  * reports.set_status, messages.list, subscribers.list, donations.list, donors.list, settings.get,
- * settings.save_funds, settings.save_levels, settings.save_link, founders.review, founders.release, statements.run.
+ * settings.save_funds, settings.save_levels, settings.save_link, founders.review, founders.release, statements.run,
+ * requests.list, interest.list, sessions.announce (class requests and the interest list, db/class-requests.sql).
  * Every *.list action accepts format: 'csv' and then answers with a CSV file instead of JSON.
  * Paging (lane R): donations.list, inbox.list, members.list, sessions.list (+ attendees_limit), sessions.attendees and
  * founders.review take limit and offset (and sort, dir where the table sorts) and answer one page plus `total`, after
@@ -125,6 +126,7 @@ function filterMembers(list, f) {
     (!f.role || f.role === 'all' || m.role === f.role) &&
     (!f.confirmed || f.confirmed === 'any' || (f.confirmed === 'yes') === !!m.email_confirmed) &&
     (!f.ready || (m.status === 'pending' && m.email_confirmed)) &&
+    (!f.requests || m.open_requests > 0) &&
     inRange(m.created_at, r) &&
     matches(f.q, m.full_name, m.email, m.phone));
 }
@@ -301,9 +303,12 @@ async function sessionsCalendar(ctx, b) {
   return { sessions: rows.map((s) => Object.assign(sessionView(s, now), { registrations: [] })), from: b.from, to: b.to, calendar_fields: !ctx.calMissing };
 }
 
+const SEAT_RANK = { confirmed: 0, waitlist: 1, requested: 2 };
+
 function sessionView(s, now) {
   const regs = (s.registrations || []).filter((r) => r.status !== 'cancelled');
-  regs.sort((a, b) => (a.status === b.status ? new Date(a.created_at) - new Date(b.created_at) : a.status === 'confirmed' ? -1 : 1));
+  // Confirmed seats first, then the waitlist, then requests from accounts still waiting for approval; each oldest first.
+  regs.sort((a, b) => (SEAT_RANK[a.status] - SEAT_RANK[b.status]) || (new Date(a.created_at) - new Date(b.created_at)));
   const wall = T.laWall(s.starts_at);
   const loc = T.one(s.session_locations) || {};
   const track = T.one(s.training_tracks) || {};
@@ -325,9 +330,10 @@ function sessionView(s, now) {
     venue: loc.venue || '', address: loc.address || '', arrival_notes: loc.arrival_notes || '',
     confirmed: regs.filter((x) => x.status === 'confirmed').length,
     waitlist: regs.filter((x) => x.status === 'waitlist').length,
+    requested: regs.filter((x) => x.status === 'requested').length,
     registrations: regs.map((x) => {
       const p = T.one(x.profiles) || {};
-      return { id: x.id, status: x.status, created_at: x.created_at, promoted: !!x.promoted_at, emailed: !!x.notified_at, reminded: !!x.reminder_sent_at,
+      return { id: x.id, user_id: x.user_id, status: x.status, created_at: x.created_at, promoted: !!x.promoted_at, emailed: !!x.notified_at, reminded: !!x.reminder_sent_at,
         full_name: p.full_name || '', email: p.email || '', phone: p.phone || '', member_status: p.status || '' };
     }),
   };
@@ -350,7 +356,7 @@ async function sessionsList(ctx, b) {
     if (!one[0]) throw new Refuse(404, 'not_found');
     const s = sessionView(one[0], now);
     await audit(ctx, 'export', 'registrations', b.id, { count: s.registrations.length });
-    return csvReply('attendees', [['full_name', 'Name'], ['email', 'Email'], ['phone', 'Phone'], ['status', 'Seat'], [(r) => (r.promoted ? 'yes' : ''), 'From waitlist'], ['created_at', 'Registered']], s.registrations);
+    return csvReply('attendees', [['full_name', 'Name'], ['email', 'Email'], ['phone', 'Phone'], [(r) => (r.status === 'requested' ? 'requested (account pending)' : r.status), 'Seat'], [(r) => (r.promoted ? 'yes' : ''), 'From waitlist'], ['created_at', 'Registered']], s.registrations);
   }
   const scope = Object.prototype.hasOwnProperty.call(SCOPES, b.scope) ? b.scope : 'upcoming';
   const rows = await sessionRows(ctx, SCOPES[scope](now), 2000);
@@ -408,7 +414,7 @@ async function sessionsSave(ctx, b) {
   const cal = parseCalendarInput(b, p.session.starts_at);
   if (p.errors.length || cal.errors.length) throw new Refuse(422, 'invalid', { fields: p.errors.concat(cal.errors) });
   if (before.status === 'scheduled' && p.session.status === 'draft') {
-    const active = await ctx.db.rest('registrations?select=id&session_id=eq.' + b.id + '&status=in.(confirmed,waitlist)&limit=1');
+    const active = await ctx.db.rest('registrations?select=id&session_id=eq.' + b.id + '&status=in.(confirmed,waitlist,requested)&limit=1');
     if (active.length) throw new Refuse(409, 'has_registrations');
   }
   // Moving the publish time into the future hides a session members can see now. Not once anyone holds a seat in it.
@@ -466,8 +472,10 @@ async function registrationsRemove(ctx, b) {
 async function remindersRun(ctx, b) {
   const id = T.UUID.test(String(b.session_id || '')) ? b.session_id : undefined;
   const promotions = await T.flushPromotions(ctx, id);
+  // Backstop for approvals: a seat confirmation that did not go out when the account was approved (members.set_status).
+  const confirmations = id ? undefined : await T.flushConfirmations(ctx);
   const reminders = await T.sendDueReminders(ctx, id);
-  return { emails: { promotions, reminders } };
+  return { emails: confirmations ? { promotions, confirmations, reminders } : { promotions, reminders } };
 }
 
 /* ------------------------------------------------------------------ */
@@ -477,27 +485,30 @@ async function membersList(ctx, b) {
   const [profiles, users, regs] = await Promise.all([
     ctx.db.restAll('profiles?select=id,email,full_name,phone,status,role,created_at,approved_at,profile_notes(note,updated_at)&order=created_at.desc'),
     ctx.db.authUsers(),
-    ctx.db.restAll('registrations?select=user_id,status,training_sessions(starts_at,status)&status=in.(confirmed,waitlist)&order=id', 20000),
+    ctx.db.restAll('registrations?select=user_id,status,training_sessions(starts_at,status)&status=in.(confirmed,waitlist,requested)&order=id', 20000),
   ]);
   const auth = {};
   for (const u of users) auth[u.id] = u;
   const now = ctx.now();
-  const upcoming = {};
+  const upcoming = {}, requests = {};
   for (const r of regs) {
     const s = T.one(r.training_sessions);
-    if (s && s.status === 'scheduled' && new Date(s.starts_at) > now) upcoming[r.user_id] = (upcoming[r.user_id] || 0) + 1;
+    if (!s || s.status !== 'scheduled' || new Date(s.starts_at) <= now) continue;
+    const into = r.status === 'requested' ? requests : upcoming;
+    into[r.user_id] = (into[r.user_id] || 0) + 1;
   }
   const all = profiles.map((p) => {
     const u = auth[p.id] || {};
     const n = T.one(p.profile_notes) || {};
     return { id: p.id, email: p.email || u.email || '', full_name: p.full_name || '', phone: p.phone || '', status: p.status, role: p.role,
       created_at: p.created_at, approved_at: p.approved_at, email_confirmed: !!u.email_confirmed_at, last_sign_in_at: u.last_sign_in_at || null,
-      note: n.note || '', note_updated_at: n.updated_at || null, upcoming_seats: upcoming[p.id] || 0, is_me: p.id === ctx.staff.id };
+      note: n.note || '', note_updated_at: n.updated_at || null, upcoming_seats: upcoming[p.id] || 0, open_requests: requests[p.id] || 0, is_me: p.id === ctx.staff.id };
   });
-  const counts = { total: all.length, pending: 0, ready: 0, approved: 0, blocked: 0, staff: 0 };
+  const counts = { total: all.length, pending: 0, ready: 0, approved: 0, blocked: 0, staff: 0, with_requests: 0 };
   for (const m of all) {
     counts[m.status] = (counts[m.status] || 0) + 1;
     if (m.status === 'pending' && m.email_confirmed) counts.ready++;
+    if (m.status === 'pending' && m.open_requests) counts.with_requests++;
     if (m.role === 'staff') counts.staff++;
   }
   let rows = filterMembers(all, b);
@@ -511,6 +522,7 @@ async function membersList(ctx, b) {
 const MEMBER_SORTS = {
   created_at: (m) => m.created_at || '', name: (m) => lower(m.full_name || m.email), email: (m) => lower(m.email),
   confirmed: (m) => (m.email_confirmed ? 1 : 0), status: (m) => m.status || '', seats: (m) => m.upcoming_seats || 0,
+  requests: (m) => m.open_requests || 0,
 };
 // Approvals table order: any column, newest account first when nothing is chosen.
 function sortMembers(rows, b) {
@@ -549,7 +561,12 @@ async function membersSetStatus(ctx, b) {
   });
   const out = {};
   // Approving: tell the member, once. The key carries approved_at, so a re-approval later (a new timestamp) can send again, a repeat of this one cannot.
-  if (status === 'approved') out.email = await sendApproved(ctx, b.id, m, approvedAt);
+  if (status === 'approved') {
+    out.email = await sendApproved(ctx, b.id, m, approvedAt);
+    // The database (on_profile_approved, db/class-requests.sql) has just turned this member's class requests into
+    // seats or waitlist places with notified_at empty. Send those confirmations now; the hourly job is the backstop.
+    out.emails = { confirmations: await T.flushConfirmations(ctx, b.id) };
+  }
   // Blocking cancels the member's seats in the database, which moves waitlisted members up. Tell them.
   if (status === 'blocked') out.emails = { promotions: await T.flushPromotions(ctx) };
   await audit(ctx, 'members.set_status', 'profiles', b.id, { from: m.status, to: status });
@@ -1002,6 +1019,7 @@ function buildDashboard(d, now) {
       next: sessions.slice(0, 5).map((s) => ({ id: s.id, name: s.name, date_text: s.date_text, time_text: s.time_text, confirmed: s.confirmed, capacity: s.capacity, waitlist: s.waitlist })),
     },
     approvals: { pending: d.pending || 0, ready: d.ready || 0 },
+    requests: { open: d.openRequests || 0, accounts: d.withRequests || 0, interest: d.interest || 0 },
     messages: { unread: d.unread || 0, read_tracking: d.readTracking !== false },
     newsletter: { subscribers: subs.length },
     recent_gifts: counted_.slice().sort((a, b) => (a.paid_at < b.paid_at ? 1 : -1)).slice(0, 8).map((g) => ({
@@ -1025,7 +1043,7 @@ async function dashboardStats(ctx) {
   const today = laYmd(now), month = today.slice(0, 7);
   const first = lastMonths(month, 12)[0] + '-01', yearStart = today.slice(0, 4) + '-01-01';
   const sinceIso = T.laToUtc(first < yearStart ? first : yearStart, '00:00').toISOString();
-  const [gifts, people, founders, sessions, profiles, subs, inbox, users] = await Promise.all([
+  const [gifts, people, founders, sessions, profiles, subs, inbox, users, interest, requested] = await Promise.all([
     soft(missing, 'donations', async () => (await selectFlexible(ctx, 'donations', DON_REQUIRED, DON_OPTIONAL, '&order=paid_at.desc&paid_at=gte.' + sinceIso, 50000)).rows.map(donationView), []),
     soft(missing, 'people', () => ctx.db.restAll('people?select=email,name,first_gift_at,active_monthly_cents&order=email', 100000), []),
     soft(missing, 'founders', async () => {
@@ -1038,15 +1056,20 @@ async function dashboardStats(ctx) {
     soft(missing, 'subscribers', () => ctx.db.restAll('subscribers?select=id,email,first_name,confirmed_at,unsubscribed_at,created_at&order=created_at.desc', 100000), []),
     soft(missing, 'messages', () => loadInbox(ctx), { rows: [], readTracking: true }),
     soft(missing, 'auth', () => ctx.db.authUsers(), []),
+    soft(missing, 'class_interest', () => ctx.db.restAll('class_interest?select=user_id&order=user_id', 100000), []),
+    soft(missing, 'class_requests', () => ctx.db.restAll('registrations?select=user_id,training_sessions(starts_at,status)&status=eq.requested&order=id', 20000), []),
   ]);
   const confirmed = {};
   for (const u of users) if (u.email_confirmed_at) confirmed[u.id] = true;
   const pending = profiles.filter((p) => p.status === 'pending' && p.role !== 'staff');
+  const pendingIds = new Set(pending.map((p) => p.id));
+  const openReq = requested.filter((r) => { const s = T.one(r.training_sessions); return s && s.status === 'scheduled' && new Date(s.starts_at) > now && pendingIds.has(r.user_id); });
   const signups = profiles.slice(0, 8).map((p) => ({ kind: 'Account', name: p.full_name || '', email: p.email || '', at: p.created_at }))
     .concat(subs.slice(0, 8).map((s) => ({ kind: 'Newsletter', name: s.first_name || '', email: s.email, at: s.created_at })));
   return buildDashboard({
     gifts, people, founders, sessions, pending: pending.length, ready: pending.filter((p) => confirmed[p.id]).length,
     unread: inbox.rows.filter((r) => !r.read).length, readTracking: inbox.readTracking, subscribers: subs, signups, missing,
+    openRequests: openReq.length, withRequests: new Set(openReq.map((r) => r.user_id)).size, interest: interest.length,
   }, now);
 }
 
@@ -1175,6 +1198,83 @@ async function staffRemove(ctx, b) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Class requests and the interest list (db/class-requests.sql)       */
+/* ------------------------------------------------------------------ */
+const PROGRAMS = { civilian: 'Civilian self-defense', women: 'Women', firearms: 'Firearms safety', kids: 'Kids', not_sure: 'Not sure yet' };
+const LEVELS = { new: 'New to this', some: 'Some training', experienced: 'Experienced', not_sure: 'Not sure' };
+
+// Pending accounts that asked for a seat in an upcoming class: who, which classes, and their interest-list answers.
+// Approving one (members.set_status) turns the requests into seats or waitlist places and emails them.
+async function requestsList(ctx) {
+  const now = ctx.now();
+  const regs = await ctx.db.restAll('registrations?select=id,user_id,session_id,status,created_at,profiles(full_name,email,phone,status),training_sessions(id,title,starts_at,status,capacity)&status=eq.requested&order=created_at', 20000);
+  const by = {};
+  for (const r of regs) {
+    const s = T.one(r.training_sessions), p = T.one(r.profiles) || {};
+    if (!s || s.status !== 'scheduled' || new Date(s.starts_at) <= now) continue;
+    const m = by[r.user_id] || (by[r.user_id] = { id: r.user_id, full_name: p.full_name || '', email: p.email || '', phone: p.phone || '', status: p.status || '', requests: [], first_at: r.created_at });
+    m.requests.push({ id: r.id, session_id: r.session_id, name: s.title || 'Training session', starts_at: s.starts_at, date_text: T.fmtDate(s.starts_at) + ', ' + T.fmtTime(s.starts_at), requested_at: r.created_at });
+  }
+  const ids = Object.keys(by);
+  if (ids.length) {
+    const [users, interest] = await Promise.all([
+      ctx.db.authUsers().catch(() => []),
+      ctx.db.restAll('class_interest?select=user_id,programs,level&user_id=in.(' + ids.join(',') + ')&order=user_id').catch(() => []),
+    ]);
+    for (const u of users) if (by[u.id]) by[u.id].email_confirmed = !!u.email_confirmed_at;
+    for (const i of interest) if (by[i.user_id]) by[i.user_id].interest = { programs: (i.programs || []).map((x) => PROGRAMS[x] || x), level: LEVELS[i.level] || '' };
+  }
+  const rows = Object.values(by).filter((m) => m.status === 'pending').sort((a, b) => (a.first_at < b.first_at ? -1 : 1));
+  return { rows, total: rows.length, open_requests: rows.reduce((n, m) => n + m.requests.length, 0) };
+}
+
+const INTEREST_SORTS = { created_at: (r) => r.created_at || '', updated_at: (r) => r.updated_at || '', name: (r) => lower(r.full_name || r.email), status: (r) => r.status || '', level: (r) => r.level || '' };
+
+// The class interest list: name, email, account status, programs, level, note, dates. Filter by program, status, text.
+async function interestList(ctx, b) {
+  const rows0 = await ctx.db.restAll('class_interest?select=user_id,programs,level,note,created_at,updated_at&order=created_at.desc', 20000);
+  const ids = rows0.map((r) => r.user_id).filter((id) => T.UUID.test(String(id)));
+  const prof = {};
+  for (let i = 0; i < ids.length; i += 200) {
+    for (const p of await ctx.db.rest('profiles?select=id,email,full_name,phone,status&id=in.(' + ids.slice(i, i + 200).join(',') + ')')) prof[p.id] = p;
+  }
+  const all = rows0.map((r) => {
+    const p = prof[r.user_id] || {};
+    return { user_id: r.user_id, full_name: p.full_name || '', email: p.email || '', phone: p.phone || '', status: p.status || '',
+      programs: r.programs || [], program_labels: (r.programs || []).map((x) => PROGRAMS[x] || x), level: r.level || '', level_label: LEVELS[r.level] || '',
+      note: r.note || '', created_at: r.created_at, updated_at: r.updated_at };
+  });
+  const counts = { total: all.length, by_program: {}, by_status: {} };
+  for (const k of Object.keys(PROGRAMS)) counts.by_program[k] = 0;
+  for (const r of all) {
+    for (const k of r.programs) counts.by_program[k] = (counts.by_program[k] || 0) + 1;
+    counts.by_status[r.status || 'none'] = (counts.by_status[r.status || 'none'] || 0) + 1;
+  }
+  const program = Object.prototype.hasOwnProperty.call(PROGRAMS, b.program) ? b.program : '';
+  const status = ['pending', 'approved', 'blocked'].includes(b.status) ? b.status : '';
+  let rows = all.filter((r) => (!program || r.programs.includes(program)) && (!status || r.status === status) && matches(b.q, r.full_name, r.email, r.phone, r.note));
+  rows = sortBy(rows, INTEREST_SORTS, b, 'created_at', 'desc', (x, y) => (x.user_id < y.user_id ? -1 : 1));
+  if (b.format === 'csv') {
+    await audit(ctx, 'export', 'class_interest', null, { count: rows.length, program: program || null });
+    return csvReply('class-interest', [['full_name', 'Name'], ['email', 'Email'], ['phone', 'Phone'], ['status', 'Account status'],
+      [(r) => r.program_labels.join('; '), 'Programs'], ['level_label', 'Level'], ['note', 'Note'], ['created_at', 'Joined the list'], ['updated_at', 'Last updated']], rows);
+  }
+  const out = { rows, counts, programs: PROGRAMS, levels: LEVELS };
+  if (wantsPage(b)) { const p = pageOf(rows, b, { max: 100 }); Object.assign(out, { rows: p.rows, total: p.total, offset: p.offset, limit: p.limit }); } else out.total = rows.length;
+  return out;
+}
+
+// "Email the interest list" for one session. preview: true answers the counts and sends nothing.
+async function sessionsAnnounce(ctx, b) {
+  if (!T.UUID.test(String(b.id || ''))) throw new Refuse(400, 'bad_id');
+  const out = await T.announceSession(ctx, b.id, { preview: b.preview === true, budgetMs: 8000 });
+  if (out.error === 'not_found') throw new Refuse(404, 'not_found');
+  if (out.error) throw new Refuse(409, out.error);
+  if (!out.preview) await audit(ctx, 'sessions.announce', 'training_sessions', b.id, { sent: out.tally.sent, failed: out.tally.failed, remaining: out.remaining });
+  return out.preview ? out : Object.assign({}, out, { emails: { announcement: out.tally } });
+}
+
+/* ------------------------------------------------------------------ */
 /* Endpoint                                                           */
 /* ------------------------------------------------------------------ */
 async function me(ctx) {
@@ -1215,6 +1315,9 @@ const ACTIONS = {
   'staff.list': staffList,
   'staff.add': staffAdd,
   'staff.remove': staffRemove,
+  'requests.list': requestsList,
+  'interest.list': interestList,
+  'sessions.announce': sessionsAnnounce,
 };
 
 // Lane preorder: the staff Merch screen (orders, mark shipped, cancel, prices, tax and shipping). The actions live in
@@ -1272,5 +1375,5 @@ module.exports.lib = {
   ACTIONS, FUND_COLS, LEVEL_COLS, SETTINGS_COLS, dateRange, inRange, matches, csvCell, toCsv, donationTotals, filterMembers,
   checkoutUrlOk, detect, verifyStaff, sessionView, messageView, donationView, counted, parseCalendarInput,
   buildDashboard, filterInbox, lastMonths, filterDonations, sortDonations,
-  PAGE_DEFAULT, wantsPage, pageOf, sortBy, sortMembers, SEAT_SORTS,
+  PAGE_DEFAULT, wantsPage, pageOf, sortBy, sortMembers, SEAT_SORTS, SEAT_RANK, PROGRAMS, LEVELS,
 };

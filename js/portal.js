@@ -145,6 +145,8 @@
       var f = e.target;
       if (f.password.value.length < 10) return say(msg, 'Use a password of at least 10 characters.', true);
       say(msg, 'Creating your account…');
+      // From self-defense.html: remember to open the interest list after the confirmation email brings them back.
+      try { if (/[?&]interest=1(&|$)/.test(location.search)) localStorage.setItem('jdf_classes_interest', JSON.stringify({ at: Date.now() })); } catch (err) { /* private mode */ }
       db.auth.signUp({
         email: f.email.value.trim(), password: f.password.value,
         options: { data: { full_name: f.full_name.value.trim(), phone: f.phone.value.trim() }, emailRedirectTo: location.origin + '/account.html' }
@@ -186,6 +188,11 @@
     if (started) return;
     started = true;
     show('me');
+    // From self-defense.html (account.html?go=classes&interest=1#signup), or back from the confirmation email: open Classes.
+    try {
+      var h = location.hash.replace(/\?.*$/, '');
+      if ((!h || h === '#' || h === '#signup') && (/[?&]interest=1(&|$)/.test(location.search) || localStorage.getItem('jdf_classes_interest'))) history.replaceState(null, '', location.pathname + location.search + '#classes');
+    } catch (e) { /* private mode or old browser */ }
     app.enter({ email: session.user.email });
     // Lane invite: someone who came from an invitation or a referral link goes straight to the Ambassador tab to apply.
     try { if ((!location.hash || location.hash === '#') && localStorage.getItem('jdf_invite')) location.hash = '#ambassador'; } catch (e) { /* private mode */ }
@@ -564,7 +571,9 @@
   function classes(session, me) {
     var uid = session.user.id, root = $('#p-classes'), list = $('#p-sessions'), my = $('#p-my'), mine = $('#p-mine'), msg = $('#p-msg'), byId = {};
     var COLS = 'id,title,starts_at,ends_at,capacity,price_cents,area,training_tracks(name,audience)';
-    var approved = me.status === 'approved';
+    var approved = me.status === 'approved', blocked = me.status === 'blocked';
+    var FLYER = '<figure class="cl-flyer"><a href="images/classes/self-defense-flyer.jpg" target="_blank" rel="noopener"><img src="images/classes/self-defense-flyer.jpg" width="472" height="478" alt="Flyer: A JDF and IDF Veterans Joint Program. Self-defense and combat training for civilians in Los Angeles." loading="lazy"></a>' +
+      '<figcaption><b>Self-defense and combat training</b><span>No dates yet. You\'re on the list and we\'ll email you when dates are posted.</span><a class="m-text-link" href="self-defense.html">About the program</a></figcaption></figure>';
 
     // reveal_at (when the address becomes visible) comes from the database: db/training.sql,
     // address_reveal_hours(). If that update is not in place yet, load the schedule without it.
@@ -593,6 +602,7 @@
       if (reg && reg.status === 'confirmed') {
         return '<p class="p-loc muted">' + (s.reveal_at ? 'The location appears here on ' + esc(fmtWhen(s.reveal_at)) + ' (Los Angeles time), and in your reminder email.' : 'The location appears here shortly before class, and in your reminder email.') + '</p>';
       }
+      if (reg && reg.status === 'requested') return '<p class="p-loc muted">Your request is in. Once your account is approved your seat is confirmed, and the location is sent 24 hours before class.</p>';
       if (reg) return '<p class="p-loc muted">The location is shared only with confirmed seats, shortly before class.</p>';
       return '<p class="p-loc muted">The location is shared with confirmed members shortly before class.</p>';
     }
@@ -608,8 +618,11 @@
       if (s.area) rows.push(['Area', s.area]);
       return '<dl class="m-facts">' + rows.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl>';
     }
-    var regPill = function (r) { return '<span class="p-pill ' + (r.status === 'confirmed' ? 'ok' : 'wait') + '">' + (r.status === 'confirmed' ? 'You are registered' : 'On the waitlist') + '</span>'; };
-    var cancelBtn = function (s, r) { return '<button type="button" class="m-text-link" data-cancel="' + esc(s.id) + '">' + (r.status === 'confirmed' ? 'Cancel my seat' : 'Leave the waitlist') + '</button>'; };
+    // 'requested' = a pending account asked for a seat. No seat is held until staff approve the account (db/class-requests.sql).
+    var REG_TEXT = { confirmed: 'You are registered', waitlist: 'On the waitlist', requested: 'Requested, waiting for account approval' };
+    var regPill = function (r) { return '<span class="p-pill ' + (r.status === 'confirmed' ? 'ok' : 'wait') + '">' + esc(REG_TEXT[r.status] || 'Requested') + '</span>'; };
+    var cancelBtn = function (s, r) { return '<button type="button" class="m-text-link" data-cancel="' + esc(s.id) + '">' + (r.status === 'confirmed' ? 'Cancel my seat' : r.status === 'requested' ? 'Withdraw my request' : 'Leave the waitlist') + '</button>'; };
+    var REQUESTED_MSG = 'Request received. We review every new account; once you\'re approved your seat is confirmed and we email you.';
 
     function load() {
       Promise.all([
@@ -630,24 +643,25 @@
         // Only registrations for sessions still on the schedule count as upcoming (old seats stay in the table).
         var upcoming = sessions.filter(function (s) { return reg[s.id]; });
 
-        if (!approved) my.innerHTML = '<p class="p-empty">Your registrations appear here once your account is approved.</p>';
+        if (blocked) my.innerHTML = '<p class="p-empty">This account cannot register for classes. Call (213) 260-0061 with questions.</p>';
         else my.innerHTML = upcoming.length ? '<div class="m-mine-list">' + upcoming.map(function (s) {
           var mr = reg[s.id];
           return '<div class="m-mine-row"><div class="m-mine-when"><b>' + esc(part(s.starts_at, { weekday: 'short', month: 'short', day: 'numeric' })) + '</b><span>' + esc(hours(s)) + '</span></div>' +
             '<div><h3>' + esc(title(s)) + '</h3><div class="m-row">' + regPill(mr) + '</div>' + locationHtml(s, mr, loc[s.id]) + '</div>' +
             '<div class="m-mine-act">' + cancelBtn(s, mr) + '</div></div>';
-        }).join('') + '</div>' : '<p class="p-empty">You have no upcoming registrations. Pick a session below.</p>';
+        }).join('') + '</div>' : (sessions.length ? '<p class="p-empty">You have no upcoming registrations. Pick a session below.</p>' : '<p class="p-empty">No registrations yet.</p>');
         mine.textContent = upcoming.length ? (upcoming.length === 1 ? '1 upcoming' : upcoming.length + ' upcoming') : '';
 
-        if (!approved) { list.innerHTML = '<p class="p-empty">The schedule appears here once your account is approved.</p>'; }
-        else if (!sessions.length) { list.innerHTML = '<p class="p-empty">No sessions are scheduled yet. Check back here for new dates.</p>'; }
+        if ($('#cl-top')) $('#cl-top').innerHTML = !blocked && !sessions.length ? FLYER : '';
+        if (blocked) { list.innerHTML = '<p class="p-empty">Classes are not available on this account.</p>'; }
+        else if (!sessions.length) { list.innerHTML = '<p class="p-empty">No dates yet. Join the interest list above and we will email you when dates are posted.</p>'; }
         else list.innerHTML = sessions.map(function (s) {
           var left = Math.max(0, s.capacity - (taken[s.id] || 0)), mineReg = reg[s.id];
           var action = mineReg
             ? regPill(mineReg) + cancelBtn(s, mineReg)
-            : '<button type="button" class="m-btn" data-register="' + esc(s.id) + '">' + (left ? 'Register' : 'Join waitlist') + '</button>';
+            : '<button type="button" class="m-btn" data-register="' + esc(s.id) + '">' + (!approved ? 'Request a seat' : left ? 'Register' : 'Join waitlist') + '</button>';
           // A session the member holds a seat in shows its location (or when it will appear) under My registrations.
-          var where = mineReg ? '<p class="p-loc muted">' + (mineReg.status === 'confirmed' ? 'Your seat is confirmed. Location details are under My registrations.' : 'You are on the waitlist. We will email you if a seat opens.') + '</p>' : locationHtml(s, null, null);
+          var where = mineReg ? '<p class="p-loc muted">' + (mineReg.status === 'confirmed' ? 'Your seat is confirmed. Location details are under My registrations.' : mineReg.status === 'requested' ? 'Request received. Once your account is approved your seat is confirmed and we email you.' : 'You are on the waitlist. We will email you if a seat opens.') + '</p>' : locationHtml(s, null, null);
           return '<article class="p-session' + (mineReg ? ' is-mine' : '') + '">' + tile(s) +
             '<div class="p-what"><h3>' + esc(title(s)) + '</h3>' + facts(s) + where + '</div>' +
             '<div class="p-act"><span class="p-seats">' + (left ? left + ' of ' + s.capacity + ' seats open' : 'Full') + ' · ' + money(s.price_cents) + '</span>' + action + '</div></article>';
@@ -661,6 +675,7 @@
           next: nx ? { title: title(nx), date: fmtDate(nx.starts_at), time: hours(nx), status: reg[nx.id].status,
             dow: part(nx.starts_at, { weekday: 'short' }), day: part(nx.starts_at, { day: 'numeric' }), mon: part(nx.starts_at, { month: 'short' }),
             place: loc[nx.id] ? 'The location is shown in Classes, under My registrations.'
+              : reg[nx.id].status === 'requested' ? 'Once your account is approved your seat is confirmed and we email you.'
               : reg[nx.id].status !== 'confirmed' ? 'We will email you if a seat opens.'
               : nx.reveal_at ? 'The location appears on ' + fmtWhen(nx.reveal_at) + ' (Los Angeles time).' : 'The location appears shortly before class.' } : null,
           suggest: sg ? { title: title(sg), date: fmtDate(sg.starts_at) } : null,
@@ -680,6 +695,9 @@
         db.rpc('register_for_session', { p_session: r }).then(function (res) {
           if (res.error) { t.disabled = false; return say(msg, /not_approved/.test(res.error.message) ? 'Your account is still waiting for approval.' : /too_many_attempts/.test(res.error.message) ? 'Please contact JDF to join this class.' : 'That session is no longer available.', true); }
           var s = byId[r] || {}, open = s.reveal_at && new Date(s.reveal_at) <= new Date();
+          // 'requested': no seat yet. api/training-notify sends the "request received" email (never an address);
+          // the confirmation follows when staff approve the account.
+          if (res.data === 'requested') { say(msg, REQUESTED_MSG); notify(r); load(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
           say(msg, res.data === 'confirmed'
             ? 'Your seat is confirmed and a confirmation email is on its way. ' + (open ? 'The location is shown under My registrations.' : 'The location appears under My registrations' + (s.reveal_at ? ' from ' + fmtWhen(s.reveal_at) : ' shortly before class') + ', and in a reminder email.')
             : 'The session is full. You are on the waitlist, and we will email you if a seat opens.');
@@ -688,10 +706,12 @@
           window.scrollTo({ top: 0, behavior: 'smooth' });
         });
       }
-      if (c && window.confirm('Cancel your seat in this session?')) {
+      var wasRequest = c && reqOf(c) === 'requested';
+      if (c && window.confirm(wasRequest ? 'Withdraw your request for this session?' : 'Cancel your seat in this session?')) {
         db.rpc('cancel_registration', { p_session: c }).then(function (res) {
           if (res.error) return say(msg, 'That did not work. Call the Public Safety Hotline at (213) 260-0061.', true);
-          say(msg, 'Your seat was cancelled.');
+          say(msg, wasRequest ? 'Your request was withdrawn.' : 'Your seat was cancelled.');
+          if (wasRequest) { load(); return; }   // a request held no seat, so nobody moves up
           notify(c, 'cancelled');   // the next member on the waitlist gets the seat and an email
           load();
         });
@@ -699,12 +719,14 @@
     });
 
     $('#p-status').hidden = approved;
-    $('#p-status').textContent = me.status === 'blocked' ? 'This account cannot register for training. Call (213) 260-0061 with questions.' : 'Your account is waiting for approval. JDF confirms every new member before sharing class locations. Check back here, or call (213) 260-0061 with questions.';
+    $('#p-status').textContent = blocked ? 'This account cannot register for training. Call (213) 260-0061 with questions.' : 'Your account is waiting for approval. You can request a seat and join the interest list now. Once we approve you, your requested seats are confirmed and we email you.';
+    interestCard(uid, blocked);
     if (me.role === 'staff') $('#p-admin-link').hidden = false;
 
     // The calendar (js/calendar.js), for approved members. Its Register and Cancel buttons carry data-register and
     // data-cancel, so the click handler above does the work; the location block is locationHtml(), unchanged.
     var calSeen = { taken: {}, reg: {}, loc: {} };
+    var reqOf = function (sid) { var x = calSeen.reg[sid]; return x ? x.status : null; };
     var regError = function (e) { return /not_approved/.test(e.message) ? 'Your account is still waiting for approval.' : /too_many_attempts/.test(e.message) ? 'Please contact JDF to join this class.' : 'That session is no longer available.'; };
     var cal = approved && window.JDFCalendar && $('#p-cal') ? window.JDFCalendar.create($('#p-cal'), {
       mode: 'member', viewer: uid, headingLevel: 3, mirror: msg, url: location.origin + location.pathname + '#classes',
@@ -728,6 +750,65 @@
     }) : null;
     if ($('#p-cal-wrap')) $('#p-cal-wrap').hidden = !cal;
     load();
+  }
+
+  /* ---------------- Interest list (db/class-requests.sql: set_class_interest) -----
+     No obligation, and pending members can use it. account.html?go=classes&interest=1 (from self-defense.html)
+     opens it straight away, also after sign-up and the confirmation email (remembered in localStorage). */
+  function interestCard(uid, blocked) {
+    var box = $('#cl-interest'), form = $('#cl-int-form'), saved = $('#cl-int-saved'), imsg = $('#cl-int-msg'), edit = $('#cl-int-edit');
+    if (!box || !form) return;
+    if (blocked) { box.hidden = true; return; }
+    box.hidden = false;
+    var PROG = { civilian: 'Civilian classes (men & women)', women: 'Women\'s classes', firearms: 'Firearms program (planned)', kids: 'Kids', not_sure: 'Not sure' };
+    var LEVEL = { 'new': 'New to this', some: 'Some experience', experienced: 'Experienced', not_sure: 'Not sure' };
+    var current = null;
+    function showSaved(v) {
+      current = v;
+      var has = v && ((v.programs || []).length || v.level || v.note);
+      saved.hidden = !has; form.hidden = !!has;
+      if (!has) return;
+      $('#cl-int-summary').innerHTML = '<span class="p-pill ok">On the list</span> ' +
+        esc((v.programs || []).map(function (k) { return PROG[k] || k; }).join(', ') || 'Any program') + (v.level ? '. Level: ' + esc(LEVEL[v.level] || v.level) : '') + '.';
+    }
+    function fill(v) {
+      $$('input[name="programs"]', form).forEach(function (c) { c.checked = !!(v && (v.programs || []).indexOf(c.value) >= 0); });
+      $$('input[name="level"]', form).forEach(function (r) { r.checked = !!(v && v.level === r.value); });
+      form.elements.note.value = (v && v.note) || '';
+    }
+    function openForm(focus) {
+      fill(current); saved.hidden = true; form.hidden = false;
+      if (focus) {
+        box.scrollIntoView({ block: 'start' });
+        var f = form.querySelector('input'); if (f) try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); }
+      }
+    }
+    edit.addEventListener('click', function () { say(imsg, ''); openForm(true); });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var programs = $$('input[name="programs"]:checked', form).map(function (c) { return c.value; });
+      var lv = form.querySelector('input[name="level"]:checked');
+      if (!programs.length) return say(imsg, 'Choose at least one program, or "Not sure".', true);
+      var btn = form.querySelector('[type="submit"]'); btn.disabled = true; say(imsg, 'Saving...');
+      var v = { programs: programs, level: lv ? lv.value : '', note: form.elements.note.value.trim().slice(0, 1000) };
+      Promise.resolve(db.rpc('set_class_interest', { p_programs: v.programs, p_level: v.level, p_note: v.note })).then(function (r) {
+        btn.disabled = false;
+        if (!r || r.error) return say(imsg, 'That did not save. Please try again, or call (213) 260-0061.', true);
+        say(imsg, 'Saved. You are on the list, with no obligation. We will email you when dates are posted.');
+        showSaved(v);
+      }, function () { btn.disabled = false; say(imsg, 'That did not save. Please try again.', true); });
+    });
+    var want = /[?&]interest=1(&|$)/.test(location.search);
+    try {
+      var st = JSON.parse(localStorage.getItem('jdf_classes_interest') || 'null');
+      if (st && Date.now() - st.at < 30 * 86400e3) want = true;
+      localStorage.removeItem('jdf_classes_interest');
+    } catch (e) { /* private mode */ }
+    if (want) try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])interest=1&?/, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) { /* old browser */ }
+    db.from('class_interest').select('programs,level,note').eq('user_id', uid).maybeSingle().then(function (r) {
+      showSaved(r && !r.error ? r.data : null);
+      if (want) openForm(true);
+    }, function () { showSaved(null); if (want) openForm(true); });
   }
 
   /* ---------------- Profile --------------------------------- */

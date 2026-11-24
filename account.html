@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="css/member-app.css?v=3">
   <link rel="stylesheet" href="css/calendar.css">
   <link rel="stylesheet" href="css/member-invite.css">
+  <link rel="stylesheet" href="css/classes.css">
   <!-- seo -->
   <meta name="theme-color" content="#0b1329">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
@@ -109,10 +110,10 @@
             <div class="m-field"><label for="su-phone">Mobile phone</label><input id="su-phone" name="phone" type="tel" autocomplete="tel" required></div>
             <div class="m-field"><label for="su-pw">Password</label><input id="su-pw" name="password" type="password" autocomplete="new-password" minlength="10" required><small>At least 10 characters.</small></div>
             <button class="m-btn wide" type="submit">Create account</button>
-            <p class="m-note">After you confirm your email, JDF reviews your account. We may call the number you give us. Sign in again later to see whether you have been approved.</p>
+            <p class="m-note">You can join the class interest list and request a seat right after you sign in. JDF reviews every new account and may call the number you give us. Once you are approved, your requested seats are confirmed and we email you.</p>
           </form>
           <p id="p-auth-msg" class="p-msg" role="status" aria-live="polite"></p>
-          <p class="m-fine">One account for classes and giving. JDF confirms every new account before it can register for a class, and a class location is shared only with confirmed seats, shortly before class. Questions? <a href="mailto:info@lajdf.com">info@lajdf.com</a></p>
+          <p class="m-fine">One account for classes and giving. JDF confirms every new account before a seat is confirmed, and a class location is shared only with confirmed seats, 24 hours before class. Questions? <a href="mailto:info@lajdf.com">info@lajdf.com</a></p>
         </div>
       </div>
     </div>
@@ -169,14 +170,47 @@
       <section class="m-view" data-panel="classes" id="p-classes" aria-labelledby="classes-h" hidden>
         <header class="m-head">
           <h1 id="classes-h" tabindex="-1">Classes</h1>
-          <p>Register for a seat. A class location is shared only with confirmed seats, shortly before class, here and in a reminder email.</p>
+          <p>Request a seat or join the interest list. A class location is shared only with confirmed seats, 24 hours before class, here and in a reminder email.</p>
         </header>
         <p class="p-banner" id="p-status" hidden></p>
         <p id="p-msg" class="p-msg" role="status" aria-live="polite"></p>
+        <div id="cl-top"></div>
 
         <div class="m-section" style="margin-top:0;">
           <div class="m-section-head"><h2>My registrations</h2><p id="p-mine"></p></div>
           <div class="m-card" id="p-my"><span class="m-skel w60"></span><span class="m-skel w40"></span></div>
+        </div>
+
+        <!-- Interest list (js/portal.js interestCard, db/class-requests.sql set_class_interest). Open to pending members. -->
+        <div class="m-section" id="cl-interest" hidden>
+          <div class="m-section-head"><h2 id="cl-int-h">Class interest list</h2><p>No obligation. We email you when dates are posted.</p></div>
+          <div class="m-card">
+            <div id="cl-int-saved" hidden>
+              <p id="cl-int-summary" class="cl-int-summary"></p>
+              <button type="button" class="m-btn ghost small" id="cl-int-edit">Edit my choices</button>
+            </div>
+            <form id="cl-int-form" class="cl-int-form" aria-labelledby="cl-int-h" novalidate>
+              <fieldset>
+                <legend>Which classes interest you?</legend>
+                <label><input type="checkbox" name="programs" value="civilian"> Civilian classes (men &amp; women)</label>
+                <label><input type="checkbox" name="programs" value="women"> Women's classes</label>
+                <label><input type="checkbox" name="programs" value="firearms"> Firearms program (planned)</label>
+                <label><input type="checkbox" name="programs" value="kids"> Kids</label>
+                <label><input type="checkbox" name="programs" value="not_sure"> Not sure</label>
+              </fieldset>
+              <fieldset>
+                <legend>Your experience</legend>
+                <label><input type="radio" name="level" value="new"> New to this</label>
+                <label><input type="radio" name="level" value="some"> Some experience</label>
+                <label><input type="radio" name="level" value="experienced"> Experienced</label>
+                <label><input type="radio" name="level" value="not_sure"> Not sure</label>
+                <small>Every participant is assessed and placed in the right level.</small>
+              </fieldset>
+              <div class="m-field"><label for="cl-int-note">Anything we should know? (optional)</label><textarea id="cl-int-note" name="note" rows="3" maxlength="1000"></textarea></div>
+              <button type="submit" class="m-btn">Save my choices</button>
+            </form>
+            <p id="cl-int-msg" class="p-msg" role="status" aria-live="polite"></p>
+          </div>
         </div>
 
         <div class="m-section" id="p-cal-wrap" hidden>
@@ -432,10 +466,10 @@
   <script src="js/sample-mode.js?v=2" defer></script>  <!-- sample mode: off unless ?sample=1; must stay first -->
   <script src="js/vendor/supabase.js" defer></script>
   <script src="js/config.js" defer></script>
-  <script src="js/member-app.js?v=3" defer></script>
+  <script src="js/member-app.js?v=4" defer></script>
   <script src="js/calendar.js" defer></script>
   <script src="js/square-pay.js" defer></script>
-  <script src="js/portal.js?v=4" defer></script>
+  <script src="js/portal.js?v=5" defer></script>
   <script src="js/member-invite.js" defer></script>
 </body>
 </html>
