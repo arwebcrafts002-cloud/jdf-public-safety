@@ -23,6 +23,7 @@ MENU = [
     ('drop', 'Programs', [
         ('Programs', 'programs.html', 'Everything JDF runs for the community'),
         ('Classes &amp; Training', 'training.html', 'Preparedness and self-defense classes'),
+        ('Self-Defense &amp; Combat Training', 'self-defense.html', 'New program with IDF veterans. Register now'),
         ('Community &amp; Partners', 'community-network.html', 'Synagogues, schools and partners'),
     ]),
     ('drop', 'Get Involved', [
