@@ -683,7 +683,7 @@ function donationView(d) {
 }
 
 const DON_SORTS = {
-  paid_at: (d) => d.paid_at || '', amount: (d) => Number(d.amount_cents) || 0, donor: (d) => lower(d.donor_name || d.donor_email), fund: (d) => lower(d.fund),
+  paid_at: (d) => Date.parse(d.paid_at) || 0, amount: (d) => Number(d.amount_cents) || 0, donor: (d) => lower(d.donor_name || d.donor_email), fund: (d) => lower(d.fund),
   frequency: (d) => d.frequency || '', status: (d) => lower(d.status), source: (d) => lower(d.source), method: (d) => lower(d.payment_label),
 };
 
@@ -702,7 +702,7 @@ function filterDonations(rows, b) {
 
 function sortDonations(rows, b) {
   const key = DON_SORTS[b && b.sort] || DON_SORTS.paid_at, dir = b && b.dir === 'asc' ? 1 : -1;
-  return rows.slice().sort((a, c) => { const x = key(a), y = key(c); return (x < y ? -1 : x > y ? 1 : 0) * dir || (a.paid_at < c.paid_at ? 1 : -1); });
+  return rows.slice().sort((a, c) => { const x = key(a), y = key(c); return (x < y ? -1 : x > y ? 1 : 0) * dir || ((Date.parse(c.paid_at) || 0) - (Date.parse(a.paid_at) || 0)); });
 }
 
 async function donationsList(ctx, b) {
@@ -1022,7 +1022,7 @@ function buildDashboard(d, now) {
     requests: { open: d.openRequests || 0, accounts: d.withRequests || 0, interest: d.interest || 0 },
     messages: { unread: d.unread || 0, read_tracking: d.readTracking !== false },
     newsletter: { subscribers: subs.length },
-    recent_gifts: counted_.slice().sort((a, b) => (a.paid_at < b.paid_at ? 1 : -1)).slice(0, 8).map((g) => ({
+    recent_gifts: counted_.slice().sort((a, b) => (Date.parse(b.paid_at) || 0) - (Date.parse(a.paid_at) || 0)).slice(0, 8).map((g) => ({
       id: g.id, paid_at: g.paid_at, donor_name: g.donor_name, donor_email: g.donor_email, amount_cents: g.amount_cents, fund: g.fund, frequency: g.frequency, is_anonymous: !!g.is_anonymous })),
     recent_signups: (d.signups || []).slice().sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 8),
     missing: d.missing || [],

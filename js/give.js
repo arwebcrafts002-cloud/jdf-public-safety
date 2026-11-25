@@ -262,8 +262,13 @@
     if (n <= TICK_SHOWS) return;
     more.hidden = false;
     more.textContent = 'Show all ' + n;
+    // The ticker moves rows from the top to the bottom, so the DOM order drifts from the server's newest-first order.
+    // Keep the original order and put it back whenever the list opens or closes, so "Show all" reads newest first.
+    var order = Array.prototype.slice.call(ol.children);
+    var restore = function () { ol.style.transition = 'none'; ol.style.transform = 'none'; order.forEach(function (li) { ol.appendChild(li); }); };
     more.onclick = function () {
       var all = !win.classList.contains('is-all');
+      restore();
       win.classList.toggle('is-all', all);
       more.setAttribute('aria-expanded', all ? 'true' : 'false');
       more.textContent = all ? 'Show fewer' : 'Show all ' + n;
@@ -284,6 +289,7 @@
       ol.style.transform = 'translateY(' + (-first.offsetHeight) + 'px)';
       setTimeout(function () {
         ol.style.transition = 'none';
+        if (win.classList.contains('is-all')) { busy = false; return; }   // opened mid-slide: restore() already reset it
         ol.appendChild(first);
         ol.style.transform = 'none';
         busy = false;

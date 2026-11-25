@@ -193,19 +193,90 @@
 
     /* Continue with Google (24 Nov 2026). Returns here with the same address, so ?go=classes&interest=1 and
        ?next=staff still work. Supabase links a Google sign-in to an existing account with the same email. */
+    /* 24 Nov 2026, later: Google Identity Services (GIS) in the page, then signInWithIdToken. Google's screen then
+       names our site, not the Supabase address. Our own button stays as the fallback (redirect through Supabase)
+       when the GIS script cannot load. Nonce flow per Supabase docs: Google gets SHA-256 hex, Supabase the raw. */
     var gbtn = $('#p-google');
+    var keepInterest = function () { try { if (/[?&]interest=1(&|$)/.test(location.search)) localStorage.setItem('jdf_classes_interest', JSON.stringify({ at: Date.now() })); } catch (err) { /* private mode */ } };
     if (gbtn) gbtn.addEventListener('click', function () {
-      try { if (/[?&]interest=1(&|$)/.test(location.search)) localStorage.setItem('jdf_classes_interest', JSON.stringify({ at: Date.now() })); } catch (err) { /* private mode */ }
+      if (app.demo) return say(msg, 'Google sign-in is not available in demo mode. Use a sample login.', true);
+      keepInterest();
       say(msg, 'Opening Google…');
       db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname + location.search } }).then(function (r) {
         if (r && r.error) say(msg, 'Google sign-in did not start. Please try again, or use your email.', true);
       });
     });
+    if (gbtn && !app.demo) googleGis(gbtn, msg, keepInterest);
 
     db.auth.getSession().then(function (r) {
       if (isRecovery) return show(r.data.session ? 'newpw' : 'auth');
       if (r.data.session) start(r.data.session); else show('auth');
     });
+  }
+
+  /* ---------------- Google Identity Services ---------------- */
+  var GOOGLE_CLIENT_ID = cfg.GOOGLE_CLIENT_ID || '993113397392-8t987t1oo3tbip9lug4fpogkcvu5v877.apps.googleusercontent.com';
+  var GOOGLE_ONE_TAP = false;   // One Tap on the sign-in view: off by default
+
+  function randomNonce() {
+    var a = new Uint8Array(32); crypto.getRandomValues(a);
+    return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+  function sha256Hex(s) {
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function (buf) {
+      return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+    });
+  }
+  function loadGis() {
+    if (window.google && google.accounts && google.accounts.id) return Promise.resolve();
+    return new Promise(function (ok, fail) {
+      var s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.defer = true;
+      s.onload = function () { (window.google && google.accounts && google.accounts.id) ? ok() : fail(new Error('gis')); };
+      s.onerror = fail;
+      document.head.appendChild(s);
+      setTimeout(function () { fail(new Error('gis timeout')); }, 10000);
+    });
+  }
+
+  // Renders Google's official button in place of ours. Any failure leaves our button (redirect fallback) showing.
+  function googleGis(gbtn, msg, keepInterest) {
+    if (!window.crypto || !crypto.subtle || !window.TextEncoder) return;
+    var box = document.createElement('div');
+    box.id = 'p-google-gis'; box.className = 'm-google-gis'; box.hidden = true;
+    gbtn.parentNode.insertBefore(box, gbtn.nextSibling);
+    var nonce = '';
+    function arm() {
+      nonce = randomNonce();
+      return sha256Hex(nonce).then(function (hashed) {
+        google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID, nonce: hashed, callback: onCredential,
+          ux_mode: 'popup', auto_select: false, itp_support: true, use_fedcm_for_prompt: true
+        });
+      });
+    }
+    function onCredential(resp) {
+      if (!resp || !resp.credential) return say(msg, 'Google sign-in did not finish. Please try again, or use your email.', true);
+      keepInterest();
+      say(msg, 'Signing in…');
+      var raw = nonce;
+      db.auth.signInWithIdToken({ provider: 'google', token: resp.credential, nonce: raw }).then(function (r) {
+        if (r.error || !r.data || !r.data.session) {
+          say(msg, 'Google sign-in did not work. Please try again, or use your email.', true);
+          return arm();   // a nonce is single use: get a fresh one for the next try
+        }
+        if (wantStaff) { location.href = 'admin.html'; return; }
+        say(msg, '');
+        start(r.data.session);
+      });
+    }
+    loadGis().then(arm).then(function () {
+      var w = Math.min(400, Math.max(200, Math.round(gbtn.getBoundingClientRect().width || box.parentNode.getBoundingClientRect().width || 320)));
+      box.hidden = false;
+      google.accounts.id.renderButton(box, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'center', width: w });
+      gbtn.hidden = true;
+      if (GOOGLE_ONE_TAP && !started) google.accounts.id.prompt();
+    }).catch(function () { box.hidden = true; gbtn.hidden = false; });
   }
 
   /* ---------------- the member app -------------------------- */

@@ -201,12 +201,17 @@ async function ambassadorBySlug(db, slug) {
  */
 // A donor is the same person by donor record OR by email address (either match counts), so repeat gifts collapse.
 const donorKeys = (d) => [d.donor_id ? 'd:' + d.donor_id : '', d.donor_email ? 'e:' + String(d.donor_email).trim().toLowerCase() : ''].filter(Boolean).concat(d.donor_id || d.donor_email ? [] : ['g:' + d.id]);
+// One sort key for every gift: paid_at as a real instant (Date.parse), never a string compare. Rows can carry
+// differently written timestamps ("...+00:00", "...Z", with or without fractions, imported rows), and comparing those
+// as text put gifts out of order. Ties break on id, so the order is total and stable.
+const giftTime = (d) => { const t = Date.parse(d && d.paid_at); return isFinite(t) ? t : -Infinity; };
+const newestFirst = (x, y) => (giftTime(y) - giftTime(x)) || (String(x.id) < String(y.id) ? 1 : String(x.id) > String(y.id) ? -1 : 0);
 function pickRecent(c, donations, ambassadorId, max) {
   const seen = new Set();
   return (donations || [])
     .filter((d) => String(d.status || '').toLowerCase() === 'completed' && !(Number(d.refunded_cents) > 0) && netCents(d) > 0 && inWindow(d, c) &&
       (!ambassadorId || d.ambassador_id === ambassadorId))
-    .sort((x, y) => (x.paid_at < y.paid_at ? 1 : x.paid_at > y.paid_at ? -1 : String(x.id) < String(y.id) ? 1 : -1))
+    .sort(newestFirst)
     .filter((d) => { const ks = donorKeys(d); if (ks.some((k) => seen.has(k))) return false; ks.forEach((k) => seen.add(k)); return true; })
     .slice(0, max || RECENT_MAX);
 }

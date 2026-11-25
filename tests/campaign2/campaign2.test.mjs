@@ -103,6 +103,32 @@ test('recent gifts: anonymous is respected however it is stored, and a failed na
   assert.equal(A.pickRecent(c, [Object.assign({}, base, { refunded_cents: 1 })]).length, 0, 'any refund keeps a gift off the list');
 });
 
+test('recent gifts: strictly newest first by paid_at instant, whatever the timestamp spelling; no duplicates', () => {
+  const c = CAMPAIGN();
+  const g = (id, paid_at, email) => ({ id, amount_cents: 1800, refunded_cents: 0, status: 'completed', paid_at, donor_id: null, donor_email: email, is_anonymous: true });
+  const rows = [
+    g('a', '2026-11-23T10:00:00+00:00', 'a@x.org'),        // Supabase style
+    g('b', '2026-11-30T19:00:00.000Z', 'b@x.org'),          // newest, Z style
+    g('c', '2026-11-24T02:00:00-08:00', 'c@x.org'),         // 10:00Z on the 24th, offset style (text-compares as oldest-looking)
+    g('d', '2026-11-29T12:00:00.123456+00:00', 'd@x.org'),  // fractional seconds
+    g('e', '2026-11-25 09:00:00+00', 'e@x.org'),            // space separator
+    g('f', '2026-11-29T12:00:00.123456+00:00', 'f@x.org'),  // tie with d: id breaks it
+  ];
+  const out = A.pickRecent(c, rows, null, 50).map((d) => d.id);
+  assert.deepEqual(out, ['b', 'f', 'd', 'e', 'c', 'a']);
+  assert.equal(new Set(out).size, out.length, 'no duplicates');
+  assert.deepEqual(A.pickRecent(c, rows.slice().reverse(), null, 50).map((d) => d.id), out, 'input order does not matter');
+  const ts = A.pickRecent(c, rows, null, 50).map((d) => Date.parse(A.publicGift(d, {}).at));
+  ts.forEach((t, i) => { if (i) assert.ok(ts[i - 1] >= t, 'public times descend'); });
+});
+
+test('give.js: Show all restores the newest-first order the ticker rotated', () => {
+  const src = read('js/give.js');
+  assert.match(src, /var order = Array\.prototype\.slice\.call\(ol\.children\)/);
+  assert.match(src, /more\.onclick = function \(\) \{[^}]*restore\(\);/);
+  assert.doesNotMatch(src, /\.sort\(/, 'the client never reorders gifts');
+});
+
 test('publicName: first word of the first name, the last initial only, tidy capitals, no stray characters', () => {
   assert.equal(A.publicName('dana', 'cohen'), 'Dana C.');
   assert.equal(A.publicName('DANA', 'COHEN'), 'Dana C.');
