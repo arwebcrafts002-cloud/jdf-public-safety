@@ -223,8 +223,9 @@
         if (pw.value.length < 10) { say('Use a password of at least 10 characters.', true); pw.focus(); return; }
         go.setAttribute('aria-disabled', 'true'); go.disabled = true; say('Creating your account…');
         var name = h ? (h.first_name + ' ' + h.last_name).trim() : '';
-        supabaseClient().then(function (db) {
-          return db.auth.signUp({ email: addr, password: pw.value, options: { data: { full_name: name, phone: (h && h.phone) || '' }, emailRedirectTo: location.origin + '/account.html' } });
+        Promise.all([supabaseClient(), (window.jdfCaptcha ? window.jdfCaptcha() : Promise.resolve(''))]).then(function (x) {
+          var db = x[0];
+          return db.auth.signUp({ email: addr, password: pw.value, options: { captchaToken: x[1], data: { full_name: name, phone: (h && h.phone) || '' }, emailRedirectTo: location.origin + '/account.html' } });
         }).then(function (r) {
           go.disabled = false; go.removeAttribute('aria-disabled');
           var out = signupOutcome(r), safe = escapeText(addr);
@@ -334,7 +335,7 @@
       if (!EMAIL_RE.test(addr)) { emailIn.classList.add('bad'); say('Enter your email above first.', true); emailIn.focus(); return; }
       if (!pw.value) { say('Enter your password.', true); pw.focus(); return; }
       go.disabled = true; say('Signing in…');
-      supabaseClient().then(function (db) { return db.auth.signInWithPassword({ email: addr, password: pw.value }); }).then(function (r) {
+      Promise.all([supabaseClient(), (window.jdfCaptcha ? window.jdfCaptcha() : Promise.resolve(''))]).then(function (x) { var db = x[0]; return db.auth.signInWithPassword({ email: addr, password: pw.value, options: { captchaToken: x[1] } }); }).then(function (r) {
         go.disabled = false;
         var sess = r && r.data && r.data.session;
         if (r && r.error || !sess) {

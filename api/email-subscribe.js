@@ -23,6 +23,8 @@ function requestGuard(req) {
   return null;
 }
 
+const { verifyTurnstile, clientIp } = require('./_lib/turnstile');
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ ok: false }); }
@@ -34,6 +36,7 @@ module.exports = async (req, res) => {
   if (b.company) return res.status(200).json({ ok: true, pending: true }); // bot: pretend success, do nothing
   const email = String(b.email || '').trim().toLowerCase();
   if (!validEmail(email)) return res.status(400).json({ ok: false, error: 'invalid_email' });
+  if (!(await verifyTurnstile(b.cf_turnstile, clientIp(req)))) return res.status(403).json({ ok: false, error: 'bot_check_failed' });
   const r = await startSubscription({
     email, firstName: b.first_name, source: 'newsletter-form', page: b.page, userAgent: req.headers && req.headers['user-agent'],
   });

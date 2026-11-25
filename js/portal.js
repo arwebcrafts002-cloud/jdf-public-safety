@@ -137,7 +137,7 @@
       e.preventDefault();
       var f = e.target, btn = f.querySelector('[type="submit"]');
       say(msg, 'Signing in…'); btn.disabled = true;
-      db.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value }).then(function (r) {
+      (window.jdfCaptcha ? window.jdfCaptcha() : Promise.resolve('')).then(function (tok) { return db.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value, options: { captchaToken: tok } }); }).then(function (r) {
         btn.disabled = false;
         if (r.error) return say(msg, /confirm/i.test(r.error.message) ? 'Confirm your email first. Check your inbox for the link we sent.' : 'That email and password do not match an account.', true);
         // Stay on this page: the member app opens in place, on the section the address asked for (#classes, ...).
@@ -154,10 +154,10 @@
       say(msg, 'Creating your account…');
       // From self-defense.html: remember to open the interest list after the confirmation email brings them back.
       try { if (/[?&]interest=1(&|$)/.test(location.search)) localStorage.setItem('jdf_classes_interest', JSON.stringify({ at: Date.now() })); } catch (err) { /* private mode */ }
-      db.auth.signUp({
+      (window.jdfCaptcha ? window.jdfCaptcha() : Promise.resolve('')).then(function (tok) { return db.auth.signUp({
         email: f.email.value.trim(), password: f.password.value,
-        options: { data: { full_name: f.full_name.value.trim(), phone: f.phone.value.trim() }, emailRedirectTo: location.origin + '/account.html' }
-      }).then(function (r) {
+        options: { captchaToken: tok, data: { full_name: f.full_name.value.trim(), phone: f.phone.value.trim() }, emailRedirectTo: location.origin + '/account.html' }
+      }); }).then(function (r) {
         var em = f.email.value.trim();
         // Supabase answers an already-registered email with an error, or (with email confirmation on) with a user that
         // has no identities. Either way: this person already has an account, so take them to Sign in.
@@ -176,7 +176,7 @@
     $('#p-forgot').addEventListener('click', function () {
       var email = $('#p-signin').email.value.trim();
       if (!email) return say(msg, 'Enter your email above first.', true);
-      db.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/account.html' }).then(function () {
+      (window.jdfCaptcha ? window.jdfCaptcha() : Promise.resolve('')).then(function (tok) { return db.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/account.html', captchaToken: tok }); }).then(function () {
         say(msg, 'If that address has an account, a reset link is on its way.');
       });
     });
@@ -910,7 +910,7 @@
       if (next.length < 10) return say(wmsg, 'Use a new password of at least 10 characters.', true);
       if (next === now) return say(wmsg, 'Choose a new password that is different from the current one.', true);
       btn.disabled = true; say(wmsg, 'Checking…');
-      db.auth.signInWithPassword({ email: session.user.email, password: now }).then(function (r) {
+      (window.jdfCaptcha ? window.jdfCaptcha() : Promise.resolve('')).then(function (tok) { return db.auth.signInWithPassword({ email: session.user.email, password: now, options: { captchaToken: tok } }); }).then(function (r) {
         if (r.error) { btn.disabled = false; return say(wmsg, 'Your current password is not right.', true); }
         return db.auth.updateUser({ password: next }).then(function (u) {
           btn.disabled = false;

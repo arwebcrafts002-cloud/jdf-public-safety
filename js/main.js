@@ -187,7 +187,7 @@
         if (btn) { btn.textContent = originalText; btn.disabled = false; }
       }
 
-      fetch('/api/intake', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+      (window.jdfCaptcha ? window.jdfCaptcha() : Promise.resolve('')).then(function (tok) { payload.cf_turnstile = tok; return fetch('/api/intake', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); })
         .then(function (r) { note(r.ok); })
         .catch(function () { note(false); });
     });

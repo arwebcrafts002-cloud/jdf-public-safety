@@ -256,6 +256,8 @@ function requestGuard(req) {
   return null;
 }
 
+const { verifyTurnstile, clientIp } = require('./_lib/turnstile');
+
 module.exports = async (req, res) => {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -275,6 +277,8 @@ module.exports = async (req, res) => {
 
   const table = Object.prototype.hasOwnProperty.call(TYPES, body.type) ? TYPES[body.type] : null;
   if (!table) return res.status(400).json({ ok: false, error: 'unknown_type' });
+  // Bot check on public forms. Gifts are not checked here: /api/square-pay has its own limits and Square's fraud checks.
+  if (body.type !== 'donation_intent' && !(await verifyTurnstile(body.cf_turnstile, clientIp(req)))) return res.status(403).json({ ok: false, error: 'bot_check_failed' });
 
   const meta = { page: clean(body.page, 120), user_agent: clean(req.headers['user-agent'], 300) };
   let cat = null;

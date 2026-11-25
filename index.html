@@ -408,8 +408,7 @@
           var email = f.email.value.trim();
           if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg.textContent = 'Please enter a valid email address.'; return; }
           btn.disabled = true; msg.textContent = 'Sending...';
-          fetch('/api/email-subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: email, page: 'home', company: f.company.value }) })
+          (window.jdfCaptcha ? window.jdfCaptcha() : Promise.resolve('')).then(function (tok) { return fetch('/api/email-subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email, page: 'home', company: f.company.value , cf_turnstile: tok }) }); })
             .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return r.ok && j.ok !== false; }); })
             .then(function (ok) {
               btn.disabled = false;
@@ -488,6 +487,7 @@
     </div>
   </footer>
   <script src="js/sample-mode.js?v=2" defer></script>  <!-- sample mode: off unless ?sample=1; must stay first -->
+  <script src="js/turnstile.js" defer></script>
   <script src="js/main.js" defer></script>
   <script src="js/motion.js?v=2" defer></script>
   <script src="js/widget.js?v=2" defer></script>
