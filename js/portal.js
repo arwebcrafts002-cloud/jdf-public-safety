@@ -169,7 +169,9 @@
         if (r.error) return say(msg, r.error.message, true);
         f.reset();
         if (r.data.session) { say(msg, ''); return start(r.data.session); }
-        say(msg, 'Check your email and click the link to confirm your address. Then sign in.');
+        msg.className = 'p-msg ok p-msg-big';
+        msg.innerHTML = '<b>Almost done. Check your email.</b><span>We sent a confirmation link to <strong>' + String(em).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }) + '</strong>. Click it to finish creating your account. No email after a few minutes? Check your spam or promotions folder.</span>';
+        try { msg.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { /* old browser */ }
       });
     });
 

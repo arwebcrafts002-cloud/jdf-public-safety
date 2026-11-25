@@ -534,3 +534,7 @@
 .m-phone-ask { margin: 0 0 18px; padding: 16px; border: 1px solid #f0c27a; border-radius: 12px; background: #fff8ec; }
 .m-phone-ask h2 { margin: 0 0 6px; font-size: 18px; }
 .m-phone-ask p { margin: 0 0 12px; }
+
+/* Sign-up done: the "check your email" message is the next step, so make it big (24 Nov 2026). */
+.p-msg.p-msg-big { display: grid; gap: 6px; padding: 18px 20px; font-size: 17px; line-height: 1.5; border: 2px solid #34a853; border-radius: 12px; }
+.p-msg.p-msg-big b { font-size: 20px; }
