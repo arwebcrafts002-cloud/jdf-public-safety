@@ -191,6 +191,17 @@
       });
     });
 
+    /* Continue with Google (24 Nov 2026). Returns here with the same address, so ?go=classes&interest=1 and
+       ?next=staff still work. Supabase links a Google sign-in to an existing account with the same email. */
+    var gbtn = $('#p-google');
+    if (gbtn) gbtn.addEventListener('click', function () {
+      try { if (/[?&]interest=1(&|$)/.test(location.search)) localStorage.setItem('jdf_classes_interest', JSON.stringify({ at: Date.now() })); } catch (err) { /* private mode */ }
+      say(msg, 'Opening Google…');
+      db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname + location.search } }).then(function (r) {
+        if (r && r.error) say(msg, 'Google sign-in did not start. Please try again, or use your email.', true);
+      });
+    });
+
     db.auth.getSession().then(function (r) {
       if (isRecovery) return show(r.data.session ? 'newpw' : 'auth');
       if (r.data.session) start(r.data.session); else show('auth');
@@ -220,6 +231,7 @@
         var sl = $('#m-staff-link'); if (sl) sl.hidden = false;
       }
       app.update('profile', me);
+      if (p && !me.phone) askPhone(me);
       classes(session, me);
       settings(session, me);
       ambassador(session, me);
@@ -824,6 +836,31 @@
       showSaved(r && !r.error ? r.data : null);
       if (want) openForm(true);
     }, function () { showSaved(null); if (want) openForm(true); });
+  }
+
+  /* First sign-in with Google: Google gives a name and email but no phone. Ask once, at the top of the member area. */
+  function askPhone(me) {
+    var host = $('[data-view="me"]'); if (!host || $('#m-phone-ask')) return;
+    var box = document.createElement('form');
+    box.id = 'm-phone-ask'; box.className = 'm-phone-ask';
+    box.innerHTML = '<h2>One more step</h2><p>Add your mobile phone so JDF can reach you about classes. Staff may call to confirm new members.</p>' +
+      '<div class="m-field"><label for="pa-name">Full name</label><input id="pa-name" name="full_name" autocomplete="name" required></div>' +
+      '<div class="m-field"><label for="pa-phone">Mobile phone</label><input id="pa-phone" name="phone" type="tel" autocomplete="tel" required></div>' +
+      '<button class="m-btn" type="submit">Save</button> <span class="m-msg" id="pa-msg" role="status"></span>';
+    box.elements.full_name.value = me.full_name || '';
+    var demo = $('#m-demo'); host.insertBefore(box, demo ? demo.nextSibling : host.firstChild);
+    box.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var name = box.elements.full_name.value.trim(), phone = box.elements.phone.value.trim(), m = $('#pa-msg');
+      if (!name || phone.replace(/\D/g, '').length < 10) { m.textContent = 'Enter your name and a 10 digit phone number.'; return; }
+      db.rpc('update_my_profile', { p_full_name: name, p_phone: phone }).then(function (r) {
+        if (r.error) { m.textContent = 'That did not save. Please try again.'; return; }
+        me.full_name = name; me.phone = phone;
+        var pf = $('#pf-form'); if (pf) { pf.elements.full_name.value = name; pf.elements.phone.value = phone; }
+        app.update('profile', me);
+        box.remove();
+      });
+    });
   }
 
   /* ---------------- Profile --------------------------------- */

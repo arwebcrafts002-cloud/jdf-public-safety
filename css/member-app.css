@@ -523,3 +523,12 @@
 }
 @media (prefers-reduced-motion: reduce) { .m-prog i { transition: none; } }
 .a-form .m-two .m-field { align-content: start; }
+
+/* Continue with Google (24 Nov 2026) */
+.m-google { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; margin: 4px 0 6px; padding: 10px 16px; border: 1px solid #c7ccd6; border-radius: 10px; background: #fff; color: #1f2937; font: 600 15px var(--font-main); cursor: pointer; }
+.m-google:hover { background: #f6f7f9; border-color: #9aa3b2; }
+.m-or { display: flex; align-items: center; gap: 10px; margin: 10px 0 14px; color: #6b7280; font-size: 13px; }
+.m-or::before, .m-or::after { content: ""; flex: 1; height: 1px; background: #e2e5ea; }
+.m-phone-ask { margin: 0 0 18px; padding: 16px; border: 1px solid #f0c27a; border-radius: 12px; background: #fff8ec; }
+.m-phone-ask h2 { margin: 0 0 6px; font-size: 18px; }
+.m-phone-ask p { margin: 0 0 12px; }
