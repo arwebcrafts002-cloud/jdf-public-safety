@@ -376,10 +376,14 @@ async function apply(db, me, body, now) {
   const slug = await freeSlug(db, body.slug ? String(body.slug).toLowerCase() : '', fields.display_name, null);
   // Lane invite: the invitation or referral link this application came through (api/_lib/invites.js). Never blocks an application.
   const from = await require('./invites.js').attribution(db, me, body, now || Date.now());
-  const row = Object.assign({ profile_id: me.id, slug, status: 'pending', created_at: at, updated_at: at }, fields, from);
+  // Brandon, 25 Nov 2026: someone who joins through an invitation or a member's referral link is approved at once.
+  // Everyone else still waits for staff. Staff can pause or hide anyone afterwards.
+  const invited = !!(from && (from.invite_id || from.referred_by));
+  const row = Object.assign({ profile_id: me.id, slug, status: invited ? 'approved' : 'pending', created_at: at, updated_at: at }, invited ? { approved_at: at } : {}, fields, from);
   try {
     const made = await db.rest('ambassadors', { method: 'POST', prefer: 'return=representation', body: row });
-    return { ambassador: ownView(made[0] || row, null), created: true };
+    if (invited) await require('./invites.js').markApproved(db, made[0] || row, now || Date.now());
+    return { ambassador: ownView(made[0] || row, null), created: true, auto_approved: invited };
   } catch (e) {
     if (/23505/.test(String(e.code || e.message))) throw new Bad(409, 'exists');
     throw e;

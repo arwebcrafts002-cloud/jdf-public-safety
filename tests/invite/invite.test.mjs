@@ -214,7 +214,9 @@ test('attribution: invite token and member referral link flow through to the app
   const stored = w.db.tables.ambassadors.find((a) => a.profile_id === w.eli.id);
   assert.equal(stored.invite_id, invites(w)[0].id);
   assert.equal(stored.referred_by, w.dana.id);
-  assert.deepEqual([invites(w)[0].status, !!invites(w)[0].applied_at, invites(w)[0].joined_profile_id], ['applied', true, w.eli.id]);
+  // 25 Nov 2026: an invited applicant is approved at once, and the invitation says so.
+  assert.equal(stored.status, 'approved');
+  assert.deepEqual([invites(w)[0].status, !!invites(w)[0].applied_at, invites(w)[0].joined_profile_id], ['approved', true, w.eli.id]);
   let list = await staff(w, 'ambassadors.list', {});
   assert.equal(list.body.rows.find((x) => x.slug === stored.slug).invited_by, 'Invited by Dana Sample');
   // approval is stamped on the invitation and shows to the member as approved
