@@ -147,7 +147,7 @@ def footer(p):
       <div class="smallprint">
         <span>In an emergency, call <a href="tel:911">911</a> first.</span>
         <span>Armed response by KD Security, PPO# 120677</span>
-        <span>&copy; 2026 JDF Public Safety &nbsp;&middot;&nbsp; <a href="{p}privacy.html">Privacy</a> &nbsp;&middot;&nbsp; <a class="staff-link" href="{p}admin.html" rel="nofollow">Staff sign in</a></span>
+        <span>&copy; 2026 JDF Public Safety &nbsp;&middot;&nbsp; <a href="{p}privacy.html">Privacy</a> &nbsp;&middot;&nbsp; <a href="{p}terms.html">Terms</a> &nbsp;&middot;&nbsp; <a class="staff-link" href="{p}admin.html" rel="nofollow">Staff sign in</a></span>
       </div>
     </div>
   </footer>'''
