@@ -120,6 +120,13 @@
     /* "New here? Create an account" and account.html#signup open the Create account tab. */
     function showSignup() { var t = $('[data-tab="signup"]'); if (t) t.click(); }
     $$('[data-go-signup]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); showSignup(); }); });
+    /* Existing members who land on Create account (e.g. Register now on self-defense.html) switch to Sign in, keeping
+       the email they typed. The address keeps ?go=classes&interest=1, so signing in still opens the interest form. */
+    function showSignin(email) {
+      var t = $('[data-tab="signin"]'); if (t) t.click();
+      var si = $('#p-signin'); if (si && email) { si.email.value = email; if (si.password) si.password.focus(); }
+    }
+    $$('[data-go-signin]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); showSignin($('#p-signup').email.value.trim()); }); });
     if (location.hash === '#signup' || prefill.signup || /^#signup\?/.test(location.hash)) showSignup();
     // Lane AE: the address from a receipt email or the thank-you page, in both forms (it can still be changed).
     if (prefill.email) { $('#su-email').value = prefill.email; $('#si-email').value = prefill.email; }
@@ -151,6 +158,14 @@
         email: f.email.value.trim(), password: f.password.value,
         options: { data: { full_name: f.full_name.value.trim(), phone: f.phone.value.trim() }, emailRedirectTo: location.origin + '/account.html' }
       }).then(function (r) {
+        var em = f.email.value.trim();
+        // Supabase answers an already-registered email with an error, or (with email confirmation on) with a user that
+        // has no identities. Either way: this person already has an account, so take them to Sign in.
+        if ((r.error && /already|registered|exists/i.test(r.error.message)) || (!r.error && r.data && r.data.user && Array.isArray(r.data.user.identities) && r.data.user.identities.length === 0)) {
+          f.password.value = '';
+          showSignin(em);
+          return say(msg, 'You already have an account with ' + em + '. Sign in below. Forgot your password? Use "Forgot your password?" to reset it.');
+        }
         if (r.error) return say(msg, r.error.message, true);
         f.reset();
         if (r.data.session) { say(msg, ''); return start(r.data.session); }
