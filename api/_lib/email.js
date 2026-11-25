@@ -230,6 +230,18 @@ async function logSend(row) {
   const redact = (v) => String(v).replace(/(ambassador-join\?t=|[?&]link_email=)[^"'&\s<>]+/g, '$1[redacted]');
   if (typeof clean.html === 'string') clean.html = redact(clean.html);
   if (clean.data != null) { try { clean.data = JSON.parse(redact(JSON.stringify(clean.data))); } catch (e) { clean.data = null; } }
+  // Security review 24 Nov 2026: the log must never hold a class address or a working private link. Training
+  // emails keep no HTML and their location fields are withheld; receipt, confirm, unsubscribe and manage links lose
+  // their tokens. Staff can still see who was sent what, and when.
+  if (/^training/.test(String(clean.template || ''))) {
+    clean.html = null;
+    if (clean.data && typeof clean.data === 'object') {
+      for (const k of ['session_location', 'location', 'arrival_notes', 'venue', 'address']) if (k in clean.data && clean.data[k]) clean.data[k] = '[withheld]';
+    }
+  }
+  const tok = (v) => String(v).replace(/([?&](?:t|token|sig|s|k|key|code|id)=)[^"'&\s<>]{8,}/g, '$1[redacted]');
+  if (typeof clean.html === 'string') clean.html = tok(clean.html);
+  if (clean.data != null) { try { clean.data = JSON.parse(tok(JSON.stringify(clean.data))); } catch (e) { clean.data = null; } }
   if (clean.error) clean.error = String(clean.error).slice(0, 300);
   if (typeof clean.html === 'string' && clean.html.length > HTML_CAP) clean.html = null;
   if (clean.data !== undefined && clean.data !== null) {
