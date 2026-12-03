@@ -46,3 +46,18 @@ fieldset.v-bad legend, .v-ack.v-bad { color: #ef4444; }
   .vl-card strong { font-size: 18px; }
   .vl-card span { font-size: 14px; }
 }
+
+/* Form look, matching the contact form (style.css form.jdf-form) without that class, which js/main.js would also handle. */
+form.v-form { background: #fff; border: 1px solid var(--border-light, #e3e7ee); border-radius: 16px; padding: 32px; box-shadow: 0 4px 20px rgba(0, 17, 39, .05); }
+form.v-form .form-group { margin: 0 0 18px; }
+form.v-form .form-group > label, form.v-form .v-choice legend { display: block; font-weight: 700; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; margin: 0 0 8px; color: var(--brand-navy, #0b1329); line-height: 1.5; }
+form.v-form .v-choice legend small, form.v-form .optional { text-transform: none; letter-spacing: 0; font-weight: 500; opacity: .7; }
+form.v-form input:not([type="checkbox"]):not([type="radio"]), form.v-form textarea, form.v-form select {
+  display: block; width: 100%; padding: 13px 16px; background: var(--bg-alt, #f8fafc); color: var(--slate-900, #0f172a);
+  border: 1px solid var(--slate-300, #cbd5e1); border-radius: 10px; margin: 0; font-size: 16px; font-family: inherit; transition: border-color .2s, box-shadow .2s, background .2s;
+}
+form.v-form input:not([type="checkbox"]):not([type="radio"]):focus, form.v-form textarea:focus, form.v-form select:focus { outline: none; background: #fff; border-color: var(--gold, #d68c04); box-shadow: 0 0 0 3px rgba(214, 140, 4, .18); }
+form.v-form textarea { min-height: 110px; resize: vertical; }
+form.v-form .v-opt { font-size: 15px; color: var(--slate-700, #334155); }
+form.v-form .v-opt input { accent-color: #b87403; }
+@media (max-width: 640px) { form.v-form { padding: 20px 16px; border-radius: 14px; } }
