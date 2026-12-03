@@ -379,3 +379,8 @@
 /* The donate page: the header scrolls away (no sticky bar) and its Donate button is hidden, they are already here. */
 .d-page .site-header { position: relative !important; top: auto; }
 .d-page .top-cta { display: none !important; }
+@media (max-width: 640px) {
+  .x-amt { min-height: 52px; }
+  .x-custom { min-height: 50px; }
+  .x-pane .x-btn-give { min-height: 50px; box-shadow: 0 8px 20px -6px rgba(11,19,41,.3); }
+}

@@ -182,7 +182,7 @@ def apply(f):
     head_end = h.index('</head>')
     head = h[:head_end]
     last = list(re.finditer(r'[ \t]*<link rel="stylesheet" href="[^"]+">\n', head))[-1]
-    h = h[:last.end()] + f'  <link rel="stylesheet" href="{p}css/site-shell.css?v=6">\n' + h[last.end():]
+    h = h[:last.end()] + f'  <link rel="stylesheet" href="{p}css/site-shell.css?v=7">\n' + h[last.end():]
     # cache-busters for the shared motion layer (bump MOTION_V when css/motion.css or js/motion.js changes)
     h = re.sub(r'(href="/?css/motion\.css)(\?v=\d+)?"', lambda m: '%s?v=%d"' % (m.group(1), MOTION_V), h)
     h = re.sub(r'(src="/?js/motion\.js)(\?v=\d+)?"', lambda m: '%s?v=%d"' % (m.group(1), MOTION_V), h)

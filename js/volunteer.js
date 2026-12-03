@@ -48,8 +48,8 @@
         thanks.setAttribute('role', 'status');
         thanks.tabIndex = -1;
         thanks.innerHTML = form.getAttribute('data-v-intake') === 'volunteer'
-          ? '<h2>Thank you for applying.</h2><p>We received your Community Ambassador application. Our team will review it and contact you. In an emergency, call 911.</p>'
-          : '<h2>Thank you.</h2><p>We received your message and will be in touch. Ready to apply now? <a href="volunteer.html">Fill in the volunteer application</a>. In an emergency, call 911.</p>';
+          ? '<h2>Thank you for applying.</h2><p>We received your Community Ambassador application. Our team will review it and contact you.</p>'
+          : '<h2>Thank you.</h2><p>We received your message and will be in touch. Ready to apply now? <a href="volunteer.html">Fill in the volunteer application</a>.</p>';
         form.replaceWith(thanks);
         thanks.focus();
       }

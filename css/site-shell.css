@@ -15,13 +15,15 @@ body .site-header .top-cta::after { display: none; }
 /* ---------- Header bar --------------------------------------- */
 body .site-header { background: #fff; border-bottom: 1px solid var(--shell-line); border-image: none; box-shadow: 0 1px 0 #e5a52a33, 0 2px 14px rgba(11,19,41,.07); }
 body .site-header .navbar { display: flex; align-items: center; justify-content: flex-start; gap: 28px; min-height: 72px; padding: 6px 0; flex-wrap: nowrap; }
-body .site-header.is-scrolled .navbar { min-height: 64px; padding: 4px 0; }
+/* Header keeps one height when scrolled: it is sticky and in the flow, so any shrink moves the whole page
+   under the finger and, near the 40px threshold, toggles back and forth (the iPhone "shake"). */
+body .site-header.is-scrolled .navbar { min-height: 72px; padding: 6px 0; }
 body .site-header .brand { flex: none; display: block; line-height: 0; }
 body .site-header .brand-logo, body .site-header.is-scrolled .brand-logo {
   width: 52px; height: 52px; max-width: none; max-height: none; object-fit: contain; display: block;
   background: none; border: 0; border-radius: 0; box-shadow: none; filter: none; transition: transform .2s ease;
 }
-body .site-header.is-scrolled .brand-logo { width: 46px; height: 46px; }
+body .site-header.is-scrolled .brand-logo { width: 52px; height: 52px; }
 body .site-header .brand:hover .brand-logo { transform: scale(1.04); }
 body .site-header .brand:focus-visible, body .site-header a:focus-visible, body .site-header button:focus-visible,
 body .site-footer a:focus-visible { outline: 3px solid var(--shell-gold-hi); outline-offset: 3px; border-radius: 6px; }
@@ -86,7 +88,7 @@ body .site-header .mobile-nav-cta .top-cta { padding: 16px; font-size: 16px; }
   body .site-header .hamburger { display: flex; }
   body .site-header .nav-right { margin-left: auto; gap: 10px; }
   body .site-header .hamburger { margin-left: 0; }
-  body .site-header .navbar { gap: 14px; min-height: 64px; }
+  body .site-header .navbar, body .site-header.is-scrolled .navbar { gap: 14px; min-height: 64px; }
   body .site-header .brand-logo, body .site-header.is-scrolled .brand-logo { width: 46px; height: 46px; }
 }
 @media (max-width: 440px) {
@@ -462,3 +464,8 @@ body .site-footer .smallprint a.staff-link { color: #475569; font-weight: 500; t
   /* "pretty" was already on (main p) and is what made the last four lines ragged on phones: plain wrapping fills each line. */
   body .hero .hero-copy, body main .hero p.hero-copy { text-wrap: wrap; }
 }
+
+/* No size change on the sticky header when scrolled (prevents layout jump / shake on iOS). */
+body .site-header .navbar, body .site-header .brand-logo { transition: none; }
+.site-header.is-scrolled .brand-mark { height: 56px; }
+@media (max-width: 560px) { .site-header.is-scrolled .brand-mark { height: 44px; } }
