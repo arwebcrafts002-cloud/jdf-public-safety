@@ -1,0 +1,28 @@
+/* Volunteer application and get-involved pages (v- classes). */
+.v-narrow { max-width: 760px; }
+.v-page .pg-formhead h1 { font-family: Outfit, Inter, sans-serif; font-size: clamp(28px, 4vw, 40px); margin-bottom: 12px; }
+.v-page .pg-formhead p { margin-bottom: 10px; line-height: 1.6; }
+.v-share { font-size: 14px; opacity: .85; }
+.v-share a, .v-inline { text-decoration: underline; }
+.v-form { margin-top: 24px; }
+.v-form textarea { min-height: 110px; width: 100%; }
+.v-choice { border: 0; padding: 0; margin: 0 0 20px; min-width: 0; }
+.v-choice legend { font-weight: 600; margin-bottom: 10px; line-height: 1.5; }
+.v-choice legend small { font-weight: 400; opacity: .75; }
+.v-opts { display: grid; gap: 8px; }
+.v-opt { display: flex; align-items: flex-start; gap: 10px; font-weight: 400; cursor: pointer; line-height: 1.5; }
+.v-opt input { width: 18px; height: 18px; margin-top: 3px; flex: 0 0 auto; accent-color: #c9a227; }
+.v-inline { font-size: 13px; margin: -4px 0 4px 28px; display: inline-block; }
+.v-ack { padding: 14px 16px; border: 1px solid rgba(201, 162, 39, .45); border-radius: 8px; }
+.v-bad input:not([type]), input.v-bad, textarea.v-bad { border-color: #ef4444 !important; }
+fieldset.v-bad legend, .v-ack.v-bad { color: #ef4444; }
+.v-ack.v-bad { border-color: #ef4444; }
+.v-small { font-size: 12px; opacity: .75; margin-bottom: 16px; }
+.v-cta { display: block; margin: 20px 0 8px; padding: 18px 20px; border-radius: 10px; background: #0b1329; color: #fff; border: 1px solid #c9a227; text-decoration: none; }
+.v-cta strong { color: #e8c766; margin-right: 6px; }
+.v-cta span { text-decoration: underline; }
+.v-result { background: #7f1d1d; border: 1px solid #f87171; color: #fef2f2; padding: 16px 20px; border-radius: 8px; margin-top: 18px; font-weight: 700; font-size: 14px; line-height: 1.6; }
+.v-result a { color: inherit; text-decoration: underline; }
+.v-thanks { background: #064e3b; border: 1px solid #10b981; color: #ecfdf5; padding: 24px; border-radius: 10px; margin-top: 24px; }
+.v-thanks h2 { margin: 0 0 8px; color: inherit; }
+.v-thanks a { color: inherit; text-decoration: underline; }

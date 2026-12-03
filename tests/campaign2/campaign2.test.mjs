@@ -172,10 +172,11 @@ test('donate form: the anonymous box says what unticked means; give.html has the
   const s80 = 'of every religious hate crime reported anywhere in Los Angeles County in 2024 targeted Jewish people';
   const s54 = 'of hate-crime victimizations are never reported to police (U.S. Bureau of Justice Statistics, 2011-2015)';
   assert.ok(home.includes(s80) && home.includes(s54), 'the home page still has these exact lines');
-  assert.ok(g.includes('<dt>80%</dt><dd>' + s80 + '</dd>') && g.includes('<dt>54%</dt><dd>' + s54 + '</dd>'));
+  // 3 Dec (Brandon: "very wordy"): /give uses a short form of the same two figures, with the sources underneath.
+  assert.ok(g.includes('<dt>80%</dt><dd>of religious hate crimes reported in LA County in 2024 targeted Jewish people</dd>') && g.includes('<dt>54%</dt><dd>of hate-crime victimizations go unreported to police</dd>'));
   const band = g.indexOf('class="g-stats"');
-  assert.ok(band > g.indexOf('class="g-does"') && band < g.indexOf('class="g-levels"'));
-  assert.match(g, /Sources: Los Angeles County hate crime data \(2024\); U\.S\. Bureau of Justice Statistics\./);
+  assert.ok(band < g.indexOf('class="g-does"') && band < g.indexOf('class="g-levels"'));
+  assert.match(g, /Sources: Los Angeles County hate crime data \(2024\); U\.S\. Bureau of Justice Statistics \(2011-2015\)\./);
   assert.match(g, /first and last name may appear under Recent gifts/);
   for (const f of ['give.html', 'js/give.js', 'css/give.css', 'donate.html']) assert.ok(!/[–—]/.test(read(f)), f + ' has an en or em dash');
   assert.ok(!/Pico|Beverlywood/i.test(g));

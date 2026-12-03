@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&display=swap">
-  <link rel="stylesheet" href="css/give.css?v=8">
+  <link rel="stylesheet" href="css/give.css?v=9">
   <link rel="stylesheet" href="css/voices.css">
   <!-- seo -->
   <link rel="canonical" href="https://www.lajdf.com/give">
@@ -75,7 +75,7 @@
       <div class="g-hero-text">
         <p class="g-kicker">Year-end campaign 2026</p>
         <h1 id="g-h1">Keep patrol on our streets <em>into 2027.</em></h1>
-        <p class="g-lede">Help us raise $250,000 by December 31. Every gift funds trained, armed patrol and 24/7 dispatch for the whole community.</p>
+        <p class="g-lede">JDF runs only on community gifts, and we need your help to keep patrols on the street. Help us raise $250,000 by December 31. Every dollar counts.</p>
 
         <div class="g-meter" id="g-meter">
           <p class="g-live g-live-hero"><i aria-hidden="true"></i>Live</p>
@@ -125,15 +125,43 @@
       </div>
     </section>
 
-    <!-- Community voices (js/voices.js): empty, and invisible, until staff publish a testimonial. Sits between the
-         teams and Recent gifts (Brandon, 3 Dec), followed by a big give button. -->
+    <!-- Community voices (Brandon, 3 Dec): video testimonials right after the teams. js/voices.js fills the mount once
+         staff publish one (Staff > Testimonials); until then the short "coming soon" note shows (js/give.js hides it). -->
     <div class="v-voices" data-voices></div>
-
-    <section class="g-final g-final-mid" aria-label="Give now">
+    <section class="g-voices-soon" id="g-voices-soon" aria-label="Community voices">
       <div class="g-wrap">
-        <h2>Join them. Give today.</h2>
-        <p>Every gift counts toward the year-end campaign.</p>
-        <a href="donate.html?amount=180" class="g-btn g-btn-lg" data-give>Give now</a>
+        <p><b>Community voices.</b> Videos from rabbis, business owners and neighbors are coming soon. Have a story about JDF? Send a 30-second phone video to <a href="mailto:info@lajdf.com">info@lajdf.com</a>.</p>
+      </div>
+    </section>
+
+    <!-- The ask, short (replaces the big "Join them" block, 3 Dec) -->
+    <section class="g-need" aria-labelledby="g-need-h">
+      <div class="g-wrap g-need-in">
+        <div>
+          <h2 id="g-need-h">JDF needs your help.</h2>
+          <p>Patrol, dispatch, K-9 and training cost money every single day, and community gifts are all we run on. Every dollar keeps a unit on the street.</p>
+        </div>
+        <a href="donate.html?amount=180" class="g-btn" data-give>Give now</a>
+      </div>
+    </section>
+
+    <!-- 5. Ambassadors: the way in (the teams board itself is near the top) -->
+    <section class="g-join-sec" id="ambassadors" aria-labelledby="g-join-h">
+      <div class="g-wrap g-join-in">
+        <div class="g-join-lead">
+          <h2 id="g-join-h" class="g-h2">Lead a team.</h2>
+          <p class="g-sub">Ambassadors raise money through their own page and link, toward a goal they set. Your team shows on the board at the top of this page.</p>
+        </div>
+        <div class="g-join">
+          <ol class="g-join-steps">
+            <li><b>Make a free account</b>and apply from your member page.</li>
+            <li><b>Set your goal and tell people why</b>with a short note on how JDF made your community safer.</li>
+            <li><b>Share your link</b>on WhatsApp, by text or by email. You get an email each time someone gives.</li>
+          </ol>
+          <a href="account.html#ambassador" class="g-btn g-btn-dark">Apply to be an ambassador</a>
+          <p class="g-join-note">JDF staff approve every ambassador before a page goes live.</p>
+          <p class="g-join-note"><a href="flyer.html">Print a flyer</a></p>
+        </div>
       </div>
     </section>
 
@@ -158,33 +186,33 @@
     </section>
 
 
-    <!-- 2. The case, short -->
-    <section class="g-does" aria-labelledby="g-does-h">
-      <div class="g-wrap g-does-in">
-        <div class="g-does-head">
-          <h2 id="g-does-h" class="g-h2">Presence before the incident.</h2>
-          <p>JDF Public Safety is a community-funded nonprofit. Our patrols deter hate crime against our community, and they also respond to home and car break-ins, theft, vandalism, harassment and suspicious activity, for everyone on the block.</p>
-          <p class="g-911"><a href="tel:911">911 comes first.</a> JDF works alongside LAPD and never replaces it.</p>
-        </div>
-        <ol class="g-work">
-          <li><h3>Armed patrol</h3><p>Marked and unmarked units on the street, day and night.</p></li>
-          <li><h3>24/7 dispatch</h3><p>A hotline answered by people who know the area, with immediate escalation to 911.</p></li>
-          <li><h3>K-9 sweeps</h3><p>Certified explosive-detection teams for schools, synagogues and community events.</p></li>
-          <li><h3>Training</h3><p>Self-defense and awareness classes for women, kids and families.</p></li>
-        </ol>
+
+
+    <!-- The documented threat, short (Brandon, 3 Dec: "very wordy"). Figures and sources are the home page's. -->
+    <section class="g-stats" aria-labelledby="g-stats-h">
+      <div class="g-wrap">
+        <p class="g-stats-k" id="g-stats-h">The threat is real</p>
+        <dl class="g-stats-row">
+          <div><dt>80%</dt><dd>of religious hate crimes reported in LA County in 2024 targeted Jewish people</dd></div>
+          <div><dt>54%</dt><dd>of hate-crime victimizations go unreported to police</dd></div>
+        </dl>
+        <p class="g-stats-src">Sources: Los Angeles County hate crime data (2024); U.S. Bureau of Justice Statistics (2011-2015).</p>
       </div>
     </section>
 
-    <!-- The documented threat, as one compact band (Brandon, 19 Nov). Figures, wording and sources are the home page's
-         (index.html, "The threat" section); change them there first. -->
-    <section class="g-stats" aria-labelledby="g-stats-h">
-      <div class="g-wrap">
-        <p class="g-stats-k" id="g-stats-h">The threat is documented, severe, and under-reported</p>
-        <dl class="g-stats-row">
-          <div><dt>80%</dt><dd>of every religious hate crime reported anywhere in Los Angeles County in 2024 targeted Jewish people</dd></div>
-          <div><dt>54%</dt><dd>of hate-crime victimizations are never reported to police (U.S. Bureau of Justice Statistics, 2011-2015)</dd></div>
-        </dl>
-        <p class="g-stats-src">Sources: Los Angeles County hate crime data (2024); U.S. Bureau of Justice Statistics.</p>
+    <!-- What JDF does, one line each (replaces "Presence before the incident", 3 Dec) -->
+    <section class="g-does" aria-labelledby="g-does-h">
+      <div class="g-wrap g-does-in">
+        <div class="g-does-head">
+          <h2 id="g-does-h" class="g-h2">What your gift keeps running.</h2>
+          <p class="g-911"><a href="tel:911">911 comes first.</a> JDF works alongside LAPD and never replaces it.</p>
+        </div>
+        <ol class="g-work">
+          <li><h3>Armed patrol</h3><p>Marked and unmarked units, day and night.</p></li>
+          <li><h3>24/7 dispatch</h3><p>A local hotline that escalates to 911.</p></li>
+          <li><h3>K-9 sweeps</h3><p>For schools, synagogues and events.</p></li>
+          <li><h3>Training</h3><p>Self-defense for women, kids and families.</p></li>
+        </ol>
       </div>
     </section>
 
@@ -223,25 +251,6 @@
       </div>
     </section>
 
-    <!-- 5. Ambassadors: the way in (the teams board itself is near the top) -->
-    <section class="g-join-sec" id="ambassadors" aria-labelledby="g-join-h">
-      <div class="g-wrap g-join-in">
-        <div class="g-join-lead">
-          <h2 id="g-join-h" class="g-h2">Lead a team.</h2>
-          <p class="g-sub">Ambassadors raise money through their own page and link, toward a goal they set. Your team shows on the board at the top of this page.</p>
-        </div>
-        <div class="g-join">
-          <ol class="g-join-steps">
-            <li><b>Make a free account</b>and apply from your member page.</li>
-            <li><b>Set your goal and tell people why</b>with a short note on how JDF made your community safer.</li>
-            <li><b>Share your link</b>on WhatsApp, by text or by email. You get an email each time someone gives.</li>
-          </ol>
-          <a href="account.html#ambassador" class="g-btn g-btn-dark">Apply to be an ambassador</a>
-          <p class="g-join-note">JDF staff approve every ambassador before a page goes live.</p>
-          <p class="g-join-note"><a href="flyer.html">Print a flyer</a></p>
-        </div>
-      </div>
-    </section>
 
     <!-- 6. Founders Club (D6) -->
     <section class="g-founders" aria-labelledby="g-founders-h">
@@ -278,7 +287,7 @@
     <section class="g-final" id="g-final" aria-labelledby="g-final-h">
       <div class="g-wrap">
         <h2 id="g-final-h">Give before December 31.</h2>
-        <p>Funded by the community, protecting everyone.</p>
+        <p>We cannot keep patrols running without you. Every dollar counts.</p>
         <a href="donate.html?amount=180" class="g-btn g-btn-lg" data-give>Give now</a>
         <p class="g-final-note">Payments are processed securely by Square. JDF never sees or stores your card number.</p>
       </div>
@@ -307,7 +316,7 @@
   </div>
 
   <script src="js/sample-mode.js?v=2" defer></script>  <!-- sample mode: off unless ?sample=1; must stay first -->
-  <script src="js/give.js?v=8" defer></script>
+  <script src="js/give.js?v=9" defer></script>
   <script src="js/voices.js" defer></script>
 </body>
 </html>

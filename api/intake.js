@@ -38,6 +38,8 @@ const TYPES = {
   donation_intent: 'donation_intents',
   report: 'concern_reports',
   contact: 'contact_messages',
+  volunteer: 'contact_messages',
+  get_involved: 'contact_messages',
   newsletter: 'subscribers',
 };
 
@@ -122,7 +124,42 @@ function fundFor(b, tier, cat) {
   return fund;
 }
 
+/* Volunteer application (volunteer.html) and the short get-involved form (get-involved.html). Both are stored in
+   contact_messages: the answers go in payload. Required fields are checked here; the browser's checks are a courtesy. */
+const VOLUNTEER_REQUIRED = ['name', 'email', 'phone', 'age', 'neighborhood', 'shul', 'why_volunteer', 'interests', 'meaning',
+  'days', 'times', 'frequency', 'experience', 'follow_direction', 'scenario_suspicious', 'scenario_disagree',
+  'scenario_confidential', 'tense_response', 'scenario_missed_shift', 'primary_responsibility', 'acknowledgment', 'signature'];
+const GET_INVOLVED_REQUIRED = ['name', 'email', 'interests'];
+const SKIP_KEYS = ['type', 'page', 'website', 'cf_turnstile'];
+const answer = (v) => {
+  if (Array.isArray(v)) v = v.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim()).join(', ');
+  else if (typeof v === 'boolean') v = v ? 'yes' : '';
+  return typeof v === 'string' && v.trim() ? v.trim().slice(0, 3000) : undefined;
+};
+function answers(b) {
+  const out = {};
+  for (const k of Object.keys(b).filter((x) => !SKIP_KEYS.includes(x)).slice(0, 50)) {
+    const v = answer(b[k]);
+    if (v !== undefined) out[k.slice(0, 40)] = v;
+  }
+  return out;
+}
+
 function row(type, b, meta, cat) {
+  if (type === 'volunteer' || type === 'get_involved') {
+    const a = answers(b);
+    const required = type === 'volunteer' ? VOLUNTEER_REQUIRED : GET_INVOLVED_REQUIRED;
+    if (!email(b.email) || required.some((k) => !a[k])) return null;
+    delete a.email;
+    return {
+      name: clean(b.name, 160),
+      email: email(b.email),
+      phone: clean(b.phone, 40),
+      message: type === 'volunteer' ? 'Volunteer application' : ('Get involved: ' + a.interests).slice(0, 6000),
+      payload: a,
+      ...meta,
+    };
+  }
   if (type === 'donation_intent') {
     const cents = centsFrom(b.amount, cat);
     if (!email(b.email) || cents === null) return null;
@@ -221,11 +258,16 @@ async function insert(table, record, depth) {
   throw new Error('db ' + res.status + ': ' + text);
 }
 
+const SUBJECTS = { volunteer: '[JDF site] New volunteer application', get_involved: '[JDF site] New get-involved request' };
+
 async function notifyStaff(type, record) {
   if (type === 'report') record = { notice: 'A new concern report was submitted. Read it in the database; contents are not emailed.', concern_type: record.concern_type };
   if (!process.env.RESEND_API_KEY || !process.env.STAFF_NOTIFY_TO || !process.env.EMAIL_FROM) return;
   const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-  const lines = Object.entries(record)
+  let entries = Object.entries(record);
+  // Volunteer and get-involved: every answer goes in the email, escaped.
+  if ((type === 'volunteer' || type === 'get_involved') && record.payload && typeof record.payload === 'object') entries = entries.concat(Object.entries(record.payload));
+  const lines = entries
     .filter(([, v]) => v !== null && v !== undefined && v !== '' && typeof v !== 'object')
     .map(([k, v]) => '<tr><td style="padding:4px 12px 4px 0;color:#64748b">' + esc(k) + '</td><td style="padding:4px 0"><b>' + esc(v) + '</b></td></tr>')
     .join('');
@@ -235,7 +277,7 @@ async function notifyStaff(type, record) {
     body: JSON.stringify({
       from: process.env.EMAIL_FROM,
       to: process.env.STAFF_NOTIFY_TO.split(',').map((s) => s.trim()).filter(Boolean),
-      subject: '[JDF site] New ' + type.replace('_', ' '),
+      subject: SUBJECTS[type] || '[JDF site] New ' + type.replace('_', ' '),
       html: '<table style="font:14px/1.5 Arial,sans-serif">' + lines + '</table>',
     }),
   }).catch(() => {});
@@ -332,4 +374,4 @@ module.exports = async (req, res) => {
   }
 };
 
-module.exports._test = { requestGuard, row, centsFrom, fundFor, tierFor, levelHasShirt };
+module.exports._test = { requestGuard, row, notifyStaff, centsFrom, fundFor, tierFor, levelHasShirt };

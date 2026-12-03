@@ -412,4 +412,12 @@
     });
     watched.forEach(function (el) { io.observe(el); });
   })();
+  // Community voices (3 Dec): hide the "coming soon" note once js/voices.js has drawn a testimonial.
+  (function () {
+    var mount = doc.querySelector ? doc.querySelector('[data-voices]') : null, soon = $('g-voices-soon');
+    if (!mount || !soon) return;
+    var check = function () { if (mount.children.length) soon.hidden = true; };
+    if (window.MutationObserver) new MutationObserver(check).observe(mount, { childList: true });
+    check();
+  })();
 })();

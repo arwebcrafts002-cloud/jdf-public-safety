@@ -89,12 +89,12 @@ test('recent gifts: real names (no cutoff date), one row per donor by record OR 
 test('give.html: teams board right after the hero, then recent gifts; the way in keeps #ambassadors; the card has its own goal and Give button', () => {
   const g = read('give.html');
   const at = (x) => { const i = g.indexOf(x); assert.ok(i > 0, x); return i; };
-  assert.ok(at('class="g-hero"') < at('id="teams"') && at('id="teams"') < at('data-voices') && at('data-voices') < at('g-final-mid') && at('g-final-mid') < at('id="g-recent"'));
+  assert.ok(at('class="g-hero"') < at('id="teams"') && at('id="teams"') < at('data-voices') && at('data-voices') < at('g-need') && at('g-need') < at('id="ambassadors"') && at('id="ambassadors"') < at('id="g-recent"'));
   assert.match(g, /<h2 id="g-teams-h" class="g-teams-h">Ambassador teams<\/h2>/);
   assert.match(g, /Each ambassador leads a team of supporters\. Tap a team to see it\./);
   assert.match(g, /Be the first ambassador\./);
   for (const id of ['g-lb', 'g-teams-all', 'g-teams-btn', 'g-teams-grid', 'g-teams-first', 'g-amb-goal-k', 'g-amb-pct', 'g-amb-gifts', 'g-amb-give', 'g-ticker', 'g-recent-more', 'g-ledger-seats']) at('id="' + id + '"');
-  assert.ok(at('id="ambassadors"') > at('class="g-levels"'), 'the join block stays lower down; the hero link still lands on it');
+  assert.ok(at('id="ambassadors"') < at('class="g-levels"'), 'Lead a team sits high on the page (Brandon, 3 Dec); the hero link still lands on it');
   assert.match(g, /href="#ambassadors" class="g-textlink">Become an ambassador/);
   assert.match(g, /class="g-live"><i aria-hidden="true"><\/i>Live<\/p>/);
   assert.match(g, /css\/give\.css\?v=\d+/); assert.match(g, /js\/give\.js\?v=\d+/); assert.match(g, /js\/sample-mode\.js\?v=2/);
