@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&display=swap">
-  <link rel="stylesheet" href="css/give.css?v=6">
+  <link rel="stylesheet" href="css/give.css?v=7">
   <link rel="stylesheet" href="css/voices.css">
   <!-- seo -->
   <link rel="canonical" href="https://www.lajdf.com/give">
@@ -125,6 +125,18 @@
       </div>
     </section>
 
+    <!-- Community voices (js/voices.js): empty, and invisible, until staff publish a testimonial. Sits between the
+         teams and Recent gifts (Brandon, 3 Dec), followed by a big give button. -->
+    <div class="v-voices" data-voices></div>
+
+    <section class="g-final g-final-mid" aria-label="Give now">
+      <div class="g-wrap">
+        <h2>Join them. Give today.</h2>
+        <p>Every gift counts toward the year-end campaign.</p>
+        <a href="donate.html?amount=180" class="g-btn g-btn-lg" data-give>Give now</a>
+      </div>
+    </section>
+
     <!-- Recent gifts (js/give.js): the newest campaign gifts, one row per donor, or on an ambassador's page the gifts
          made through their link. Each line is "First L." or "Anonymous" (the donor's choice on the form), the amount and
          how long ago. The rows tick slowly upward (still under reduced motion). Hidden until GET /api/ambassadors answers. -->
@@ -145,8 +157,6 @@
       </div>
     </section>
 
-    <!-- Community voices (js/voices.js): empty, and invisible, until staff publish a testimonial -->
-    <div class="v-voices" data-voices></div>
 
     <!-- 2. The case, short -->
     <section class="g-does" aria-labelledby="g-does-h">
@@ -297,7 +307,7 @@
   </div>
 
   <script src="js/sample-mode.js?v=2" defer></script>  <!-- sample mode: off unless ?sample=1; must stay first -->
-  <script src="js/give.js?v=6" defer></script>
+  <script src="js/give.js?v=7" defer></script>
   <script src="js/voices.js" defer></script>
 </body>
 </html>

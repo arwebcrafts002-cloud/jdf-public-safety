@@ -89,7 +89,7 @@ test('recent gifts: real names (no cutoff date), one row per donor by record OR 
 test('give.html: teams board right after the hero, then recent gifts; the way in keeps #ambassadors; the card has its own goal and Give button', () => {
   const g = read('give.html');
   const at = (x) => { const i = g.indexOf(x); assert.ok(i > 0, x); return i; };
-  assert.ok(at('class="g-hero"') < at('id="teams"') && at('id="teams"') < at('id="g-recent"') && at('id="g-recent"') < at('data-voices'));
+  assert.ok(at('class="g-hero"') < at('id="teams"') && at('id="teams"') < at('data-voices') && at('data-voices') < at('g-final-mid') && at('g-final-mid') < at('id="g-recent"'));
   assert.match(g, /<h2 id="g-teams-h" class="g-teams-h">Ambassador teams<\/h2>/);
   assert.match(g, /Each ambassador leads a team of supporters\. Tap a team to see it\./);
   assert.match(g, /Be the first ambassador\./);
@@ -106,7 +106,7 @@ test('give.js: rows link to the team, show their own goal or just "raised", supp
   assert.match(j, /raised' \+ \(r\.goal_cents \? ' of ' \+ usd\(r\.goal_cents\) \+ ' goal' : ''\)/);
   assert.match(j, /' supporter' : ' supporters'/);
   assert.match(j, /x\.protocol === 'https:' \|\| x\.origin === location\.origin/);
-  assert.match(j, /var BOARD_TOP = 10;/);
+  assert.match(j, /var BOARD_TOP = window\.matchMedia && window\.matchMedia\('\(max-width: 640px\)'\)\.matches \? 4 : 10;/);
   assert.match(j, /'See all ' \+ rows\.length \+ ' ambassadors'/);
   // the ticker: paused on hover and focus, never under reduced motion
   assert.match(j, /if \(reduce \|\| !window\.setInterval\) return;/);

@@ -11,7 +11,8 @@ for (const p of OWN) {
   ok(!/x-ticker|x-scrollcue|x-live/.test(b), `${p}: ticker or cue`);
 }
 for (const p of ['report-concern','contact','404','thank-you']) ok(!/x-give-strip/.test(body(p)), `${p}: donate strip`);
-for (const p of OWN) ok((body(p).match(/x-give-strip/g) || []).length <= 1, `${p}: more than one donate ending`);
+// 3 Dec: Brandon asked for more give buttons through the site, so a page may carry a mid-page strip as well as its ending (at most three).
+for (const p of OWN) ok((body(p).match(/x-give-strip/g) || []).length <= 3, `${p}: more than three donate strips`);
 const idx = body('index');
 // Lane Y (Brandon, 13 Nov): the story sections are back on Home on purpose, so this check now asserts they are there.
 ok(/<section[^>]* id="mission"/.test(idx) && /class="h-mission"/.test(idx) && /x-compare/.test(idx) && /x-tabs/.test(idx) && /data-count="66"/.test(idx), 'index: restored story sections (mission, comparison, six parts, numbers)');

@@ -514,3 +514,7 @@ body.g-page {
 #g-days .g-cd-sec b { color: #6b7590; font-weight: 700; }
 #g-days .g-cd-sep { font-style: normal; font-weight: 700; color: #c3c9d8; padding-top: 4px; }
 @media (max-width: 480px) { #g-days { gap: 3px; } #g-days .g-cd { min-width: 1.9em; padding: 3px 4px 2px; } #g-days .g-cd small { font-size: 9px; } #g-days .g-cd-sep { display: none; } }
+
+/* Mid-page give block between the teams and Recent gifts (3 Dec) */
+.g-final-mid { padding: clamp(48px, 6vw, 88px) 0; border-bottom: 1px solid var(--g-line); }
+.g-final-mid h2 { font-size: clamp(36px, 6vw, 76px); }

@@ -163,7 +163,8 @@
   function photoFallback(root) {
     Array.prototype.forEach.call(root.querySelectorAll('.g-av img'), function (img) { img.addEventListener('error', function () { if (img.parentNode) img.parentNode.removeChild(img); }); });
   }
-  var BOARD_TOP = 10;
+  // Top ten on wide screens, top four on phones (Brandon, 3 Dec); the rest open under "See all".
+  var BOARD_TOP = window.matchMedia && window.matchMedia('(max-width: 640px)').matches ? 4 : 10;
   // The top ten as a ranked list (each row opens give.html?a=<slug>; the one whose page this is is marked as current),
   // then "See all ambassadors" opens the rest as cards.
   function drawBoard(rows, current) {
