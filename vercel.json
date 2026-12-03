@@ -3,6 +3,17 @@
   "outputDirectory": ".",
   "redirects": [
     {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "lajdf.com"
+        }
+      ],
+      "destination": "https://www.lajdf.com/:path*",
+      "permanent": true
+    },
+    {
       "source": "/operational-procedures",
       "destination": "/about",
       "permanent": true
@@ -100,6 +111,21 @@
           "key": "Cache-Control",
           "value": "no-store"
         },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "(?<sub>.*).vercel.app"
+        }
+      ],
+      "headers": [
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
