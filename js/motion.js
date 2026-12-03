@@ -148,11 +148,20 @@
   // anything that mentions 911, the emergency band, forms, the hero, give strips, header, footer, member/staff pages.
   if (!doc.body.hasAttribute('data-portal') && window.matchMedia && window.matchMedia('(max-width: 640px)').matches) {
     var mainEl = $('main');
-    if (mainEl) Array.prototype.forEach.call(mainEl.querySelectorAll('p'), function (p) {
+    // 3 Dec, later: fold more (shorter paragraphs too, long list items, page intros below the heading).
+    if (mainEl) Array.prototype.forEach.call(mainEl.querySelectorAll('p, li'), function (p) {
       var t = (p.textContent || '').trim();
-      if (t.length < 90 || /911/.test(t) || p.classList.contains('eyebrow')) return;
-      if (p.closest('form, details, .x-911, .x-give-strip, .hero, .h-hero, [data-no-fold]') || p.querySelector('.btn, button, input')) return;
+      if (t.length < (p.tagName === 'LI' ? 110 : 60) || /911/.test(t) || p.classList.contains('eyebrow')) return;
+      if (p.tagName === 'LI' && p.querySelector('a, ul, ol, img')) return;
+      if (p.closest('form, details, nav, .x-911, .x-give-strip, .sd-dates, [data-no-fold]') || p.querySelector('.btn, button, input')) return;
       p.classList.add('x-fold');
+      if (p.tagName === 'LI') {   // a button cannot sit between list items: the item itself opens and closes on tap
+        p.classList.add('x-fold-li'); p.setAttribute('tabindex', '0'); p.setAttribute('role', 'button'); p.setAttribute('aria-expanded', 'false');
+        var flip = function () { p.setAttribute('aria-expanded', p.classList.toggle('is-open') ? 'true' : 'false'); };
+        p.addEventListener('click', flip);
+        p.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+        return;
+      }
       var b = doc.createElement('button');
       b.type = 'button'; b.className = 'x-fold-btn'; b.textContent = 'Read more'; b.setAttribute('aria-expanded', 'false');
       b.addEventListener('click', function () {
