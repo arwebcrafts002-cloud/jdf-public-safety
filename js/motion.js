@@ -143,15 +143,8 @@
     });
   }
 
-  /* ---------- Sticky mobile give bar ------------------------ */
-  // QA M2: 911 first, then the hotline, then Donate. QA L14: not on the member and staff pages (body[data-portal]).
-  if (!/donate|report-concern|contact/.test(location.pathname) && !$('.x-give') && !doc.body.hasAttribute('data-portal')) {
-    sticky = doc.createElement('div');
-    sticky.className = 'x-sticky';
-    sticky.innerHTML = '<a class="s-911" href="tel:911">Call 911</a><a class="s-hot" href="tel:2132600061">Hotline</a><a class="s-don" href="donate.html">Donate</a><a class="s-ask" href="#ask">Ask us</a>';
-    doc.body.appendChild(sticky);
-    doc.body.classList.add('has-sticky');   // css/widget.css lifts the Ask us button above the bar only when the bar exists
-  }
+  /* Sticky mobile bar (911 / Hotline / Donate / Ask us) removed 3 Dec 2026 at Brandon's request: on phones the
+     chat button and the header Donate button do that job. 911 stays in every page's emergency band. */
 
   onScroll();
 })();

@@ -55,6 +55,7 @@
   function open(yes) {
     panel.hidden = !yes;
     teaser.hidden = true;
+    if (yes) store.set('jdf-w-teaser', '1');
     fab.setAttribute('aria-expanded', yes ? 'true' : 'false');
     root.classList.toggle('is-open', yes);
     document.body.classList.toggle('w-open', yes);   // phones: the bottom bar steps aside while the panel is open
@@ -67,9 +68,10 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) open(false); });
   root.querySelector('.w-again').addEventListener('click', function () { done.hidden = true; form.hidden = false; form.reset(); note.textContent = ''; });
 
-  // Greeting bubble: once per visit, a few seconds after load, not on phones narrower than 380px.
-  if (!store.get('jdf-w-teaser') && window.innerWidth >= 380) {
-    setTimeout(function () { if (panel.hidden) { teaser.hidden = false; store.set('jdf-w-teaser', '1'); } }, 4000);
+  // Greeting bubble (Brandon, 3 Dec): shows a few seconds after each page loads, on phones too, until the visitor
+  // closes it with the x (remembered for the visit) or opens the chat.
+  if (!store.get('jdf-w-teaser')) {
+    setTimeout(function () { if (panel.hidden && !store.get('jdf-w-teaser')) teaser.hidden = false; }, 3000);
   }
 
   // The button steps away while any page form is on screen (donate, contact, report, merch notify, account),
@@ -85,36 +87,7 @@
     pageForms.forEach(function (f, i) { if (!f.id) f.setAttribute('data-wf', 'f' + i); io.observe(f); });
   }
 
-  // Phones (lane mobile, 19 Nov): the button never sits on a primary action and does not ride over the text you are
-  // reading. It tucks away while you scroll down, comes back when you scroll up (or are back near the top), and stays
-  // tucked whenever a link, button or field is under the spot where it sits.
-  var phone = window.matchMedia ? window.matchMedia('(max-width: 560px)') : null;
-  if (phone && document.elementsFromPoint) {
-    var ACTION = 'a, button, input, select, textarea, label, summary, [role="button"], .btn';
-    var lastY = window.scrollY, down = false, ticking = false;
-    var covering = function () {
-      // Where the button sits when shown (offsets ignore the tuck transform).
-      var x = root.offsetLeft + fab.offsetLeft, y = root.offsetTop + fab.offsetTop, s = fab.offsetWidth;
-      if (!s) return false;
-      var pts = [[.5, .5], [.2, .5], [.8, .5], [.5, .2], [.5, .8], [.25, .25], [.75, .25], [.25, .75], [.75, .75]];
-      return pts.some(function (p) {
-        var hit = document.elementsFromPoint(x + s * p[0], y + s * p[1]).filter(function (el) { return !root.contains(el); })[0];
-        return !!(hit && hit.closest && hit.closest(ACTION));
-      });
-    };
-    var update = function () {
-      ticking = false;
-      if (!phone.matches || !panel.hidden) { root.classList.remove('is-tucked'); return; }
-      var y = window.scrollY, d = y - lastY;
-      if (Math.abs(d) > 6) { down = d > 0; lastY = y; }
-      if (y < 80) down = false;
-      root.classList.toggle('is-tucked', down || covering());
-    };
-    var later = function () { if (!ticking) { ticking = true; requestAnimationFrame(update); } };
-    window.addEventListener('scroll', later, { passive: true });
-    window.addEventListener('resize', later);
-    setTimeout(update, 300);
-  }
+  // Phones: the button stays put while scrolling (Brandon, 3 Dec: it was tucking away and seemed missing).
 
   // Any link on the site can open the widget: <a href="#ask">
   document.addEventListener('click', function (e) {

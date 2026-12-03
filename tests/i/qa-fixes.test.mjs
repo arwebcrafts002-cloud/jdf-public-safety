@@ -230,13 +230,10 @@ test('L12 L14 L17 M2: motion and widget', () => {
   const css = read('css/motion.css'), js = read('js/motion.js'), wc = read('css/widget.css'), wj = read('js/widget.js');
   const rm = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
   assert.match(rm, /\.x-fund i::after \{ transition: none; transform: none; \}/);
-  assert.match(js, /!doc\.body\.hasAttribute\('data-portal'\)/);
-  assert.match(js, /<a class="s-911" href="tel:911">Call 911<\/a><a class="s-hot" href="tel:2132600061">Hotline<\/a><a class="s-don" href="donate\.html">Donate<\/a>/);
+  assert.ok(!/x-sticky'|createElement\('div'\);\s*sticky/.test(js), 'the phone bottom bar was removed on 3 Dec');
   assert.match(wc, /body\.has-sticky \.w-root \{ bottom: 86px; \}/);
   assert.match(wc, /\.w-root\.is-away:not\(\.is-open\) \{ display: none; \}/);
   assert.match(wj, /getElementById\('give'\)/);
-  // The 911 link is before the hotline and donate in the bar.
-  assert.ok(js.indexOf('tel:911"') < js.indexOf('tel:2132600061"'));
   assert.match(read('docs/lanes/I-header.md'), /class="mobile-911"/);
   assert.match(css, /\.mobile-nav-cta \.mobile-911/);
 });
