@@ -165,7 +165,7 @@ test('recent gifts in the browser: relative times, names as text, the ambassador
 
 test('donate form: the anonymous box says what unticked means; give.html has the list, the stat band and the FAQ line', () => {
   const d = read('donate.html');
-  assert.match(d, /<b>Keep my gift anonymous\.<\/b>[^<]*<br><small>Left unticked, your first and last name may appear under Recent gifts on our campaign page\.<\/small>/);
+  assert.match(d, /name="anonymous"><span>Keep my gift anonymous</);   // 3 Dec: Brandon wants the short label only
   const g = read('give.html'), home = read('index.html');
   assert.ok(g.includes('id="g-recent"') && g.includes('id="g-recent-list"'));
   // The stat band: the home page's sourced wording, after the case and before the giving levels.
