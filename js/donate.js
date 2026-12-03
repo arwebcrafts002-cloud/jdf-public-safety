@@ -791,7 +791,8 @@
   function data() {
     var fd = new FormData(form), o = {};
     fd.forEach(function (v, k) { o[k] = typeof v === 'string' ? v.trim() : v; });
-    ['anonymous', 'newsletter', 'sms_consent'].forEach(function (k) { o[k] = !!form.elements[k].checked; });
+    ['anonymous', 'newsletter'].forEach(function (k) { o[k] = !!(form.elements[k] && form.elements[k].checked); });
+    o.sms_consent = o.newsletter;   // 3 Dec: one box covers email and text updates
     delete o.saved_card; delete o.save_card;           // lane AF: choices on this page only, never part of the stored gift
     if (me) o.email = me.email;                         // lane AE: a signed-in member's gift always uses the account email
     o.type = 'donation_intent';
