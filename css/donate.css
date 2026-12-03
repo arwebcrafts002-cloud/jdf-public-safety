@@ -366,3 +366,16 @@
 .d-f-mob { display: none; }
 .d-f-mob p { margin: 0 0 14px; }
 @media (max-width: 640px) { .d-f-mob { display: block; } .f-banner { display: none; } }
+
+/* 3 Dec, Brandon: on phones the review rows stay on one line and the five ways to pay fit two rows. */
+@media (max-width: 640px) {
+  .x-summary { padding: 6px 14px; }
+  .x-summary div { padding: 8px 0; font-size: 13px; }
+  .x-summary div:not(.tot) b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; min-width: 0; }
+  .x-summary div:not(.tot) span { white-space: nowrap; flex: none; }
+  .d-pay-opts { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .d-pay-opt span { min-height: 42px; padding: 8px 4px; font-size: 12.5px; }
+}
+/* The donate page: the header scrolls away (no sticky bar) and its Donate button is hidden, they are already here. */
+.d-page .site-header { position: relative !important; top: auto; }
+.d-page .top-cta { display: none !important; }
