@@ -110,6 +110,8 @@ function summarize(c, donations) {
   return out;
 }
 
+/** Public figures only: real gifts plus the team's starting amount (db/ambassador-start.sql). Staff views use statsOf. */
+const startOf = (a) => Math.max(0, Math.round(Number(a && a.public_start_cents) || 0));
 const statsOf = (sum, id) => (sum && sum.by[id]) || { raised_cents: 0, gifts: 0, last_gift_at: null };
 
 /** A photo link the public page may show: https only (photoOk), else null. */
@@ -125,7 +127,7 @@ const publicGoal = (g) => { const n = Math.round(Number(g) || 0); return n > 0 ?
 function leaderboard(ambassadors, sum, max) {
   return (ambassadors || [])
     .filter((a) => a.status === 'approved' && a.show_on_leaderboard !== false)
-    .map((a) => { const s = statsOf(sum, a.id); return { slug: a.slug, display_name: a.display_name, photo_url: publicPhoto(a.photo_url), goal_cents: publicGoal(a.goal_cents), raised_cents: s.raised_cents, gifts: s.gifts, _at: a.approved_at || a.created_at || '' }; })
+    .map((a) => { const s = statsOf(sum, a.id); return { slug: a.slug, display_name: a.display_name, photo_url: publicPhoto(a.photo_url), goal_cents: publicGoal(a.goal_cents), raised_cents: s.raised_cents + startOf(a), gifts: s.gifts, _at: a.approved_at || a.created_at || '' }; })
     .sort((x, y) => (y.raised_cents - x.raised_cents) || (y.gifts - x.gifts) || (x._at < y._at ? -1 : x._at > y._at ? 1 : 0) || x.display_name.localeCompare(y.display_name))
     .slice(0, max || LEADERBOARD_MAX)
     .map((r, i) => ({ rank: i + 1, slug: r.slug, display_name: r.display_name, photo_url: r.photo_url, goal_cents: r.goal_cents, raised_cents: r.raised_cents, gifts: r.gifts }));
@@ -135,7 +137,7 @@ function leaderboard(ambassadors, sum, max) {
 function publicCard(a, sum) {
   if (!a || a.status !== 'approved') return null;
   const s = statsOf(sum, a.id);
-  return { slug: a.slug, display_name: a.display_name, bio: a.bio_hidden ? '' : (a.bio || ''), photo_url: publicPhoto(a.photo_url), goal_cents: publicGoal(a.goal_cents), raised_cents: s.raised_cents, gifts: s.gifts };
+  return { slug: a.slug, display_name: a.display_name, bio: a.bio_hidden ? '' : (a.bio || ''), photo_url: publicPhoto(a.photo_url), goal_cents: publicGoal(a.goal_cents), raised_cents: s.raised_cents + startOf(a), gifts: s.gifts };
 }
 
 function campaignView(c, sum, now) {

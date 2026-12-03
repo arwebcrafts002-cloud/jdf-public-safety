@@ -170,3 +170,9 @@ test('sample fixtures: all eleven teams have their own goal ($1,800 to $25,000),
   assert.equal(out.leaderboard[1].photo_url, 'https://example.org/x.jpg');
   assert.match(read('tools/sample/avatars.mjs'), /NOT pictures of anyone/);
 });
+
+test('a team starting amount shows publicly only, never in staff figures or the campaign total (3 Dec)', () => {
+  const src = read('api/_lib/ambassadors.js');
+  assert.match(src, /raised_cents: s\.raised_cents \+ startOf\(a\), gifts: s\.gifts, _at:/);
+  assert.equal((src.match(/startOf\(a\)/g) || []).length, 2, 'leaderboard and public card only');
+});
