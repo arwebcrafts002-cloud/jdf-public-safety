@@ -112,6 +112,11 @@ function summarize(c, donations) {
 
 /** Public figures only: real gifts plus the team's starting amount (db/ambassador-start.sql). Staff views use statsOf. */
 const startOf = (a) => Math.max(0, Math.round(Number(a && a.public_start_cents) || 0));
+/** Display-only supporters staff list on a team (db/ambassador-supporters.sql): [{ name, amount_cents, at }]. Public only. */
+const shownSupporters = (a) => (Array.isArray(a && a.public_supporters) ? a.public_supporters : [])
+  .filter((g) => g && typeof g.name === 'string' && g.name.trim() && Number.isFinite(Number(g.amount_cents)) && isFinite(Date.parse(g.at)))
+  .map((g) => ({ name: oneLine(g.name, 40), amount_cents: Math.max(0, Math.round(Number(g.amount_cents))), at: new Date(Date.parse(g.at)).toISOString() }));
+const startGifts = (a) => shownSupporters(a).length;
 const statsOf = (sum, id) => (sum && sum.by[id]) || { raised_cents: 0, gifts: 0, last_gift_at: null };
 
 /** A photo link the public page may show: https only (photoOk), else null. */
@@ -127,7 +132,7 @@ const publicGoal = (g) => { const n = Math.round(Number(g) || 0); return n > 0 ?
 function leaderboard(ambassadors, sum, max) {
   return (ambassadors || [])
     .filter((a) => a.status === 'approved' && a.show_on_leaderboard !== false)
-    .map((a) => { const s = statsOf(sum, a.id); return { slug: a.slug, display_name: a.display_name, photo_url: publicPhoto(a.photo_url), goal_cents: publicGoal(a.goal_cents), raised_cents: s.raised_cents + startOf(a), gifts: s.gifts, _at: a.approved_at || a.created_at || '' }; })
+    .map((a) => { const s = statsOf(sum, a.id); return { slug: a.slug, display_name: a.display_name, photo_url: publicPhoto(a.photo_url), goal_cents: publicGoal(a.goal_cents), raised_cents: s.raised_cents + startOf(a), gifts: s.gifts + startGifts(a), _at: a.approved_at || a.created_at || '' }; })
     .sort((x, y) => (y.raised_cents - x.raised_cents) || (y.gifts - x.gifts) || (x._at < y._at ? -1 : x._at > y._at ? 1 : 0) || x.display_name.localeCompare(y.display_name))
     .slice(0, max || LEADERBOARD_MAX)
     .map((r, i) => ({ rank: i + 1, slug: r.slug, display_name: r.display_name, photo_url: r.photo_url, goal_cents: r.goal_cents, raised_cents: r.raised_cents, gifts: r.gifts }));
@@ -137,7 +142,7 @@ function leaderboard(ambassadors, sum, max) {
 function publicCard(a, sum) {
   if (!a || a.status !== 'approved') return null;
   const s = statsOf(sum, a.id);
-  return { slug: a.slug, display_name: a.display_name, bio: a.bio_hidden ? '' : (a.bio || ''), photo_url: publicPhoto(a.photo_url), goal_cents: publicGoal(a.goal_cents), raised_cents: s.raised_cents + startOf(a), gifts: s.gifts };
+  return { slug: a.slug, display_name: a.display_name, bio: a.bio_hidden ? '' : (a.bio || ''), photo_url: publicPhoto(a.photo_url), goal_cents: publicGoal(a.goal_cents), raised_cents: s.raised_cents + startOf(a), gifts: s.gifts + startGifts(a) };
 }
 
 function campaignView(c, sum, now) {
@@ -269,7 +274,7 @@ async function publicState(db, slug, now) {
   const card = amb ? publicCard(amb, sum) : null;
   const all = pickRecent(c, dons), mine = card ? pickRecent(c, dons, amb.id) : [];
   const names = await donorNames(db, all.concat(mine));
-  if (card) card.recent = mine.map((d) => publicGift(d, names));
+  if (card) card.recent = mine.map((d) => publicGift(d, names)).concat(shownSupporters(amb)).sort((x, y) => (x.at < y.at ? 1 : x.at > y.at ? -1 : 0)).slice(0, RECENT_MAX);
   return { ok: true, campaign: campaignView(c, sum, now), leaderboard: leaderboard(ambs.rows, sum, LEADERBOARD_ALL), ambassador: card, recent: all.map((d) => publicGift(d, names)) };
 }
 

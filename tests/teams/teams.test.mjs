@@ -106,7 +106,7 @@ test('give.js: rows link to the team, show their own goal or just "raised", supp
   assert.match(j, /raised' \+ \(r\.goal_cents \? ' of ' \+ usd\(r\.goal_cents\) \+ ' goal' : ''\)/);
   assert.match(j, /' supporter' : ' supporters'/);
   assert.match(j, /x\.protocol === 'https:' \|\| x\.origin === location\.origin/);
-  assert.match(j, /var BOARD_TOP = window\.matchMedia && window\.matchMedia\('\(max-width: 640px\)'\)\.matches \? 4 : 10;/);
+  assert.match(j, /var BOARD_TOP = window\.matchMedia && window\.matchMedia\('\(max-width: 640px\)'\)\.matches \? 3 : 4;/);
   assert.match(j, /'See all ' \+ rows\.length \+ ' ambassadors'/);
   // the ticker: paused on hover and focus, never under reduced motion
   assert.match(j, /if \(reduce \|\| !window\.setInterval\) return;/);
@@ -173,6 +173,6 @@ test('sample fixtures: all eleven teams have their own goal ($1,800 to $25,000),
 
 test('a team starting amount shows publicly only, never in staff figures or the campaign total (3 Dec)', () => {
   const src = read('api/_lib/ambassadors.js');
-  assert.match(src, /raised_cents: s\.raised_cents \+ startOf\(a\), gifts: s\.gifts, _at:/);
+  assert.match(src, /raised_cents: s\.raised_cents \+ startOf\(a\), gifts: s\.gifts \+ startGifts\(a\), _at:/);
   assert.equal((src.match(/startOf\(a\)/g) || []).length, 2, 'leaderboard and public card only');
 });

@@ -143,6 +143,26 @@
     });
   }
 
+  /* ---------- Phones: long paragraphs start folded ---------- */
+  // Brandon, 3 Dec: on phones the main paragraphs show two lines and a "Read more" to open the rest. Never folded:
+  // anything that mentions 911, the emergency band, forms, the hero, give strips, header, footer, member/staff pages.
+  if (!doc.body.hasAttribute('data-portal') && window.matchMedia && window.matchMedia('(max-width: 640px)').matches) {
+    var mainEl = $('main');
+    if (mainEl) Array.prototype.forEach.call(mainEl.querySelectorAll('p'), function (p) {
+      var t = (p.textContent || '').trim();
+      if (t.length < 90 || /911/.test(t) || p.classList.contains('eyebrow')) return;
+      if (p.closest('form, details, .x-911, .x-give-strip, .hero, .h-hero, [data-no-fold]') || p.querySelector('.btn, button, input')) return;
+      p.classList.add('x-fold');
+      var b = doc.createElement('button');
+      b.type = 'button'; b.className = 'x-fold-btn'; b.textContent = 'Read more'; b.setAttribute('aria-expanded', 'false');
+      b.addEventListener('click', function () {
+        var open = p.classList.toggle('is-open');
+        b.textContent = open ? 'Show less' : 'Read more'; b.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+      p.insertAdjacentElement('afterend', b);
+    });
+  }
+
   /* Sticky mobile bar (911 / Hotline / Donate / Ask us) removed 3 Dec 2026 at Brandon's request: on phones the
      chat button and the header Donate button do that job. 911 stays in every page's emergency band. */
 

@@ -599,3 +599,11 @@ body .calm .hero h1 span { text-shadow: none !important; }
   .x-help .container { grid-template-columns: 1fr; gap: 28px; }
   .calm .hero-content { padding: 64px 0 72px; }
 }
+
+/* Phones: folded paragraphs (js/motion.js, 3 Dec) */
+@media (max-width: 640px) {
+  .x-fold:not(.is-open) { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .x-fold { margin-bottom: 0 !important; }
+  .x-fold-btn { all: unset; cursor: pointer; display: inline-block; margin: 4px 0 14px; font: 700 14px var(--font-head); color: #b87403; text-decoration: underline; text-underline-offset: 3px; }
+  .x-fold-btn:focus-visible { outline: 3px solid #e59a0e; outline-offset: 2px; }
+}

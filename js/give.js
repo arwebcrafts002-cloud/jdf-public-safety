@@ -163,8 +163,8 @@
   function photoFallback(root) {
     Array.prototype.forEach.call(root.querySelectorAll('.g-av img'), function (img) { img.addEventListener('error', function () { if (img.parentNode) img.parentNode.removeChild(img); }); });
   }
-  // Top ten on wide screens, top four on phones (Brandon, 3 Dec); the rest open under "See all".
-  var BOARD_TOP = window.matchMedia && window.matchMedia('(max-width: 640px)').matches ? 4 : 10;
+  // Top four on wide screens, top three on phones (Brandon, 3 Dec); the rest open under "See all".
+  var BOARD_TOP = window.matchMedia && window.matchMedia('(max-width: 640px)').matches ? 3 : 4;
   // The top ten as a ranked list (each row opens give.html?a=<slug>; the one whose page this is is marked as current),
   // then "See all ambassadors" opens the rest as cards.
   function drawBoard(rows, current) {
@@ -178,7 +178,7 @@
     ol.innerHTML = top.map(function (r) {
       var here = current && r.slug === current;
       return '<li class="' + (r.rank <= 3 ? 'is-top' : '') + '"><a href="give.html?a=' + encodeURIComponent(r.slug) + '"' + (here ? ' aria-current="page" class="is-here"' : '') + ' aria-label="' + esc(rowLabel(r)) + '">' +
-        '<span class="g-lb-rank">' + r.rank + '</span>' + avatar(r, r.rank <= 3 ? 'g-av-md' : '') +
+        '<span class="g-lb-rank">' + r.rank + (r.rank === 1 ? '<span class="g-trophy" aria-hidden="true">🏆</span>' : '') + '</span>' + avatar(r, r.rank <= 3 ? 'g-av-md' : '') +
         '<span class="g-lb-main"><span class="g-lb-name">' + esc(r.display_name) + '</span>' + goalBar(r) +
         '<span class="g-lb-figs"><span class="g-lb-raised">' + raisedLine(r) + '</span><span class="g-lb-gifts">' + supporters(r.gifts) + '</span></span></span>' +
         '<span class="g-lb-go" aria-hidden="true"></span></a></li>';
