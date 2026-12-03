@@ -477,6 +477,7 @@ async function notifyGift(db, send, donation, now) {
     const release = () => db.rest('donations?id=eq.' + d.id, { method: 'PATCH', prefer: 'return=minimal', body: { ambassador_notified_at: null } }).catch(() => {});
     const a = (await db.rest('ambassadors?select=*&id=eq.' + d.ambassador_id + '&limit=1'))[0];
     if (!a || a.status === 'rejected') return 'skipped';   // the claim stays: nobody to tell
+    if (!a.profile_id) return 'skipped';                   // a staff-made team with no account (3 Dec): nobody to email
     const p = (await db.rest('profiles?select=email,full_name&id=eq.' + a.profile_id + '&limit=1'))[0];
     if (!p || !p.email) return 'skipped';
     const donor = !d.is_anonymous && d.donor_id ? (await db.rest('donors?select=first_name&id=eq.' + d.donor_id + '&limit=1').catch(() => []))[0] : null;
