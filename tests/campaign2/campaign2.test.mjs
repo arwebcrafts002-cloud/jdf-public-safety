@@ -51,14 +51,14 @@ async function get(w, query) {
   return { status: res.statusCode, body: res.body, headers: res.headers };
 }
 
-test('recent gifts: newest first, ten at most, "First L." or Anonymous, amount after a covered fee, completed only', async () => {
+test('recent gifts: newest first, ten at most, "First Last" or Anonymous, amount after a covered fee, completed only', async () => {
   const w = world();
   const r = await get(w, {});
   assert.equal(r.status, 200);
   const list = r.body.recent;
   // One row per donor (lane teams, 19 Nov): Eli's eight older gifts and Dana's refunded ones do not repeat them.
   assert.equal(list.length, 6);
-  assert.deepEqual(list.map((x) => x.name), ['Dana C.', 'Anonymous', 'Eli L.', 'Noa', 'Anonymous', 'Miriam G.']);
+  assert.deepEqual(list.map((x) => x.name), ['Dana Cohen', 'Anonymous', 'Eli Levi-Stern', 'Noa', 'Anonymous', 'Miriam Goldberg']);
   assert.deepEqual(list.slice(0, 6).map((x) => x.amount_cents), [18000, 50000, 35000, 18000, 18000, 18000]);
   assert.equal(list[0].at, hrs(1));
   for (let i = 1; i < list.length; i++) assert.ok(list[i - 1].at >= list[i].at, 'newest first');
@@ -68,12 +68,12 @@ test('recent gifts: newest first, ten at most, "First L." or Anonymous, amount a
   assert.equal(r.body.campaign.raised_cents > list.reduce((s, x) => s + x.amount_cents, 0), true);
 });
 
-test('recent gifts never leak an email, a last name, an id, a dedication or the ambassador', async () => {
+test('recent gifts never leak an email, a middle name, an id, a dedication or the ambassador', async () => {
   const w = world();
   const r = await get(w, { a: 'avi-sample' });
   const text = JSON.stringify(r.body);
   const d = w.donors;
-  for (const leak of ['@', 'COHEN', 'Cohen', 'Levi', 'Stern', 'Goldberg', 'Ruth', 'Secret', 'Person', 'Private Dedication', 'memory', 'donor_id', 'profile_id', w.amb.profile_id, d.dana.id, d.eli.id, d.hidden.id, ...w.db.tables.donations.map((x) => x.id)]) {
+  for (const leak of ['@', 'COHEN', 'Ruth', 'Secret', 'Person', 'Private Dedication', 'memory', 'donor_id', 'profile_id', w.amb.profile_id, d.dana.id, d.eli.id, d.hidden.id, ...w.db.tables.donations.map((x) => x.id)]) {
     assert.ok(!text.includes(leak), 'public answer leaks ' + leak);
   }
 });
@@ -81,7 +81,7 @@ test('recent gifts never leak an email, a last name, an id, a dedication or the 
 test('recent gifts: an ambassador page lists only the gifts through that link; the general list has everyone', async () => {
   const w = world();
   const r = await get(w, { a: 'avi-sample' });
-  assert.deepEqual(r.body.ambassador.recent.map((x) => x.name), ['Dana C.', 'Noa']);
+  assert.deepEqual(r.body.ambassador.recent.map((x) => x.name), ['Dana Cohen', 'Noa']);
   assert.equal(r.body.recent.length, 6);
   w.db.tables.ambassadors[0].status = 'paused';   // the fake copies its seed: change the stored row
   const p = await get(w, { a: 'avi-sample' });
@@ -129,16 +129,16 @@ test('give.js: Show all restores the newest-first order the ticker rotated', () 
   assert.doesNotMatch(src, /\.sort\(/, 'the client never reorders gifts');
 });
 
-test('publicName: first word of the first name, the last initial only, tidy capitals, no stray characters', () => {
-  assert.equal(A.publicName('dana', 'cohen'), 'Dana C.');
-  assert.equal(A.publicName('DANA', 'COHEN'), 'Dana C.');
-  assert.equal(A.publicName('Miriam Ruth', 'Goldberg'), 'Miriam G.');
+test('publicName: first word of the first name, the full last name, tidy capitals, no stray characters', () => {
+  assert.equal(A.publicName('dana', 'cohen'), 'Dana Cohen');
+  assert.equal(A.publicName('DANA', 'COHEN'), 'Dana Cohen');
+  assert.equal(A.publicName('Miriam Ruth', 'Goldberg'), 'Miriam Goldberg');
   assert.equal(A.publicName('Noa', ''), 'Noa');
   assert.equal(A.publicName('', 'Cohen'), '');
   assert.equal(A.publicName('<b>Dana</b>', 'x@y.com'), 'Dana X.');
   assert.equal(A.publicName('123', 'Cohen'), '');
-  assert.equal(A.publicName('Éva', 'Ödön'), 'Éva Ö.');
-  assert.equal(A.publicName("o'brien", "d'angelo"), "O'Brien D.");
+  assert.equal(A.publicName('Éva', 'Ödön'), 'Éva Ödön');
+  assert.equal(A.publicName("o'brien", "d'angelo"), "O'Brien D'Angelo");
 });
 
 test('recent gifts in the browser: relative times, names as text, the ambassador empty state, links on every leaderboard row', () => {
@@ -165,7 +165,7 @@ test('recent gifts in the browser: relative times, names as text, the ambassador
 
 test('donate form: the anonymous box says what unticked means; give.html has the list, the stat band and the FAQ line', () => {
   const d = read('donate.html');
-  assert.match(d, /<b>Keep my gift anonymous\.<\/b>[^<]*<br><small>Left unticked, your first name and last initial may appear under Recent gifts on our campaign page\.<\/small>/);
+  assert.match(d, /<b>Keep my gift anonymous\.<\/b>[^<]*<br><small>Left unticked, your first and last name may appear under Recent gifts on our campaign page\.<\/small>/);
   const g = read('give.html'), home = read('index.html');
   assert.ok(g.includes('id="g-recent"') && g.includes('id="g-recent-list"'));
   // The stat band: the home page's sourced wording, after the case and before the giving levels.
@@ -176,7 +176,7 @@ test('donate form: the anonymous box says what unticked means; give.html has the
   const band = g.indexOf('class="g-stats"');
   assert.ok(band > g.indexOf('class="g-does"') && band < g.indexOf('class="g-levels"'));
   assert.match(g, /Sources: Los Angeles County hate crime data \(2024\); U\.S\. Bureau of Justice Statistics\./);
-  assert.match(g, /first name and last initial may appear under Recent gifts/);
+  assert.match(g, /first and last name may appear under Recent gifts/);
   for (const f of ['give.html', 'js/give.js', 'css/give.css', 'donate.html']) assert.ok(!/[–—]/.test(read(f)), f + ' has an en or em dash');
   assert.ok(!/Pico|Beverlywood/i.test(g));
 });

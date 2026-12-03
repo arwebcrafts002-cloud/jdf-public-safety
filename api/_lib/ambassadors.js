@@ -222,15 +222,18 @@ function tidyName(v) {
   if (s && (s === s.toUpperCase() || s === s.toLowerCase())) s = s.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, p, ch) => p + ch.toUpperCase());
   return s;
 }
-/** "First L." from a donor's names, "First" with no last name, '' with no usable first name. Never more of the last name. */
+/** "First Last" from a donor's names (Brandon, 3 Dec 2026: full first and last name), "First" with no last name,
+ *  '' with no usable first name. A last name that looks like an email address shows only its initial. */
 function publicName(first, last) {
   const f = (tidyName(first).split(' ')[0] || '').replace(/^[.'-]+|[.'-]+$/g, '').slice(0, 24);
   if (!f || !/\p{L}/u.test(f)) return '';
-  const l = (tidyName(last).match(/\p{L}/u) || [''])[0];
-  return l ? f + ' ' + l.toUpperCase() + '.' : f;
+  const raw = String(last == null ? '' : last);
+  if (/@/.test(raw)) { const i = (tidyName(raw).match(/\p{L}/u) || [''])[0]; return i ? f + ' ' + i.toUpperCase() + '.' : f; }
+  const l = tidyName(raw).replace(/\./g, ' ').replace(/\s+/g, ' ').trim().replace(/^['-]+|['-]+$/g, '').slice(0, 30).trim();
+  return l && /\p{L}/u.test(l) ? f + ' ' + l : f;
 }
 
-/** donor id -> "First L." for the non-anonymous gifts given. A failed read leaves every gift Anonymous. Never throws. */
+/** donor id -> "First Last" for the non-anonymous gifts given. A failed read leaves every gift Anonymous. Never throws. */
 async function donorNames(db, gifts) {
   const ids = Array.from(new Set((gifts || []).filter((d) => d.is_anonymous === false && UUID.test(String(d.donor_id || ''))).map((d) => d.donor_id)));
   const out = {};

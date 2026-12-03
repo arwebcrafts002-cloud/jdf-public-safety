@@ -59,7 +59,7 @@ test('the board lists EVERY approved, opted-in ambassador (not just ten) with ph
   assert.equal(by['amb-13'].gifts, 14);
   assert.equal(b.leaderboard[0].slug, 'amb-13', 'most raised first');
   const text = JSON.stringify(b);
-  for (const leak of ['@', 'private note', 'profile_id', 'Private', w.ambs[0].id, w.ambs[0].profile_id]) assert.ok(!text.includes(leak), 'leaks ' + leak);
+  for (const leak of ['@', 'private note', 'profile_id', w.ambs[0].id, w.ambs[0].profile_id]) assert.ok(!text.includes(leak), 'leaks ' + leak);
   const card = (await get(w.db, { a: 'amb-1' })).ambassador;
   assert.equal(card.photo_url, null, 'the card drops an http photo too');
   assert.equal(card.goal_cents, 200000);
@@ -80,7 +80,7 @@ test('recent gifts: real names (no cutoff date), one row per donor by record OR 
   ];
   const db = makeFakeDb({ campaigns: [CAMPAIGN], ambassadors: [], donors: [dana, dana2, shy], donations, profiles: [], donation_intents: [] });
   const r = await get(db);
-  assert.deepEqual(r.recent.map((x) => [x.name, x.amount_cents]), [['Dana C.', 36000], ['Anonymous', 1800]], 'Dana once (her newest gift), Shy once (newest gift was anonymous)');
+  assert.deepEqual(r.recent.map((x) => [x.name, x.amount_cents]), [['Dana Cohen', 36000], ['Anonymous', 1800]], 'Dana once (her newest gift), Shy once (newest gift was anonymous)');
   const early = A.publicGift({ paid_at: '2026-11-21T12:00:00.000Z', donor_id: dana.id, is_anonymous: false, amount_cents: 1800, refunded_cents: 0 }, { [dana.id]: 'Dana C.' });
   assert.equal(early.name, 'Dana C.', 'gifts from before 20 Nov show the name too');
   assert.ok(!/NAMES_SHOWN_FROM/.test(read('api/_lib/ambassadors.js')));
