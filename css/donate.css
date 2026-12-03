@@ -140,9 +140,10 @@
   .x-steps { margin-bottom: 26px; }
   .x-steps span { font-size: 11px; gap: 6px; letter-spacing: .04em; }
   .x-steps span i { width: 20px; height: 20px; }
-  .x-amts { grid-template-columns: repeat(2, 1fr); }
-  .x-amts .x-amt:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .x-amt b { font-size: 22px; }
+  .x-amts { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .x-amt { padding: 10px 4px 9px; }
+  .x-amt b { font-size: 18px; }
+  .x-amt span { font-size: 10.5px; margin-top: 3px; }
   .x-side-card { padding: 22px 20px; border-radius: 16px; }
   .d-trust li { font-size: 12px; line-height: 1.45; padding: 7px 12px; border-radius: 14px; }
 }
@@ -216,7 +217,7 @@
   .x-back { min-height: 48px; margin-top: 18px; display: flex; align-items: center; justify-content: center; width: 100%; }
   .x-freq button { min-height: 46px; }
   .x-faq summary, .x-side summary, summary { min-height: 44px; display: flex; align-items: center; }
-  .x-amt { min-height: 88px; }
+  .x-amt { min-height: 64px; }
   .x-custom { min-height: 56px; }
   .x-custom input { font-size: 18px; }
   .x-check { align-items: flex-start; }
@@ -338,8 +339,7 @@
   .d-signin-row { flex-direction: column; }
   .d-btn-sec { width: 100%; }
   .d-edit { padding: 16px 14px 14px; }
-  .d-edit .x-amts { grid-template-columns: repeat(2, 1fr); }
-  .d-edit .x-amts .x-amt:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .d-edit .x-amts { grid-template-columns: repeat(3, 1fr); }
   .d-tot { gap: 10px; }
   .d-ac, .d-ac.is-monthly { padding: 20px 16px 18px; }
   .d-ac-actions .btn { width: 100%; }
@@ -361,3 +361,8 @@
 .d-saved-opt.is-other span { font-weight: 600; }
 .d-savebox { margin-top: 14px; }
 .d-saved[hidden], .d-savebox[hidden], #d-save-note[hidden] { display: none !important; }
+
+/* 3 Dec: phones show the Founders Club card above "Other ways to give"; the full-width banner is for larger screens. */
+.d-f-mob { display: none; }
+.d-f-mob p { margin: 0 0 14px; }
+@media (max-width: 640px) { .d-f-mob { display: block; } .f-banner { display: none; } }

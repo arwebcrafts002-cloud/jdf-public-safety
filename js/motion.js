@@ -172,26 +172,34 @@
   if (!doc.body.hasAttribute('data-portal') && window.matchMedia && window.matchMedia('(max-width: 640px)').matches) {
     var mainEl = $('main');
     // 3 Dec, later: fold more (shorter paragraphs too, long list items, page intros below the heading).
-    if (mainEl) Array.prototype.forEach.call(mainEl.querySelectorAll('p, li'), function (p) {
+    // 3 Dec, Brandon: "Read more" must not sit in the middle of a section. Paragraphs are grouped by their parent:
+    // the first stays open, the rest hide behind ONE "Read more" placed after the last of them. A lone paragraph
+    // is clamped only when it is long, and its button then sits at the end of that block. Heroes never fold.
+    var skip = function (p) {
       var t = (p.textContent || '').trim();
-      if (t.length < (p.tagName === 'LI' ? 110 : 60) || /911/.test(t) || p.classList.contains('eyebrow')) return;
-      if (p.tagName === 'LI' && p.querySelector('a, ul, ol, img')) return;
-      if (p.closest('form, details, nav, .x-911, .x-give-strip, .sd-dates, .x-card-fold, [data-no-fold]') || p.querySelector('.btn, button, input')) return;
-      p.classList.add('x-fold');
-      if (p.tagName === 'LI') {   // a button cannot sit between list items: the item itself opens and closes on tap
-        p.classList.add('x-fold-li'); p.setAttribute('tabindex', '0'); p.setAttribute('role', 'button'); p.setAttribute('aria-expanded', 'false');
-        var flip = function () { p.setAttribute('aria-expanded', p.classList.toggle('is-open') ? 'true' : 'false'); };
-        p.addEventListener('click', flip);
-        p.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
-        return;
-      }
+      return /911/.test(t) || p.classList.contains('eyebrow') || p.closest('form, details, nav, .hero, .x-give-hero, [class*="-hero"], .x-911, .x-give-strip, .sd-dates, .x-card-fold, [data-no-fold]') || p.querySelector('.btn, button, input');
+    };
+    var groups = [];
+    if (mainEl) Array.prototype.forEach.call(mainEl.querySelectorAll('p'), function (p) {
+      if (skip(p) || (p.textContent || '').trim().length < 60) return;
+      var g = groups.filter(function (x) { return x.parent === p.parentNode; })[0];
+      if (!g) { g = { parent: p.parentNode, ps: [] }; groups.push(g); }
+      g.ps.push(p);
+    });
+    groups.forEach(function (g) {
+      var ps = g.ps, hide = ps.slice(1), last = ps[ps.length - 1];
+      if (!hide.length) {
+        if ((last.textContent || '').trim().length < 220) return;
+        last.classList.add('x-fold');
+      } else hide.forEach(function (p) { p.classList.add('x-fold-hide'); });
       var b = doc.createElement('button');
       b.type = 'button'; b.className = 'x-fold-btn'; b.textContent = 'Read more'; b.setAttribute('aria-expanded', 'false');
       b.addEventListener('click', function () {
-        var open = p.classList.toggle('is-open');
+        var open = b.getAttribute('aria-expanded') !== 'true';
+        ps.forEach(function (p) { p.classList.toggle('is-open', open); });
         b.textContent = open ? 'Show less' : 'Read more'; b.setAttribute('aria-expanded', open ? 'true' : 'false');
       });
-      p.insertAdjacentElement('afterend', b);
+      last.insertAdjacentElement('afterend', b);
     });
   }
 
