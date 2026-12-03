@@ -609,3 +609,10 @@ body .calm .hero h1 span { text-shadow: none !important; }
   .x-fold-btn { all: unset; cursor: pointer; display: inline-block; margin: 4px 0 14px; font: 700 14px var(--font-head); color: #b87403; text-decoration: underline; text-underline-offset: 3px; }
   .x-fold-btn:focus-visible { outline: 3px solid #e59a0e; outline-offset: 2px; }
 }
+
+/* Cards fold to their title (js/motion.js, 3 Dec): tap to show the line under it */
+.x-card-fold { cursor: pointer; }
+.x-card-fold:not(.is-open) > .x-card-sub { display: none !important; }
+.x-card-fold > b::after, .x-card-fold > strong::after, .x-card-fold > h3::after, .x-card-fold > h4::after { content: "+"; display: inline-block; margin-left: 8px; font-weight: 800; color: #b87403; }
+.x-card-fold.is-open > b::after, .x-card-fold.is-open > strong::after, .x-card-fold.is-open > h3::after, .x-card-fold.is-open > h4::after { content: "2"; }
+.x-card-fold:focus-visible { outline: 3px solid #e59a0e; outline-offset: 3px; }

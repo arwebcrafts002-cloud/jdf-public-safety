@@ -143,6 +143,29 @@
     });
   }
 
+  /* ---------- Cards: title shows, the line under it opens on tap ---------- */
+  // Brandon, 3 Dec: on every screen size, small cards (a title in b/strong/h3/h4 with one short line of subtext
+  // under it, in a list item or a div) show only the title with a + marker; tapping the card shows the subtext.
+  // Never: cards with links, buttons or forms, anything mentioning 911, the header, footer, forms, member/staff pages.
+  if (!doc.body.hasAttribute('data-portal')) {
+    var mainC = $('main');
+    if (mainC) Array.prototype.forEach.call(mainC.querySelectorAll('li, div'), function (card) {
+      if (card.closest('form, nav, details, .x-911, .x-give-strip, [data-no-fold]') || card.querySelector('a, button, input, select, textarea, form')) return;
+      var kids = Array.prototype.slice.call(card.children);
+      if (kids.length < 2 || kids.length > 4) return;
+      var sub = kids[kids.length - 1], title = kids[kids.length - 2];
+      if (!/^(B|STRONG|H3|H4)$/.test(title.tagName) || !/^(SPAN|P)$/.test(sub.tagName)) return;
+      if (kids.slice(0, -2).some(function (k) { return !/^(IMG|SVG|SPAN|I)$/i.test(k.tagName); })) return;
+      var t = (sub.textContent || '').trim();
+      if (!t || /911|LAPD|PO Box/i.test(t) || t.length > 240 || /^[0-9$+~]|%/.test((title.textContent || '').trim()) || card.hasAttribute('data-count') || card.querySelector('[data-count]')) return;   // never hide what a figure means
+      card.classList.add('x-card-fold'); sub.classList.add('x-card-sub');
+      card.setAttribute('tabindex', '0'); card.setAttribute('role', 'button'); card.setAttribute('aria-expanded', 'false');
+      var flipC = function () { card.setAttribute('aria-expanded', card.classList.toggle('is-open') ? 'true' : 'false'); };
+      card.addEventListener('click', flipC);
+      card.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipC(); } });
+    });
+  }
+
   /* ---------- Phones: long paragraphs start folded ---------- */
   // Brandon, 3 Dec: on phones the main paragraphs show two lines and a "Read more" to open the rest. Never folded:
   // anything that mentions 911, the emergency band, forms, the hero, give strips, header, footer, member/staff pages.
@@ -153,7 +176,7 @@
       var t = (p.textContent || '').trim();
       if (t.length < (p.tagName === 'LI' ? 110 : 60) || /911/.test(t) || p.classList.contains('eyebrow')) return;
       if (p.tagName === 'LI' && p.querySelector('a, ul, ol, img')) return;
-      if (p.closest('form, details, nav, .x-911, .x-give-strip, .sd-dates, [data-no-fold]') || p.querySelector('.btn, button, input')) return;
+      if (p.closest('form, details, nav, .x-911, .x-give-strip, .sd-dates, .x-card-fold, [data-no-fold]') || p.querySelector('.btn, button, input')) return;
       p.classList.add('x-fold');
       if (p.tagName === 'LI') {   // a button cannot sit between list items: the item itself opens and closes on tap
         p.classList.add('x-fold-li'); p.setAttribute('tabindex', '0'); p.setAttribute('role', 'button'); p.setAttribute('aria-expanded', 'false');
