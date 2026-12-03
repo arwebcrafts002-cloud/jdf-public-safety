@@ -47,9 +47,12 @@
         thanks.className = 'v-thanks';
         thanks.setAttribute('role', 'status');
         thanks.tabIndex = -1;
-        thanks.innerHTML = form.getAttribute('data-v-intake') === 'volunteer'
-          ? '<h2>Thank you for applying.</h2><p>We received your Community Ambassador application. Our team will review it and contact you.</p>'
-          : '<h2>Thank you.</h2><p>We received your message and will be in touch. Ready to apply now? <a href="volunteer.html">Fill in the volunteer application</a>.</p>';
+        var kind = form.getAttribute('data-v-intake');
+        thanks.innerHTML = kind === 'volunteer'
+          ? '<h2>Thank you for applying.</h2><p>We received your Bike Patrol application. Our team will review it and contact you.</p>'
+          : kind === 'volunteer_role'
+            ? '<h2>Thank you for signing up.</h2><p>We received your details and our team will contact you. <a href="volunteer.html">See other ways to volunteer</a>.</p>'
+            : '<h2>Thank you.</h2><p>We received your message and will be in touch. <a href="volunteer.html">See all ways to volunteer</a>.</p>';
         form.replaceWith(thanks);
         thanks.focus();
       }

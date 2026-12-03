@@ -98,7 +98,7 @@ test('staff email lists every answer, escaped, with the right subject', async ()
   let calls = world(env);
   await post(VOL);
   let mail = calls.find((c) => c.url.includes('resend')).body;
-  assert.equal(mail.subject, '[JDF site] New volunteer application');
+  assert.equal(mail.subject, '[JDF site] New bike patrol application');
   for (const s of ['Pico-Robertson', 'Monday, Sunday', 'Observe and report.', 'Call 911 &amp; tell the &lt;team leader&gt;.', 'scenario_missed_shift']) assert.ok(mail.html.includes(s), s);
   assert.ok(!mail.html.includes('<team leader>'));
   calls = world(env);
@@ -122,7 +122,7 @@ test('pages: 911 line, no em dashes, field names match the server, share URL, he
   const hdr = (s) => s.slice(s.indexOf('<header'), s.indexOf('</header>'));
   const ftr = (s) => s.slice(s.indexOf('<footer'), s.indexOf('</footer>'));
   const contact = read('contact.html');
-  for (const f of ['volunteer.html', 'get-involved.html']) {
+  for (const f of ['volunteer.html', 'bike-patrol.html', 'volunteer-events.html', 'volunteer-skills.html', 'get-involved.html']) {
     const s = read(f);
     assert.ok(s.includes('In an emergency, call 911.'), f);
     assert.ok(!s.includes('—'), f + ' has an em dash');
@@ -130,9 +130,29 @@ test('pages: 911 line, no em dashes, field names match the server, share URL, he
     assert.ok(s.includes('js/volunteer.js') && s.includes('js/turnstile.js'));
     assert.ok(!s.includes('class="jdf-form'), 'main.js must not also handle this form');
   }
-  const v = read('volunteer.html');
-  assert.ok(v.includes('https://www.lajdf.com/volunteer'));
+  const v = read('bike-patrol.html');
+  assert.ok(v.includes('https://www.lajdf.com/bike-patrol'));
   for (const k of ['age', 'days', 'times', 'tense_response', 'scenario_missed_shift', 'acknowledgment', 'signature', 'screening']) assert.ok(v.includes('name="' + k + '"'), k);
   const sm = read('sitemap.xml');
-  assert.ok(sm.includes('/volunteer<') && sm.includes('/get-involved<'));
+  assert.ok(['/volunteer<', '/get-involved<', '/bike-patrol<', '/volunteer-events<', '/volunteer-skills<'].every((u) => sm.includes(u)));
+});
+
+test('3 Dec: /volunteer is a landing page; each way to help opens its own form', async () => {
+  const l = read('volunteer.html');
+  assert.ok(!l.includes('<form'), 'the landing page has no form of its own');
+  for (const h of ['bike-patrol.html', 'volunteer-events.html', 'volunteer-skills.html', 'give.html#ambassadors', 'get-involved.html']) assert.ok(l.includes('href="' + h + '"'), h);
+  for (const [f, role] of [['volunteer-events.html', 'Events and outreach'], ['volunteer-skills.html', 'Share your skills']]) {
+    const s = read(f);
+    assert.ok(s.includes('data-v-intake="volunteer_role"') && s.includes('name="role" value="' + role + '"'), f);
+  }
+  const calls = world();
+  const ok = await post({ type: 'volunteer_role', role: 'Share your skills', name: 'Dana Cohen', email: 'dana@example.org', phone: '310 555 0100', skills: ['Legal'], experience: 'Attorney.' });
+  assert.equal(ok.code, 200);
+  const row = calls.find((c) => c.url.includes('contact_messages')).body;
+  assert.equal(row.message, 'Volunteer: Share your skills');
+  assert.equal(row.payload.skills, 'Legal');
+  world();
+  assert.notEqual((await post({ type: 'volunteer_role', role: 'Made up', name: 'A', email: 'a@example.org', phone: '1' })).code, 200, 'unknown role refused');
+  world();
+  assert.notEqual((await post({ type: 'volunteer_role', role: 'Events and outreach', name: 'A', email: 'a@example.org' })).code, 200, 'phone required');
 });
