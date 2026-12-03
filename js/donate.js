@@ -643,6 +643,8 @@
     if (walletsProbed || !window.JDFSquare || !JDFSquare.isEnabled()) return;
     walletsProbed = true;
     JDFSquare.probeWallets(totalCents()).then(function (ids) {
+      // 3 Dec: an empty answer can mean Square's script was still loading; try again once a little later.
+      if (!ids.length && !probeWallets.again) { probeWallets.again = true; walletsProbed = false; setTimeout(probeWallets, 2500); return; }
       walletIds = ids;
       var box = byId('d-pay-opts');
       ids.forEach(function (id) {
