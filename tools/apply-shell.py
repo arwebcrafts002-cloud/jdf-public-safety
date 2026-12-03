@@ -23,17 +23,16 @@ MENU = [
     ('drop', 'Programs', [
         ('Programs', 'programs.html', 'Everything JDF runs for the community'),
         ('Classes &amp; Training', 'training.html', 'Preparedness and self-defense classes'),
-        ('Self-Defense &amp; Combat Training', 'self-defense.html', 'New program with IDF veterans. Register now'),
         ('Community &amp; Partners', 'community-network.html', 'Synagogues, schools and partners'),
     ]),
     ('drop', 'Get Involved', [
         ('Donate', 'donate.html', 'Fund patrols, training and equipment'),
+        ('Volunteer', 'volunteer.html', 'Apply for bike patrol and other roles'),
+        ('Ways to help', 'get-involved.html', 'Not sure yet? Tell us how you can help'),
         ('Founders Club', 'founders.html', 'Eighteen founding seats'),
-        ('Create an account', 'join.html', 'Register for classes as a member'),
-        ('Member sign in', 'account.html', 'Already have an account?'),
+        ('Sign in or create an account', 'account.html', 'Members register for classes here'),
         ('Newsletter', './index.html#newsletter', 'Updates by email, confirm first'),
         ('Merch', 'merch.html', 'Supporter shirts, hats and more'),
-        ('Volunteer', 'contact.html', 'Write to us about helping out'),
     ]),
     ('drop', 'Contact', [
         ('Contact', 'contact.html', 'Write or call JDF'),
@@ -131,11 +130,11 @@ def footer(p):
           <div class="footer-col">
             <h4>Get involved</h4>
             <a href="{p}donate.html">Donate</a>
+            <a href="{p}volunteer.html">Volunteer</a>
             <a href="{p}founders.html">Founders Club</a>
-            <a href="{p}join.html">Create an account</a>
+            <a href="{p}account.html">Sign in or create an account</a>
             <a href="{p}index.html#newsletter">Newsletter</a>
             <a href="{p}merch.html">Merch</a>
-            <a href="{p}account.html">Member sign in</a>
           </div>
           <div class="footer-col">
             <h4>Contact</h4>

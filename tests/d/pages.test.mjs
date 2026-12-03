@@ -81,7 +81,7 @@ for (const f of ALL) {
   ok(h.indexOf('site-shell.css') > h.indexOf('css/style.css'), `${f}: site-shell.css must come after style.css`);
   ok(/class="brand-logo"/.test(hd) && /images\/icon-shield\.png/.test(hd.slice(hd.indexOf('class="brand"'), hd.indexOf('</a>', hd.indexOf('class="brand"')))), `${f}: header logo is not icon-shield.png`);
   ok(!/Prepared\. Vigilant\. United\./.test(hd), `${f}: tagline still next to the logo`);
-  ok(/class="dropdown-link"><span class="dropdown-title">Member sign in</.test(hd), `${f}: Member sign in is also in the Get Involved menu`);
+  ok(/class="dropdown-link"><span class="dropdown-title">Sign in or create an account</.test(hd), `${f}: Sign in is in the Get Involved menu`);
   ok(/class="nav-signin"[^>]*>Sign in</.test(hd), `${f}: Sign in is visible in the header (Brandon, 13 Nov)`);
   ok(/class="main-nav"[\s\S]*merch\.html/.test(hd), `${f}: Merch not in the header menu`);
   ok(/class="top-cta">Donate</.test(hd) && (hd.match(/class="top-cta"/g) || []).length === 2, `${f}: exactly one Donate button style expected (bar + drawer)`);

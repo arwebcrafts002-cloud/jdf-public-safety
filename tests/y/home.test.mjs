@@ -55,10 +55,10 @@ ok(/<a href="tel:911" class="mobile-911">Emergency: Call 911<\/a>/.test(hd) && /
 ok(!/Report a Concern/.test(right), 'header right: no Report a Concern');
 const menu = hd.slice(hd.indexOf('class="main-nav"'), hd.indexOf('class="nav-right"'));
 const gi = menu.slice(menu.indexOf('Get Involved'), menu.indexOf('menu-4'));
-for (const [t, h] of [['Donate', 'donate.html'], ['Founders Club', 'founders.html'], ['Create an account', 'join.html'], ['Member sign in', 'account.html'], ['Newsletter', '#newsletter'], ['Merch', 'merch.html'], ['Volunteer', 'contact.html']]) ok(new RegExp(`href="[^"]*${h}[^"]*" class="dropdown-link"><span class="dropdown-title">${t}<`).test(gi), `Get Involved menu: ${t}`);
+for (const [t, h] of [['Donate', 'donate.html'], ['Founders Club', 'founders.html'], ['Volunteer', 'volunteer.html'], ['Ways to help', 'get-involved.html'], ['Sign in or create an account', 'account.html'], ['Newsletter', '#newsletter'], ['Merch', 'merch.html']]) ok(new RegExp(`href="[^"]*${h}[^"]*" class="dropdown-link"><span class="dropdown-title">${t}<`).test(gi), `Get Involved menu: ${t}`);
 const ct = menu.slice(menu.indexOf('>Contact<'));
 ok(/report-concern\.html/.test(ct) && !/report-concern/.test(gi), 'Report a Concern sits under Contact, not Get Involved');
-ok(/footer-col">\s*<h4>Contact<\/h4>[\s\S]*report-concern\.html/.test(idx) && /Member sign in/.test(idx.slice(idx.indexOf('<footer'))), 'footer: Contact column and Member sign in');
+ok(/footer-col">\s*<h4>Contact<\/h4>[\s\S]*report-concern\.html/.test(idx) && /Sign in or create an account/.test(idx.slice(idx.indexOf('<footer'))), 'footer: Contact column and sign in');
 const css = rd('css/site-shell.css'); const n911 = (css.match(/\.nav-911[^{]*\{[^}]*\}/g) || []).join('');
 ok(!/border-radius|background:\s*#|border:\s*1px/.test(n911.replace(/background: none|border: 0/g, '')), '911 in the nav has no pill, border or fill');
 // every "create an account" link goes to the route
