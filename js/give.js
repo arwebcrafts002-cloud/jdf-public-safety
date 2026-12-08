@@ -390,8 +390,12 @@
       el.src = yt ? 'https://www.youtube-nocookie.com/embed/' + yt[1] + '?rel=0' : 'https://player.vimeo.com/video/' + vm[1];
       el.title = title; el.loading = 'lazy'; el.allow = 'fullscreen; picture-in-picture'; el.setAttribute('allowfullscreen', '');
     } else if (/^(\/|images\/|videos\/|https:\/\/)[^\s"'<>]+\.(mp4|webm|mov)$/i.test(src)) {
+      // Brandon 7 Dec: plays by itself (muted, looping: browsers only allow silent autoplay), with a "Tap for sound"
+      // button. A tap restarts it from the beginning with sound and normal controls. When it ends, the button comes
+      // back ("Watch again with sound"). Reduced-motion users get no autoplay; the button starts it instead.
       el = doc.createElement('video');
-      el.src = src; el.controls = true; el.playsInline = true; el.preload = 'metadata';
+      el.src = src; el.playsInline = true; el.setAttribute('playsinline', ''); el.preload = 'auto';
+      el.muted = true; el.defaultMuted = true; el.setAttribute('muted', ''); el.loop = true;
       var poster = fig.querySelector('img');
       if (posterUrl && /^https:\/\//.test(posterUrl)) el.poster = posterUrl; else if (poster) el.poster = poster.currentSrc || poster.src;
       el.setAttribute('aria-label', title);
@@ -399,6 +403,26 @@
     fig.innerHTML = '';
     fig.appendChild(el);
     fig.classList.add('is-live');
+    if (el.tagName !== 'VIDEO') return;
+    var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var btn = doc.createElement('button');
+    btn.type = 'button'; btn.className = 'g-sound';
+    btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>' + (still ? 'Play with sound' : 'Tap for sound') + '</span>';
+    fig.appendChild(btn);
+    function withSound() {
+      el.loop = false; el.muted = false; el.controls = true;
+      try { el.currentTime = 0; } catch (e) {}
+      var p = el.play(); if (p && p.catch) p.catch(function () {});
+      btn.hidden = true;
+    }
+    btn.addEventListener('click', withSound);
+    el.addEventListener('click', function () { if (el.muted) withSound(); });
+    el.addEventListener('ended', function () {
+      el.controls = false;
+      btn.querySelector('span').textContent = 'Watch again with sound';
+      btn.hidden = false;
+    });
+    if (!still) { var p0 = el.play(); if (p0 && p0.catch) p0.catch(function () {}); }
   }
   video();
   window.JDFGive = { ago: ago };   // for tests
