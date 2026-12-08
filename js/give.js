@@ -39,12 +39,15 @@
   var firstName = function (name) { return String(name || '').trim().split(/\s+/)[0] || ''; };
 
   /* ---------------- the ambassador slug ---------------- */
+  // The ambassador's PAGE (their card, "Give with X", their gifts) shows only for their link (?a=) or later in the same
+  // tab. The 30-day memory in localStorage only keeps crediting gifts to them (the give links carry a=, js/donate.js reads
+  // the same key); a plain lajdf.com/give in a new visit shows the whole campaign (7 Dec: it used to stick for 30 days).
   function readSlug() {
     var q = '';
     try { q = String(new URLSearchParams(location.search).get('a') || '').toLowerCase(); } catch (e) { q = ''; }
-    if (AMB_RE.test(q)) return { slug: q, fromUrl: true };
-    try { var s = sessionStorage.getItem(AMB_KEY); if (AMB_RE.test(s || '')) return { slug: s }; } catch (e) { /* storage off */ }
-    try { var l = JSON.parse(localStorage.getItem(AMB_KEY) || 'null'); if (l && AMB_RE.test(l.s || '') && l.until > Date.now()) return { slug: l.s }; } catch (e) { /* storage off */ }
+    if (AMB_RE.test(q)) return { slug: q, fromUrl: true, show: true };
+    try { var s = sessionStorage.getItem(AMB_KEY); if (AMB_RE.test(s || '')) return { slug: s, show: true }; } catch (e) { /* storage off */ }
+    try { var l = JSON.parse(localStorage.getItem(AMB_KEY) || 'null'); if (l && AMB_RE.test(l.s || '') && l.until > Date.now()) return { slug: l.s, show: false }; } catch (e) { /* storage off */ }
     return { slug: '' };
   }
   function remember(slug) {
@@ -352,11 +355,11 @@
         if (!j || !j.ok) return;
         drawCampaign(j.campaign);
         if (j.campaign && j.campaign.video_url) video(j.campaign.video_url, j.campaign.poster_url);
-        var card = ref.slug && j.campaign ? j.ambassador : null;
+        var card = ref.slug && ref.show && j.campaign ? j.ambassador : null;
         drawBoard(j.leaderboard, card ? card.slug : '');
         if (ref.slug && j.campaign) {
-          if (j.ambassador) drawAmbassador(j.ambassador);
-          else { forget(); tagLinks(''); }   // not (or no longer) an approved ambassador: give normally
+          if (!j.ambassador) { forget(); tagLinks(''); }   // not (or no longer) an approved ambassador: give normally
+          else if (ref.show) drawAmbassador(j.ambassador);
         }
         if (j.campaign) drawRecent(card ? (card.recent || []) : j.recent, card);
       })
