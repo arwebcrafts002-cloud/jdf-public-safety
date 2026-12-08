@@ -149,9 +149,13 @@
   </header>
 
   <main id="main">
-    <link rel="stylesheet" href="css/donate.css?v=5">
+    <link rel="stylesheet" href="css/donate.css?v=6">
 
-    <section class="x-give-hero x-grid-bg" aria-label="Donate">
+    <section class="x-give-hero x-grid-bg has-photo" aria-label="Donate">
+      <picture class="x-give-hero-photo">
+        <source media="(max-width: 600px)" srcset="images/sm/donate-hero-patrol-suv-pico-night.jpg">
+        <img src="images/donate-hero-patrol-suv-pico-night.jpg" alt="A JDF Public Safety patrol SUV with its amber light bar on, parked at night outside lit storefronts on Pico Boulevard" width="1920" height="1080" fetchpriority="high" decoding="async">
+      </picture>
       <div class="container">
         <p class="eyebrow" data-reveal>Funded by the community, protecting everyone</p>
         <h1 data-reveal>Put a patrol unit <span>on the street.</span></h1>
@@ -177,11 +181,11 @@
               </div>
               <p class="d-label" id="d-amt-l">Amount</p>
               <div class="x-amts" role="group" aria-label="Gift amount">
-                <button type="button" class="x-amt pop" data-amt="180" data-fund="patrol" data-impact="About 2 hours of armed patrol, at about $90 per deployed patrol hour." aria-pressed="true"><b>$180</b><span>Two hours of armed patrol</span></button>
-                <button type="button" class="x-amt" data-amt="360" data-fund="dispatch" data-impact="Helps keep our 24/7 dispatch line answering, with immediate escalation to 911." aria-pressed="false"><b>$360</b><span>Helps keep 24/7 dispatch answering</span></button>
-                <button type="button" class="x-amt" data-amt="618" data-fund="classes" data-impact="Sponsors a self-defense class for neighbors." aria-pressed="false"><b>$618</b><span>Sponsor a self-defense class</span></button>
-                <button type="button" class="x-amt" data-amt="1800" data-fund="vehicles" data-impact="Helps equip a patrol unit: radios, gear and first aid." aria-pressed="false"><b>$1,800</b><span>Helps equip a patrol unit</span></button>
-                <button type="button" class="x-amt" data-amt="3600" data-fund="k9" data-impact="Helps fund certified K-9 explosive detection sweeps for schools, synagogues and community events." aria-pressed="false"><b>$3,600</b><span>Helps fund K-9 explosive detection sweeps</span></button>
+                <button type="button" class="x-amt pop" data-amt="180" data-fund="patrol" data-impact="About 2 hours of armed patrol, at about $90 per deployed patrol hour." aria-pressed="true"><img class="x-amt-img" src="images/gifts/patrol-suv-dusk.jpg" alt="" width="320" height="320" decoding="async"><b>$180</b><span>Two hours of armed patrol</span></button>
+                <button type="button" class="x-amt" data-amt="360" data-fund="dispatch" data-impact="Helps keep our 24/7 dispatch line answering, with immediate escalation to 911." aria-pressed="false"><img class="x-amt-img" src="images/gifts/dispatch-radio.jpg" alt="" width="320" height="320" decoding="async"><b>$360</b><span>Helps keep 24/7 dispatch answering</span></button>
+                <button type="button" class="x-amt" data-amt="618" data-fund="classes" data-impact="Sponsors a self-defense class for neighbors." aria-pressed="false"><img class="x-amt-img" src="images/gifts/self-defense-class.jpg" alt="" width="320" height="320" decoding="async"><b>$618</b><span>Sponsor a self-defense class</span></button>
+                <button type="button" class="x-amt" data-amt="1800" data-fund="vehicles" data-impact="Helps equip a patrol unit: radios, gear and first aid." aria-pressed="false"><img class="x-amt-img" src="images/gifts/patrol-unit-gear.jpg" alt="" width="320" height="320" decoding="async"><b>$1,800</b><span>Helps equip a patrol unit</span></button>
+                <button type="button" class="x-amt" data-amt="3600" data-fund="k9" data-impact="Helps fund certified K-9 explosive detection sweeps for schools, synagogues and community events." aria-pressed="false"><img class="x-amt-img" src="images/gifts/k9-sweep.jpg" alt="" width="320" height="320" decoding="async"><b>$3,600</b><span>Helps fund K-9 explosive detection sweeps</span></button>
                 <button type="button" class="x-amt" data-amt="18000" data-fund="patrol" data-impact="A numbered Founders Club seat, one of eighteen." aria-pressed="false"><b>$18,000</b><span>Claim a Founders Club seat</span></button>
                 <button type="button" class="x-amt" data-amt="52000" data-fund="patrol" data-impact="Sponsors a patrol unit for a season, about 575 hours of armed patrol." aria-pressed="false"><b>$52,000</b><span>Sponsors a patrol unit for a season</span></button>
               </div>
@@ -447,7 +451,7 @@
   <script src="js/widget.js?v=3" defer></script>
   <script src="js/config.js" defer></script>
   <script src="js/square-pay.js" defer></script>
-  <script src="js/donate.js?v=4" defer></script>
+  <script src="js/donate.js?v=5" defer></script>
   <script src="js/founders.js" defer></script>
 </body>
 </html>

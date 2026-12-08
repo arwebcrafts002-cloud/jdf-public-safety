@@ -155,6 +155,7 @@ body.g-page {
 .g-video img, .g-video video, .g-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 52% 30%; border: 0; }
 .g-video::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(11, 19, 41, .82) 0%, rgba(11, 19, 41, .2) 45%, rgba(11, 19, 41, 0) 70%); pointer-events: none; }
 .g-video.is-live::after { display: none; }
+.g-video img.g-video-poster { object-position: 60% 50%; }   /* the 3 Dec still: keep the officers and the JDF team member in the 4:5 frame */
 .g-video-soon { position: absolute; z-index: 1; left: 20px; bottom: 18px; display: flex; align-items: center; gap: 12px; color: #fff; font: 600 16px var(--g-display); letter-spacing: .01em; }
 .g-play { width: 46px; height: 46px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .75); display: grid; place-items: center; }
 .g-play::before { content: ""; margin-left: 4px; border-left: 13px solid #fff; border-top: 8px solid transparent; border-bottom: 8px solid transparent; opacity: .75; }
@@ -411,6 +412,7 @@ body.g-page {
   .g-hero-cta .g-btn { flex: 1 1 100%; min-height: 56px; font-size: 19px; }
   .g-hero-cta .g-textlink { margin: 0 auto; }
   .g-video { margin-top: 30px; border-radius: 0; aspect-ratio: 16 / 11; max-height: none; }
+  .g-video img.g-video-poster { object-position: 70% 50%; }
   .g-video-soon { left: var(--g-pad); bottom: 14px; font-size: 15px; }
   .g-play { width: 40px; height: 40px; }
 

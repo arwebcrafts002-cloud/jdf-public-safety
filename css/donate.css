@@ -384,3 +384,34 @@
   .x-custom { min-height: 50px; }
   .x-pane .x-btn-give { min-height: 50px; box-shadow: 0 8px 20px -6px rgba(11,19,41,.3); }
 }
+
+/* Hero photo: the JDF SUV on Pico at night, under a navy wash so the headline stays readable.
+   Desktop: the photo fills the hero, anchored to its bottom so the SUV sits above the form card.
+   Phones: the text sits on solid navy and the photo shows as a band between the text and the card. */
+body .x-give-hero.has-photo { position: relative; overflow: hidden; background: #0b1329; color: #fff; border-bottom: 0; isolation: isolate; padding-top: 96px; padding-bottom: 176px; }
+.x-give-hero-photo, .x-give-hero.has-photo .x-give-hero-photo img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; z-index: -2; }
+.x-give-hero.has-photo .x-give-hero-photo img { object-fit: cover; object-position: 50% 100%; }
+.x-give-hero.has-photo::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(90deg, rgba(11, 19, 41, .94) 0%, rgba(11, 19, 41, .84) 38%, rgba(11, 19, 41, .4) 60%, rgba(11, 19, 41, .1) 100%); }
+.x-give-hero.has-photo .container { position: relative; }
+body .x-give-hero.has-photo h1 { color: #fff; }
+body .x-give-hero.has-photo h1 span { color: #fbbf24; }
+body .x-give-hero.has-photo p:not(.eyebrow) { color: #e2e8f0; }
+body .x-give-hero.has-photo .eyebrow { color: #fbbf24; background: rgba(11, 19, 41, .55); border-color: rgba(251, 191, 36, .45); border-left-color: #fbbf24; }
+@media (max-width: 760px) {
+  body .x-give-hero.has-photo { padding-top: 48px; padding-bottom: 300px; }
+  .x-give-hero-photo { top: auto; height: 340px; }
+  .x-give-hero.has-photo .x-give-hero-photo img { object-position: 60% 50%; }
+  .x-give-hero.has-photo::after { top: auto; height: 340px; background: linear-gradient(180deg, #0b1329 0%, rgba(11, 19, 41, .35) 30%, rgba(11, 19, 41, 0) 60%); }
+}
+
+/* Gift tiles: a small square photo above each amount (hidden in the review "Change" panel to keep it compact). */
+.x-amts .x-amt .x-amt-img { display: block; width: 64px; height: 64px; margin: 0 auto 10px; border-radius: 10px; object-fit: cover; box-shadow: 0 0 0 1px rgba(11, 19, 41, .08); }
+.x-amts .x-amt[aria-pressed="true"] .x-amt-img { box-shadow: 0 0 0 2px var(--x-gold-2, #d97706); }
+.d-edit .x-amts .x-amt .x-amt-img { display: none; }
+@media (max-width: 560px) {
+  .x-amts .x-amt .x-amt-img { width: 40px; height: 40px; margin-bottom: 6px; border-radius: 8px; }
+}
+/* The Give button's light sweep (motion.css) needs the button as its box; "all: unset" had dropped that, so on
+   desktop the sweep drew a pale slanted bar from the left of the form, visible over the dark hero photo. */
+@media (min-width: 761px) { .x-pane .x-btn-give { position: relative; overflow: hidden; } }

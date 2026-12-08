@@ -465,6 +465,8 @@
     if (!box || !Array.isArray(list)) return;
     var rows = list.filter(function (p) { return p && p.amount >= 1 && typeof p.label === 'string' && p.label; }).slice(0, 12);
     if (!rows.length) return;
+    var thumbs = {};                       // keep the photo of each page tile for a preset with the same amount
+    Array.prototype.forEach.call(box.querySelectorAll('.x-amt'), function (b) { var i = b.querySelector('.x-amt-img'); if (i) thumbs[b.dataset.amt] = i; });
     box.innerHTML = '';
     rows.forEach(function (p) {
       var b = document.createElement('button'), bold = document.createElement('b'), sp = document.createElement('span');
@@ -473,6 +475,7 @@
       bold.textContent = money(p.amount).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
       sp.textContent = p.label + (p.sub ? ' · ' + p.sub : '');
       b.setAttribute('aria-pressed', 'false');
+      if (thumbs[b.dataset.amt]) b.appendChild(thumbs[b.dataset.amt].cloneNode(false));
       b.appendChild(bold); b.appendChild(sp); box.appendChild(b);
     });
     bindTiles();

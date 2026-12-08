@@ -412,15 +412,12 @@ body .site-header .nav-right .top-cta { min-height: 44px; }
   /* Hero photos: phone-sized files (images/sm) instead of the 1376 px originals */
   .hero[style*="about-officer-radio-city"] { background-image: url('../images/sm/about-officer-radio-city.jpg') !important; }
   .hero[style*="advisory-board-room"] { background-image: url('../images/sm/advisory-board-room.jpg') !important; }
-  .hero[style*="community-outreach-center"] { background-image: url('../images/sm/community-outreach-center.jpg') !important; }
   .hero[style*="report-officer-desk"] { background-image: url('../images/sm/report-officer-desk.jpg') !important; }
-  .hero[style*="home-hero-city-team"] { background-image: url('../images/sm/home-hero-city-team.jpg') !important; }
-  .hero[style*="operational-models-patrol-scene"] { background-image: url('../images/sm/operational-models-patrol-scene.jpg') !important; }
-  .hero[style*="incident-command-briefing"] { background-image: url('../images/sm/incident-command-briefing.jpg') !important; }
   .hero[style*="programs-collage-4"] { background-image: url('../images/sm/programs-collage-4.jpg') !important; }
-  .hero[style*="support-officer-vehicle"] { background-image: url('../images/sm/support-officer-vehicle.jpg') !important; }
-  .hero[style*="training-tactical-coordination"] { background-image: url('../images/sm/training-tactical-coordination.jpg') !important; }
-  .hero[style*="training-hero-field-drill"] { background-image: url('../images/sm/training-hero-field-drill.jpg') !important; }
+  .hero[style*="community-shabbat-morning-sidewalk"] { background-image: url('../images/sm/community-shabbat-morning-sidewalk.jpg') !important; }
+  .hero[style*="support-patrol-suv-light-bar-night"] { background-image: url('../images/sm/support-patrol-suv-light-bar-night.jpg') !important; }
+  .hero[style*="technology-dispatch-radio"] { background-image: url('../images/sm/technology-dispatch-radio.jpg') !important; }
+  .hero[style*="training-womens-self-defense-class"] { background-image: url('../images/sm/training-womens-self-defense-class.jpg') !important; }
 }
 
 /* Bottom bar: one fixed element at a time. The Ask us button is merged into the bar while the bar shows. */
