@@ -754,7 +754,7 @@
 
         if ($('#cl-top')) $('#cl-top').innerHTML = !blocked && !sessions.length ? FLYER : '';
         if (blocked) { list.innerHTML = '<p class="p-empty">Classes are not available on this account.</p>'; }
-        else if (!sessions.length) { list.innerHTML = '<p class="p-empty">No dates yet. Join the interest list above and we will email you when dates are posted.</p>'; }
+        else if (!sessions.length) { list.innerHTML = '<p class="p-empty">Dates are not announced yet. You are pre-registered, and we will email you the dates first.</p>'; }
         else list.innerHTML = sessions.map(function (s) {
           var left = Math.max(0, s.capacity - (taken[s.id] || 0)), mineReg = reg[s.id];
           var action = mineReg
@@ -868,8 +868,10 @@
       var has = v && ((v.programs || []).length || v.level || v.note);
       saved.hidden = !has; form.hidden = !!has;
       if (!has) return;
-      $('#cl-int-summary').innerHTML = '<span class="p-pill ok">On the list</span> ' +
-        esc((v.programs || []).map(function (k) { return PROG[k] || k; }).join(', ') || 'Any program') + (v.level ? '. Level: ' + esc(LEVEL[v.level] || v.level) : '') + '.';
+      var any = !(v.programs || []).length || ((v.programs || []).length === 1 && v.programs[0] === 'not_sure');
+      $('#cl-int-summary').innerHTML = '<span class="p-pill ok">You are pre-registered</span> ' +
+        (any ? 'Dates are not announced yet. We will email you the dates first. No obligation.' :
+        esc((v.programs || []).map(function (k) { return PROG[k] || k; }).join(', ')) + (v.level ? '. Level: ' + esc(LEVEL[v.level] || v.level) : '') + '. We will email you the dates first.');
     }
     function fill(v) {
       $$('input[name="programs"]', form).forEach(function (c) { c.checked = !!(v && (v.programs || []).indexOf(c.value) >= 0); });
@@ -907,7 +909,7 @@
     if (want) try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])interest=1&?/, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) { /* old browser */ }
     db.from('class_interest').select('programs,level,note').eq('user_id', uid).maybeSingle().then(function (r) {
       showSaved(r && !r.error ? r.data : null);
-      if (want) openForm(true);
+      if (want) { if (current && ((current.programs || []).length || current.level)) box.scrollIntoView({ block: 'start' }); else openForm(true); }
     }, function () { showSaved(null); if (want) openForm(true); });
   }
 
