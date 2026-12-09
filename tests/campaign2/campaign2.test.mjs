@@ -217,7 +217,7 @@ test('flyer PNG: the square page shows the button; the drawing runs on a stub ca
   assert.equal(calls.images, 1);
   assert.ok(calls.rects >= dark, 'every dark QR module is drawn');
   const all = calls.text.join(' ');
-  for (const s of ['JDF Public Safety', 'Jewish Defense Federation', 'YEAR-END CAMPAIGN', 'Help', '$250,000', 'December', 'About $90', '$180', '$1,800', 'Scan to give', 'www.lajdf.com/give', 'In an emergency, call 911 first.', '501(c)(3)', 'www.lajdf.com']) assert.ok(all.includes(s), s);
+  for (const s of ['JDF Public Safety', 'Jewish Defense Federation', 'YEAR-END CAMPAIGN', 'Help', '$250,000', 'December', 'About $60', '$180', '$1,800', 'Scan to give', 'www.lajdf.com/give', 'In an emergency, call 911 first.', '501(c)(3)', 'www.lajdf.com']) assert.ok(all.includes(s), s);
   assert.ok(!all.includes('Shared by'));
   // An ambassador's flyer: the personal link and "Shared by NAME", even with no logo and a very long name.
   const b = stubCtx();

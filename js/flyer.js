@@ -187,7 +187,7 @@
     var head = balance(ctx, words('Help us reach', C.ink).concat(words('$250,000', C.goldText), words('by December 31.', C.ink)), LW);
     font(ctx, 500, 23, BODY, 0);
     var leadLines = wrap(ctx, words('Your gift keeps trained patrol and 24/7 dispatch on the street for our whole community.', C.text), LW);
-    var facts = [['About $90', 'pays for one deployed patrol hour.'], ['$180', 'is about 2 hours on the street.'], ['$1,800', 'is about 20 hours.']];
+    var facts = [['About $60', 'pays for one deployed patrol hour.'], ['$180', 'is about 3 hours on the street.'], ['$1,800', 'is about 30 hours.']];
     var rows = facts.map(function (f) {
       font(ctx, 800, 25, DISPLAY, -0.02); var bw = ctx.measureText(f[0]).width;
       font(ctx, 500, 22, BODY, 0);

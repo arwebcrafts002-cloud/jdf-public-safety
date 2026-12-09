@@ -564,7 +564,7 @@
     "training_url",
     "unsubscribe_url"
    ],
-   "source": "e451dde01efba0e2",
+   "source": "f5d860bc0d28528c",
    "note": "The zeros are placeholders. Staff type the real figures on the Email page before anything is sent."
   },
   {
@@ -591,7 +591,7 @@
     "signer_title",
     "unsubscribe_url"
    ],
-   "source": "11729f4b1f82c7e5",
+   "source": "8a0c6be3a5d63ef1",
    "note": "The zeros are placeholders. Staff type the real figures on the Email page before anything is sent. This template still carries a placeholder line about the price of a sponsored patrol day, so the site refuses to send it until the real figures are filled in."
   },
   {
@@ -623,7 +623,7 @@
     "year_k9_sweeps",
     "year_patrol_hours"
    ],
-   "source": "5f78e102e32fbc8a",
+   "source": "9bbe8377497a373b",
    "note": "The zeros are placeholders. Staff type the real figures on the Email page before anything is sent."
   },
   {
