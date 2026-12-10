@@ -89,6 +89,7 @@ body main.home .h-band p:last-child { margin-bottom: 0; color: #fff; font-weight
 /* ---------- Comparison: a plain table ---------- */
 body main.home .h-compare-in { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); gap: 72px; align-items: start; }
 body main.home .h-pull { margin: 0 0 20px; max-width: 30ch; font: 600 clamp(20px, 1.9vw, 25px)/1.4 var(--font-head, 'Outfit', sans-serif); color: var(--h-navy); letter-spacing: -.005em; }
+body main.home .h-compare-photo { display: block; width: 100%; max-width: 440px; height: auto; aspect-ratio: 4 / 5; object-fit: cover; margin-top: 28px; border-radius: 14px; box-shadow: 0 18px 40px rgba(11, 19, 41, .16); }
 body main.home .x-compare { border: 0; border-radius: 0; box-shadow: none; background: none; border-top: 2px solid var(--h-navy); }
 body main.home .x-compare-row { grid-template-columns: 1fr 1.5fr 1.15fr; padding: 18px 0; border-top: 1px solid var(--h-line); font-size: 15.5px; background: none; }
 body main.home .x-compare-row:hover { background: none; }
@@ -212,8 +213,12 @@ body .h-join-note { color: var(--h-mute); }
   body main.home .h-sec { padding: 72px 0; }
   body .h-band picture { position: relative; display: block; height: auto; }
   body .h-band-img { position: relative; height: auto; aspect-ratio: 16 / 10; object-position: 60% 50%; display: block; }
-  body .h-band::after { display: none; }
-  body .h-band-copy { max-width: none; padding: 40px 0 56px; }
+  /* Phone: the headline and first paragraph sit over the lower part of the photo, which fades into navy (10 Dec) */
+  body .h-band::after { display: block; inset: 0 0 auto 0; height: 0; padding-top: 112%; background: linear-gradient(180deg, rgba(11, 19, 41, 0) 0%, rgba(11, 19, 41, .2) 26%, rgba(11, 19, 41, .88) 58%, #0b1329 100%); }
+  body .h-band-img { aspect-ratio: 25 / 28; object-position: 58% 40%; }
+  body .h-band-copy { position: relative; z-index: 2; max-width: none; margin-top: -230px; padding: 0 0 56px; }
+  body main.home .h-band h2 { text-shadow: 0 2px 16px rgba(0, 0, 0, .55); }
+  body main.home .h-band p:first-of-type { text-shadow: 0 1px 10px rgba(0, 0, 0, .6); }
   body .h-numbers { margin-top: 60px; gap: 32px; }
   body .h-respond { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
@@ -223,8 +228,8 @@ body .h-join-note { color: var(--h-mute); }
   body main.home .h-sec { padding: 56px 0; }
   body main.home h2 { font-size: clamp(28px, 7.8vw, 36px) !important; line-height: 1.1 !important; margin-bottom: 16px; }
   body main.home .h-lead { font-size: 17px; }
-  body .h-hero .btn { flex: 1 1 100%; text-align: center; justify-content: center; padding: 17px 20px; }
-  body .h-hero-actions { gap: 10px; }
+  body .h-hero-actions { gap: 10px; flex-wrap: nowrap; }
+  body .h-hero .btn { flex: 1 1 0; min-width: 0; text-align: center; justify-content: center; padding: 16px 10px; font-size: 14px; white-space: nowrap; }
 
   /* Coverage: copy, then the map straight under it */
   body main.home .h-zone-in { gap: 28px; }
@@ -347,3 +352,14 @@ body .h-video-btn:focus-visible { outline: 3px solid #f0c75e; outline-offset: -3
   body .h-play { width: 44px; height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { body .h-play { transition: none; } }
+
+/* ---------- Video section, 10 Dec v2: share button instead of a second Donate; muted autoplay in view, tap for sound ---------- */
+body .h-video .btn.h-share { background: transparent; color: #fff; border: 2px solid rgba(255, 255, 255, .85); box-shadow: none; cursor: pointer; }
+body .h-video .btn.h-share:hover, body .h-video .btn.h-share:focus-visible { background: #fff; color: var(--h-navy); }
+body main.home .h-video-copy .h-share-done { margin: 10px 0 0; min-height: 1.4em; font-size: 14px; color: #f0c75e; }
+body .h-sound { position: absolute; z-index: 2; right: 12px; top: 12px; display: flex; align-items: center; gap: 8px; padding: 10px 16px; border: 0; border-radius: 999px; background: rgba(11, 19, 41, .82); color: #fff; font: 700 15px var(--font-head, 'Outfit', sans-serif); cursor: pointer; }
+body .h-sound svg { width: 20px; height: 20px; }
+body .h-sound:focus-visible { outline: 3px solid #f0c75e; outline-offset: 2px; }
+body main.home .h-band h2 span { color: #fbbf24; }
+body main.home .h-band .h-band-lead { margin: 0 0 14px; font-size: 19px; line-height: 1.5; color: #fff; text-shadow: 0 1px 10px rgba(0, 0, 0, .6); }
+body main.home .h-band .h-band-lead + h2 { margin-bottom: 14px; }

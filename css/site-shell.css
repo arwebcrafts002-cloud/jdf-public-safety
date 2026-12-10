@@ -411,8 +411,8 @@ body .site-header .nav-right .top-cta { min-height: 44px; }
   main p, main li { max-width: 62ch; }
   /* Hero photos: phone-sized files (images/sm) instead of the 1376 px originals */
   .hero[style*="about-officer-radio-city"] { background-image: url('../images/sm/about-officer-radio-city.jpg') !important; }
-  .hero[style*="advisory-board-room"] { background-image: url('../images/sm/advisory-board-room.jpg') !important; }
-  .hero[style*="report-officer-desk"] { background-image: url('../images/sm/report-officer-desk.jpg') !important; }
+  .hero[style*="patrol-suv-door-shield-night"] { background-image: url('../images/sm/patrol-suv-door-shield-night.jpg') !important; }
+  .hero[style*="report-dispatch-desk-radio"] { background-image: url('../images/sm/report-dispatch-desk-radio.jpg') !important; }
   .hero[style*="programs-collage-4"] { background-image: url('../images/sm/programs-collage-4.jpg') !important; }
   .hero[style*="community-shabbat-morning-sidewalk"] { background-image: url('../images/sm/community-shabbat-morning-sidewalk.jpg') !important; }
   .hero[style*="support-patrol-suv-light-bar-night"] { background-image: url('../images/sm/support-patrol-suv-light-bar-night.jpg') !important; }
@@ -436,6 +436,8 @@ body .site-header .nav-right .top-cta { min-height: 44px; }
   .hero[style*="real/real-firearms-class-wide"] { background-image: url('../images/sm/real-firearms-class-wide.jpg') !important; }
   .hero[style*="real/real-command-center-night.jpg"] { background-image: url('../images/sm/real-command-center-night.jpg') !important; }
   .hero[style*="real/real-procession-command-center"] { background-image: url('../images/sm/real-procession-command-center.jpg') !important; }
+  .hero[style*="real/real-procession-pickup"] { background-image: url('../images/sm/real-procession-pickup.jpg') !important; }
+  .hero[style*="real/real-command-center-open-door"] { background-image: url('../images/sm/real-command-center-open-door.jpg') !important; }
 }
 
 /* Bottom bar: one fixed element at a time. The Ask us button is merged into the bar while the bar shows. */
