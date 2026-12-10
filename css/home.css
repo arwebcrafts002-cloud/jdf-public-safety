@@ -363,3 +363,37 @@ body .h-sound:focus-visible { outline: 3px solid #f0c75e; outline-offset: 2px; }
 body main.home .h-band h2 span { color: #fbbf24; }
 body main.home .h-band .h-band-lead { margin: 0 0 14px; font-size: 19px; line-height: 1.5; color: #fff; text-shadow: 0 1px 10px rgba(0, 0, 0, .6); }
 body main.home .h-band .h-band-lead + h2 { margin-bottom: 14px; }
+
+/* ---------- 10 Dec, round 3 (Brandon's notes) ---------- */
+/* Video: Donate sits under the video */
+body .h-video-media { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+body .h-video .btn.h-video-give { align-self: flex-start; }
+/* The gap band: taller on desktop so the whole command center shows, framed on the truck, not the sky */
+@media (min-width: 761px) {
+  body .h-band { display: flex; align-items: center; min-height: clamp(480px, 40vw, 700px); }
+  body .h-band .container { width: 100%; }
+  body .h-band-img { object-position: 70% 62%; }
+  body .h-band-copy { padding: 64px 0; }
+}
+/* Comparison: the photo carries the heading, then the table. No side column, no white gap. */
+body main.home .h-compare-in { display: block; }
+body .h-compare-hero { position: relative; overflow: hidden; border-radius: 16px; margin-bottom: 36px; background: #0b1329; box-shadow: 0 18px 40px rgba(11, 19, 41, .16); }
+body .h-compare-hero img { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 680; object-fit: cover; object-position: 0% 50%; }
+body .h-compare-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(11, 19, 41, .92) 0%, rgba(11, 19, 41, .6) 32%, rgba(11, 19, 41, 0) 62%); pointer-events: none; }
+body .h-compare-over { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; padding: clamp(20px, 3vw, 40px); }
+body main.home .h-compare-over h2 { margin: 0 0 8px; max-width: 22ch; color: #fff; text-shadow: 0 2px 16px rgba(0, 0, 0, .45); }
+body main.home .h-compare-over h2 span { color: #fbbf24; }
+body main.home .h-compare-over p { margin: 0; color: #e2e8f0; font-size: 18px; }
+body main.home .h-compare-table { max-width: none; }
+@media (max-width: 760px) {
+  body .h-video .btn.h-video-give { align-self: stretch; }
+  /* Gap band on phones: a crop that keeps the whole truck and the procession, less sky; text overlaps only the bottom */
+  body .h-band-img { aspect-ratio: 1040 / 740; object-position: 50% 50%; }
+  body .h-band::after { padding-top: 71.2%; background: linear-gradient(180deg, rgba(11, 19, 41, 0) 0%, rgba(11, 19, 41, 0) 55%, rgba(11, 19, 41, .85) 85%, #0b1329 100%); }
+  body .h-band-copy { margin-top: -84px; }
+  body .h-compare-hero { border-radius: 12px; margin-bottom: 24px; }
+  body .h-compare-hero img { aspect-ratio: 4 / 4.2; object-position: 28% 50%; }
+  body main.home .h-compare-over h2 { font-size: 26px !important; }
+  body main.home .h-compare-over p { font-size: 15.5px; }
+}
+@media (min-width: 761px) { body .h-compare-hero img { aspect-ratio: 1200 / 560; object-position: 0% 60%; } }

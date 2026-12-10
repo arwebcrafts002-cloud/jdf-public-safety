@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="css/motion.css?v=8">
   <link rel="stylesheet" href="css/widget.css?v=2">
   <link rel="stylesheet" href="css/founders.css?v=2">
-  <link rel="stylesheet" href="css/home.css?v=9">
+  <link rel="stylesheet" href="css/home.css?v=10">
   <link rel="stylesheet" href="css/voices.css">
   <link rel="stylesheet" href="css/classes.css">
   <link rel="stylesheet" href="css/site-shell.css?v=9">
@@ -182,15 +182,30 @@
         <div class="h-video-copy">
           <h2 id="video-heading">This is our street</h2>
           <p>Real footage of JDF Public Safety at work in our community. About four minutes.</p>
-          <button type="button" class="btn h-share" data-share-video data-url="https://www.lajdf.com/#video" data-text="This is our street. Real footage of JDF Public Safety at work in our community.">Share the video</button>
-          <p class="h-share-done" role="status" aria-live="polite"></p>
         </div>
-        <figure class="h-video-frame" data-promo-video data-src="videos/jdf-promo-2026-v9-7.mp4" data-title="JDF Public Safety year-end video">
+        <div class="h-video-media">
+          <figure class="h-video-frame" data-promo-video data-src="videos/jdf-promo-2026-v9-7.mp4" data-title="JDF Public Safety year-end video">
           <button type="button" class="h-video-btn" aria-label="Play the JDF Public Safety video, with sound">
             <img src="images/give-promo-v8-thumb.jpg" alt="" srcset="images/sm/give-promo-v8-thumb.jpg 800w, images/give-promo-v8-thumb.jpg 1280w" sizes="(max-width: 960px) 100vw, 640px" width="1280" height="720" loading="lazy" decoding="async">
             <span class="h-video-cta"><span class="h-play" aria-hidden="true"></span>Play the video</span>
           </button>
         </figure>
+          <a href="give.html" class="btn gold h-video-give">Donate</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="sd-feature-wrap" aria-label="Self-defense and combat training">
+      <div class="container">
+        <div class="sd-feature" data-reveal>
+          <a href="self-defense.html" aria-label="Self-defense and combat training: see the program"><img src="images/sm/real-class-kippot-sq.jpg" width="800" height="800" alt="A JDF instructor talks to a class of men, several in kippot, seated at long tables in a hall" loading="lazy" decoding="async"></a>
+          <div>
+            <span class="sd-kicker">New: a JDF &amp; IDF Veterans Joint Program</span>
+            <h2>Self-defense and combat training</h2>
+            <p>Taught by IDF veterans. Classes for men and women. Dates coming soon.</p>
+            <p class="sd-feature-act"><a href="self-defense.html" class="btn gold">See the program</a> <a class="pg-textlink" href="account.html?go=classes&amp;interest=1#signup">Pre-register now, no obligation</a></p>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -257,7 +272,7 @@
     <!-- ======== 4. THE GAP (full-bleed photo, then the comparison) ======== -->
     <section class="h-band" id="gap" aria-labelledby="gap-heading">
       <picture>
-        <source media="(max-width: 600px)" srcset="images/sm/real-procession-command-center.jpg">
+        <source media="(max-width: 760px)" srcset="images/sm/real-procession-truck-phone.jpg">
         <img class="h-band-img" src="images/real/real-procession-command-center.jpg" alt="A JDF Mobile Command Center parked on a sunny street while a Torah procession with a large crown passes behind a black pickup truck" srcset="images/sm/real-procession-command-center.jpg 800w, images/real/real-procession-command-center.jpg 1600w" sizes="100vw" width="1600" height="900" loading="lazy" decoding="async">
       </picture>
       <div class="container">
@@ -277,10 +292,12 @@
 
     <section class="h-sec h-compare" id="compare" aria-labelledby="between-heading">
       <div class="container h-compare-in">
-        <div class="h-compare-copy">
-          <h2 id="between-heading" data-reveal>Every alternative covers a piece. Only JDF covers the neighborhood.</h2>
-          <p class="h-pull" data-reveal>A guard at the door protects a building. JDF covers the streets in between: the walk to school, the grocery run, the car parked overnight.</p>
-          <img class="h-compare-photo" src="images/real/real-command-center-school-street.jpg" alt="The JDF Mobile Command Center on a residential street beside a school speed-limit sign, as children ride scooters along the sidewalk and a man waves" srcset="images/sm/real-command-center-school-street.jpg 640w, images/real/real-command-center-school-street.jpg 960w" sizes="(max-width: 960px) calc(100vw - 40px), 440px" width="960" height="1200" loading="lazy" decoding="async">
+        <div class="h-compare-hero">
+          <img src="images/real/real-school-street-wide.jpg" srcset="images/sm/real-school-street-wide.jpg 800w, images/real/real-school-street-wide.jpg 1200w" sizes="(max-width: 1240px) calc(100vw - 40px), 1200px" width="1200" height="680" alt="The JDF Mobile Command Center on a residential street beside a school speed-limit sign, as children ride scooters along the sidewalk and a man waves" loading="lazy" decoding="async">
+          <div class="h-compare-over">
+            <h2 id="between-heading">Every alternative covers a piece. <span>Only JDF covers the neighborhood.</span></h2>
+            <p>The walk to school, the grocery run, the car parked overnight.</p>
+          </div>
         </div>
         <div class="h-compare-table">
           <div class="x-compare" data-reveal>
@@ -290,7 +307,6 @@
             <div class="x-compare-row"><b>Commercial patrol</b><span>Route-based, subscribers only</span><span>Paying clients</span></div>
             <div class="x-compare-row"><b>Volunteer or guard</b><span>On-site only, during service hours</span><span>Inside one building</span></div>
           </div>
-          <p class="h-incumbent" data-reveal>Doing nothing is the true incumbent: an alarm after a break-in, a camera nobody monitors, a group chat that reports after the fact.</p>
         </div>
       </div>
     </section>
@@ -393,19 +409,6 @@
     </section>
 
     <!-- NEW PROGRAM: self-defense flyer, links to self-defense.html -->
-    <section class="sd-feature-wrap" aria-label="Self-defense and combat training">
-      <div class="container">
-        <div class="sd-feature" data-reveal>
-          <a href="self-defense.html" aria-label="Self-defense and combat training: see the program"><img src="images/sm/real-class-kippot-sq.jpg" width="800" height="800" alt="A JDF instructor talks to a class of men, several in kippot, seated at long tables in a hall" loading="lazy" decoding="async"></a>
-          <div>
-            <span class="sd-kicker">New: a JDF &amp; IDF Veterans Joint Program</span>
-            <h2>Self-defense and combat training</h2>
-            <p>Taught by IDF veterans. Classes for men and women. Dates coming soon.</p>
-            <p class="sd-feature-act"><a href="self-defense.html" class="btn gold">See the program</a> <a class="pg-textlink" href="account.html?go=classes&amp;interest=1#signup">Pre-register now, no obligation</a></p>
-          </div>
-        </div>
-      </div>
-    </section>
 
     <!-- ======== 8. GET INVOLVED ======== -->
     <section class="h-sec h-involve" id="get-involved" aria-labelledby="cta-heading">
