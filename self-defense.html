@@ -10,12 +10,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&display=swap">
   <!-- /u:perf -->
+  <link rel="preload" as="image" href="images/sm/real-firearms-class-wide.jpg" media="(max-width: 760px)" fetchpriority="high">
+  <link rel="preload" as="image" href="images/real/real-firearms-class-wide.jpg" media="(min-width: 761px)" fetchpriority="high">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/motion.css?v=7">
+  <link rel="stylesheet" href="css/motion.css?v=8">
   <link rel="stylesheet" href="css/widget.css?v=2">
   <link rel="stylesheet" href="css/pages.css?v=2">
   <link rel="stylesheet" href="css/classes.css">
-  <link rel="stylesheet" href="css/site-shell.css?v=7">
+  <link rel="stylesheet" href="css/site-shell.css?v=8">
   <!-- seo -->
   <link rel="canonical" href="https://www.lajdf.com/self-defense">
   <meta property="og:type" content="website">
@@ -150,12 +152,20 @@
 
   <main id="main" class="calm">
 
-    <!-- HERO: the flyer, then the way in. No dates, no locations, no instructor names. -->
-    <section class="section sd-hero" aria-labelledby="sd-heading">
-      <div class="container sd-hero-grid">
-        <div class="sd-hero-copy" data-reveal>
+    <!-- PHOTO BANNER: a real JDF class (no venue, no names: training locations are sensitive) -->
+    <section class="hero x-photo-banner" style="background-image:url('images/real/real-firearms-class-wide.jpg');" aria-labelledby="sd-heading">
+      <div class="container">
+        <div class="hero-content">
           <span class="sd-kicker">A JDF &amp; IDF Veterans Joint Program</span>
           <h1 id="sd-heading">Self-defense and combat training <span>for civilians in Los Angeles.</span></h1>
+        </div>
+      </div>
+    </section>
+
+    <!-- HERO: the flyer, then the way in. No dates, no locations, no instructor names. -->
+    <section class="section sd-hero" aria-label="Pre-register">
+      <div class="container sd-hero-grid">
+        <div class="sd-hero-copy" data-reveal>
           <p class="pg-lead">Taught by IDF veterans. Classes for men and women, plus women's classes.</p>
           <p class="sd-dates"><b>Dates not announced yet.</b> Pre-register now to save your spot. It takes a minute, there is no obligation, and you hear the dates first. Pico-Robertson area.</p>
           <div class="actions">

@@ -317,3 +317,33 @@ body .h-join-note { color: var(--h-mute); }
 body .m-avail { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--h-line); font-size: 14px; line-height: 1.5; color: var(--h-mute); }
 body .m-avail b { color: var(--h-navy); }
 body .m-avail a { color: var(--h-blue); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- Promo video, right under the hero (10 Dec). The same video and poster as give.html, but its own small
+   rules and js/promo-video.js: give.css is a standalone sheet with page-wide resets, and give.js calls the campaign
+   APIs and autoplays the 40 MB file. Here nothing loads until a tap, then it plays with sound and controls. ---------- */
+body .h-video { background: var(--h-navy); color: #fff; padding: clamp(48px, 6vw, 84px) 0; }
+body .h-video-in { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(28px, 4vw, 56px); align-items: center; }
+body main.home .h-video h2 { margin: 0 0 14px; color: #fff; font: 800 clamp(30px, 3.6vw, 46px)/1.08 var(--font-head, 'Outfit', sans-serif); letter-spacing: -.02em; text-transform: none; }
+body main.home .h-video-copy p { margin: 0 0 24px; max-width: 40ch; font-size: 17.5px; line-height: 1.6; color: #e2e8f0; }
+body .h-video-frame { position: relative; margin: 0; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #000; box-shadow: 0 24px 60px rgba(0, 0, 0, .35); }
+body .h-video-btn { position: absolute; inset: 0; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+body .h-video-btn img, body .h-video-frame video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+body .h-video-frame video { object-fit: contain; background: #000; }
+body .h-video-btn::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(11, 19, 41, .78) 0%, rgba(11, 19, 41, .15) 45%, rgba(11, 19, 41, 0) 70%); pointer-events: none; }
+body .h-video-cta { position: absolute; z-index: 1; left: 20px; bottom: 18px; display: flex; align-items: center; gap: 12px; color: #fff; font: 700 17px var(--font-head, 'Outfit', sans-serif); letter-spacing: .01em; }
+body .h-play { width: 52px; height: 52px; border-radius: 50%; background: #e59a0e; display: grid; place-items: center; box-shadow: 0 6px 20px rgba(0, 0, 0, .35); transition: transform .2s ease; }
+body .h-play::before { content: ""; margin-left: 5px; border-left: 16px solid #0b1329; border-top: 10px solid transparent; border-bottom: 10px solid transparent; }
+body .h-video-btn:hover .h-play, body .h-video-btn:focus-visible .h-play { transform: scale(1.08); }
+body .h-video-btn:focus-visible { outline: 3px solid #f0c75e; outline-offset: -3px; }
+@media (max-width: 960px) {
+  body .h-video-in { grid-template-columns: 1fr; gap: 24px; }
+  body main.home .h-video-copy p { margin-bottom: 18px; }
+}
+@media (max-width: 760px) {
+  body .h-video { padding: 40px 0 44px; }
+  body .h-video .btn { width: 100%; justify-content: center; text-align: center; }
+  body .h-video-frame { border-radius: 10px; }
+  body .h-video-cta { left: 14px; bottom: 12px; font-size: 15px; }
+  body .h-play { width: 44px; height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { body .h-play { transition: none; } }

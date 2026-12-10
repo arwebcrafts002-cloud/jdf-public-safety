@@ -617,3 +617,38 @@ body .calm .hero h1 span { text-shadow: none !important; }
 .x-card-fold > b::after, .x-card-fold > strong::after, .x-card-fold > h3::after, .x-card-fold > h4::after { content: "+"; display: inline-block; margin-left: 8px; font-weight: 800; color: #b87403; }
 .x-card-fold.is-open > b::after, .x-card-fold.is-open > strong::after, .x-card-fold.is-open > h3::after, .x-card-fold.is-open > h4::after { content: "2"; }
 .x-card-fold:focus-visible { outline: 3px solid #e59a0e; outline-offset: 3px; }
+
+/* ---------- Photo banner (10 Dec): a full-width real JDF photo under a navy tint, the page headline centred in white.
+   <section class="hero x-photo-banner" style="background-image:url(...)"> on inner pages (js/motion.js moves the photo
+   into .x-hero-bg), and donate.html's .x-give-hero.has-photo with its <picture>. 300-440 px tall on desktop, about
+   240 px on phones. The [class] in each selector lifts it over the phone "photo band" rules in site-shell.css and
+   pages.css. Navy at 72-80 % keeps white text above 7:1 and the gold span above 4.5:1 even over white sky. ---------- */
+body main .x-photo-banner[class] { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; justify-content: center; min-height: clamp(300px, 32vw, 440px) !important; padding: 0 !important; background-color: #0b1329 !important; background-size: cover !important; background-position: center !important; color: #fff; text-align: center; border-bottom: 0; }
+body main .x-photo-banner[class] .x-hero-bg { inset: 0; left: 0; width: auto; background-size: cover; background-position: center; filter: saturate(.55) contrast(1.05); -webkit-mask-image: none; mask-image: none; }
+body main .x-photo-banner[class] .x-give-hero-photo { top: 0 !important; height: 100% !important; }
+body main .x-photo-banner[class] .x-give-hero-photo img { object-position: 50% 55%; filter: saturate(.55) contrast(1.05); }
+body main .x-photo-banner[class]::before { content: ""; display: block !important; position: absolute; inset: 0; z-index: -1; opacity: 1; pointer-events: none; -webkit-mask-image: none; mask-image: none;
+  background: linear-gradient(180deg, rgba(11, 19, 41, .72) 0%, rgba(11, 19, 41, .8) 100%) !important; }
+body main .x-photo-banner[class]::after { display: none !important; }
+body main .x-photo-banner[class] .container { position: relative; z-index: 2; width: 100%; }
+body main .x-photo-banner[class] .hero-content { max-width: 880px; margin: 0 auto; padding: 56px 0 !important; text-shadow: none !important; }
+body main .x-photo-banner[class] h1 { margin-left: auto; margin-right: auto; color: #fff !important; font-size: clamp(34px, 4.4vw, 56px) !important; line-height: 1.08 !important; text-shadow: 0 2px 18px rgba(0, 0, 0, .35) !important; text-wrap: balance; }
+body main .x-photo-banner[class] .x-hero-bg[style*="firearms-class"] { background-position: 50% 12% !important; }
+body main .x-photo-banner[class] h1 span { color: #fbbf24 !important; }
+body main .x-photo-banner[class] p:not(.eyebrow), body main .x-photo-banner[class] .hero-sub, body main .x-photo-banner[class] .hero-copy { margin-left: auto; margin-right: auto; color: #e2e8f0 !important; }
+body main .x-photo-banner[class] .eyebrow { color: #fbbf24 !important; background: rgba(11, 19, 41, .55); border-color: rgba(251, 191, 36, .45); }
+body main .x-photo-banner[class] .sd-kicker { color: #fbbf24; }
+body main .x-photo-banner[class] .actions, body main .x-photo-banner[class] .hero-btns { justify-content: center; }
+/* donate.html: the gift form card overlaps the banner's lower edge, so the banner keeps room under the text */
+body main .x-give-hero.x-photo-banner[class] { display: block; min-height: 0 !important; padding: 72px 0 140px !important; }
+@media (max-width: 760px) {
+  body main .x-photo-banner[class] { min-height: 240px !important; }
+  body main .x-photo-banner[class] .hero-content { padding: 36px 0 32px !important; }
+  body main .x-photo-banner[class] h1 { font-size: clamp(26px, 7.4vw, 34px) !important; }
+  body main .x-give-hero.x-photo-banner[class] { padding: 30px 0 104px !important; }
+}
+
+/* Image left, text right, the image about 45 % wide (10 Dec). Stacks on phones with .pg-split's own rule. */
+.pg-split.is-photo-45 { grid-template-columns: minmax(0, 9fr) minmax(0, 11fr); }
+.pg-split.pg-mvv > div > div + div { margin-top: 26px; }
+@media (max-width: 900px) { .pg-split.is-photo-45 { grid-template-columns: minmax(0, 1fr); } }

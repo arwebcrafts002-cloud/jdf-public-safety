@@ -420,6 +420,24 @@ body .site-header .nav-right .top-cta { min-height: 44px; }
   .hero[style*="training-womens-self-defense-class"] { background-image: url('../images/sm/training-womens-self-defense-class.jpg') !important; }
 }
 
+/* A real JDF photo beside the hero copy (10 Dec, contact.html): <section class="hero hero-photo-right">. On desktop the photo fills the
+   right part of the hero, its left edge fades into the white, and the copy stays in the left part, so the subject is
+   never under the headline. js/motion.js moves the photo into .x-hero-bg (and clears the style attribute), so these
+   rules key on the class, not the URL. On phones contact.html drops the hero photo (data-pg-tight). */
+@media (min-width: 761px) {
+  body .hero.hero-photo-right { background-size: auto 100%; background-position: right center; }   /* no-JS fallback */
+  body .hero.hero-photo-right .x-hero-bg { left: auto; width: 44%; background-size: cover; background-position: 20% 50%;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 72px); mask-image: linear-gradient(to right, transparent 0, #000 72px); }
+  body .hero.hero-photo-right::before { background: transparent; }
+  body .hero.hero-photo-right .hero-content { max-width: min(640px, 52%); }
+}
+/* Photo banners (css/motion.css .x-photo-banner): phones load the 800 px files. */
+@media (max-width: 760px) {
+  .hero[style*="real/real-firearms-class-wide"] { background-image: url('../images/sm/real-firearms-class-wide.jpg') !important; }
+  .hero[style*="real/real-command-center-night.jpg"] { background-image: url('../images/sm/real-command-center-night.jpg') !important; }
+  .hero[style*="real/real-procession-command-center"] { background-image: url('../images/sm/real-procession-command-center.jpg') !important; }
+}
+
 /* Bottom bar: one fixed element at a time. The Ask us button is merged into the bar while the bar shows. */
 body.has-sticky .x-sticky a { min-height: 46px; display: flex; align-items: center; justify-content: center; padding: 8px 4px; }
 body.has-sticky .x-sticky .s-ask { border: 1px solid rgba(229,154,14,.55); color: var(--z-ink, #0b1329); background: #fff; }  /* lane mobile: was white on the white bar, so "Ask us" read as an empty box */

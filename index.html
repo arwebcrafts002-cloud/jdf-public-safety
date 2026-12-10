@@ -11,13 +11,13 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&display=swap">
   <!-- /u:perf -->
   <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/motion.css?v=7">
+  <link rel="stylesheet" href="css/motion.css?v=8">
   <link rel="stylesheet" href="css/widget.css?v=2">
   <link rel="stylesheet" href="css/founders.css">
-  <link rel="stylesheet" href="css/home.css?v=3">
+  <link rel="stylesheet" href="css/home.css?v=4">
   <link rel="stylesheet" href="css/voices.css">
   <link rel="stylesheet" href="css/classes.css">
-  <link rel="stylesheet" href="css/site-shell.css?v=7">
+  <link rel="stylesheet" href="css/site-shell.css?v=8">
   <!-- seo -->
   <link rel="canonical" href="https://www.lajdf.com/">
   <meta property="og:type" content="website">
@@ -176,6 +176,23 @@
       </div>
     </section>
 
+    <!-- ======== 1b. THE PROMO VIDEO (same file and poster as give.html; js/promo-video.js loads the video only on a tap) ======== -->
+    <section class="h-video" aria-labelledby="video-heading">
+      <div class="container h-video-in">
+        <div class="h-video-copy">
+          <h2 id="video-heading">This is our street</h2>
+          <p>Real footage of JDF Public Safety at work in our community. About four minutes.</p>
+          <a href="give.html" class="btn gold">Donate</a>
+        </div>
+        <figure class="h-video-frame" data-promo-video data-src="videos/jdf-promo-2026-v9-7.mp4" data-title="JDF Public Safety year-end video">
+          <button type="button" class="h-video-btn" aria-label="Play the JDF Public Safety video, with sound">
+            <img src="images/give-promo-v8-thumb.jpg" alt="" srcset="images/sm/give-promo-v8-thumb.jpg 800w, images/give-promo-v8-thumb.jpg 1280w" sizes="(max-width: 960px) 100vw, 640px" width="1280" height="720" loading="lazy" decoding="async">
+            <span class="h-video-cta"><span class="h-play" aria-hidden="true"></span>Play the video</span>
+          </button>
+        </figure>
+      </div>
+    </section>
+
     <!-- ======== 2. COVERAGE (abstract schematic: no street names, no zones) ======== -->
     <section class="h-sec h-zone" id="zone" aria-labelledby="coverage-heading">
       <div class="container h-zone-in">
@@ -239,8 +256,8 @@
     <!-- ======== 4. THE GAP (full-bleed photo, then the comparison) ======== -->
     <section class="h-band" id="gap" aria-labelledby="gap-heading">
       <picture>
-        <source media="(max-width: 600px)" srcset="images/sm/gap-patrol-suv-residential-street.jpg">
-        <img class="h-band-img" src="images/gap-patrol-suv-residential-street.jpg" alt="A JDF Public Safety patrol SUV parked alone on a long residential street at dusk, its amber light bar on" srcset="images/sm/gap-patrol-suv-residential-street.jpg 800w, images/gap-patrol-suv-residential-street.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" decoding="async">
+        <source media="(max-width: 600px)" srcset="images/sm/real-procession-command-center.jpg">
+        <img class="h-band-img" src="images/real/real-procession-command-center.jpg" alt="A JDF Mobile Command Center parked on a sunny street while a Torah procession with a large crown passes behind a black pickup truck" srcset="images/sm/real-procession-command-center.jpg 800w, images/real/real-procession-command-center.jpg 1600w" sizes="100vw" width="1600" height="900" loading="lazy" decoding="async">
       </picture>
       <div class="container">
         <div class="h-band-copy">
@@ -377,7 +394,7 @@
     <section class="sd-feature-wrap" aria-label="Self-defense and combat training">
       <div class="container">
         <div class="sd-feature" data-reveal>
-          <a href="self-defense.html" aria-label="Self-defense and combat training: see the program"><img src="images/classes/self-defense-flyer.jpg" width="472" height="478" alt="Flyer for the JDF and IDF Veterans self-defense and combat training program" loading="lazy" decoding="async"></a>
+          <a href="self-defense.html" aria-label="Self-defense and combat training: see the program"><img src="images/sm/real-firearms-class-card.jpg" width="600" height="600" alt="A JDF instructor demonstrates a shooting stance with a pistol while a class of men watches from their tables" loading="lazy" decoding="async"></a>
           <div>
             <span class="sd-kicker">New: a JDF &amp; IDF Veterans Joint Program</span>
             <h2>Self-defense and combat training</h2>
@@ -509,5 +526,6 @@
   <script src="js/founders.js" defer></script>
   <script src="js/gallery.js" defer></script>
   <script src="js/voices.js" defer></script>
+  <script src="js/promo-video.js?v=1" defer></script>
 </body>
 </html>
