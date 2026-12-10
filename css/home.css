@@ -369,7 +369,7 @@ body main.home .h-band .h-band-lead + h2 { margin-bottom: 14px; }
 body .h-video-media { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 body .h-video .btn.h-video-give { align-self: flex-start; }
 /* The gap band: taller on desktop so the whole command center shows, framed on the truck, not the sky */
-@media (min-width: 761px) {
+@media (min-width: 961px) {
   body .h-band { display: flex; align-items: center; min-height: clamp(480px, 40vw, 700px); }
   body .h-band .container { width: 100%; }
   body .h-band-img { object-position: 70% 62%; }
@@ -388,6 +388,8 @@ body main.home .h-compare-table { max-width: none; }
 @media (max-width: 760px) {
   body .h-video .btn.h-video-give { align-self: stretch; }
   /* Gap band on phones: a crop that keeps the whole truck and the procession, less sky; text overlaps only the bottom */
+}
+@media (max-width: 960px) {
   body .h-band-img { aspect-ratio: 1040 / 740; object-position: 50% 50%; }
   body .h-band::after { padding-top: 71.2%; background: linear-gradient(180deg, rgba(11, 19, 41, 0) 0%, rgba(11, 19, 41, 0) 55%, rgba(11, 19, 41, .85) 85%, #0b1329 100%); }
   body .h-band-copy { margin-top: -84px; }
@@ -396,4 +398,40 @@ body main.home .h-compare-table { max-width: none; }
   body main.home .h-compare-over h2 { font-size: 26px !important; }
   body main.home .h-compare-over p { font-size: 15.5px; }
 }
-@media (min-width: 761px) { body .h-compare-hero img { aspect-ratio: 1200 / 560; object-position: 0% 60%; } }
+@media (min-width: 961px) { body .h-compare-hero img { aspect-ratio: 1200 / 560; object-position: 0% 60%; } }
+
+/* ---------- 10 Dec, round 4 ---------- */
+/* Hero: shorter line, and on phones the shield sits beside it */
+body .h-hero-row { display: block; }
+body .h-hero-badge { display: none; }
+@media (max-width: 960px) {
+  body .h-hero-row { display: flex; align-items: center; gap: 18px; margin-bottom: 24px; }
+  body .h-hero-row .h-hero-sub { margin: 0; flex: 1 1 auto; }
+  body .h-hero-badge { display: block; flex: 0 0 auto; width: clamp(84px, 24vw, 140px); height: auto; filter: drop-shadow(0 12px 16px rgba(11, 19, 41, .25)); }
+}
+/* Gap band, desktop: taller, framed on the whole truck at the right, darker blur behind the words on the left */
+@media (min-width: 961px) {
+  body .h-band { display: block; min-height: clamp(460px, 44vw, 760px); }
+  body .h-band .container { width: auto; display: flex; align-items: center; min-height: clamp(460px, 44vw, 760px); }
+  body .h-band-img { object-position: 100% 60%; }
+  body .h-band::after { background: linear-gradient(90deg, rgba(5, 9, 20, .96) 0%, rgba(8, 14, 30, .9) 30%, rgba(11, 19, 41, .45) 50%, rgba(11, 19, 41, 0) 64%); }
+  body .h-band-copy { padding: 56px 0; max-width: 500px; }
+  body main.home .h-band .h-band-lead { font-size: 20px; }
+}
+/* Gap band, phones: words start right under the truck, less empty space */
+@media (max-width: 960px) {
+  body .h-band::after { background: linear-gradient(180deg, rgba(11, 19, 41, 0) 0%, rgba(11, 19, 41, 0) 70%, rgba(11, 19, 41, .9) 92%, #0b1329 100%); }
+  body .h-band-copy { margin-top: -36px; padding-bottom: 36px; }
+  /* Comparison, phones: the whole scene (truck, sign, kids) and the heading underneath, full size */
+  body .h-compare-hero img { aspect-ratio: 3 / 2; object-position: 0% 50%; }
+  body .h-compare-hero::after { display: none; }
+  body .h-compare-over { position: static; padding: 20px 20px 24px; }
+  body main.home .h-compare-over h2 { font-size: clamp(26px, 7vw, 32px) !important; }
+  body main.home .h-compare-over p { font-size: 16px; }
+}
+@media (min-width: 961px) {
+  body .h-band-copy { max-width: clamp(500px, 34vw, 660px); }
+  body main.home .h-band h2 { font-size: clamp(38px, 3.4vw, 64px) !important; max-width: none; }
+  body main.home .h-band .h-band-lead { font-size: clamp(18px, 1.25vw, 24px); }
+  body main.home .h-band p:last-child { font-size: clamp(16px, 1.05vw, 20px); }
+}
