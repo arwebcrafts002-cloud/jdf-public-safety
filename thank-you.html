@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="css/motion.css?v=7">
   <link rel="stylesheet" href="css/widget.css?v=2">
   <link rel="stylesheet" href="css/founders.css">
-  <link rel="stylesheet" href="css/donate.css?v=2">
+  <link rel="stylesheet" href="css/donate.css?v=3">
   <link rel="stylesheet" href="css/site-shell.css?v=7">
   <!-- seo -->
   <link rel="canonical" href="https://www.lajdf.com/thank-you">
@@ -174,6 +174,19 @@
             <p id="thanks-receipt" class="d-ty-receipt" hidden>Your receipt is on its way to the email address you gave. Keep it for your tax records. JDF Public Safety is a 501(c)(3) nonprofit, EIN 42-2805708.</p>
             <p class="d-links" id="thanks-pdf-wrap" hidden><a class="btn gold" id="thanks-pdf" href="#" download>Download receipt (PDF)</a></p>
             <p class="d-note" id="thanks-note" hidden></p>
+            <!-- 9 Dec 2026: optional donor note (js/donate.js offerFeedback, api/intake.js donorFeedback). Shown once a gift is found. -->
+            <section class="d-ac d-fb" id="ty-fb" aria-labelledby="ty-fb-h" hidden>
+              <h2 class="d-ac-h" id="ty-fb-h">We would love to hear from you</h2>
+              <p class="d-ac-sub">Optional. We read every note, and we always love to hear from our supporters.</p>
+              <form class="d-ac-form" id="ty-fb-form" novalidate>
+                <div class="x-field"><label for="ty-fb-why">Why did you decide to give today?</label><textarea id="ty-fb-why" rows="3" maxlength="3000" placeholder="What made you give?"></textarea></div>
+                <div class="x-field"><label for="ty-fb-q">Any feedback or questions for us?</label><textarea id="ty-fb-q" rows="3" maxlength="3000" placeholder="Ask us anything. We will get back to you."></textarea></div>
+                <label class="d-fb-share"><input type="checkbox" id="ty-fb-share"> JDF may share why I gave, with my first name only.</label>
+                <div class="d-ac-actions"><button type="submit" class="btn gold" id="ty-fb-go">Send to JDF</button></div>
+                <p class="d-ac-msg" id="ty-fb-msg" role="status" aria-live="polite"></p>
+              </form>
+              <div class="d-ac-done" id="ty-fb-done" hidden><b>Thank you.</b> Your note went straight to the JDF team. If you asked a question, we will get back to you by email.</div>
+            </section>
             <!-- Lane AE: offered by js/donate.js only when the visitor is not signed in. Optional; nothing waits on it.
                  Uses Supabase sign-up (the usual confirmation email). Gifts join the account by email once it is confirmed. -->
             <section class="d-ac" id="ty-acct" aria-labelledby="ty-acct-h" hidden>
@@ -294,6 +307,6 @@
   })();
   </script>
   <script src="js/config.js"></script>
-  <script src="js/donate.js?v=2"></script>
+  <script src="js/donate.js?v=3"></script>
 </body>
 </html>

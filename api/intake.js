@@ -42,6 +42,7 @@ const TYPES = {
   get_involved: 'contact_messages',
   volunteer_role: 'contact_messages',
   newsletter: 'subscribers',
+  donor_feedback: 'contact_messages',   // 9 Dec: optional note on the thank-you page after a gift
 };
 
 const clean = (v, max = 2000) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
@@ -303,6 +304,50 @@ function requestGuard(req) {
   return null;
 }
 
+
+/* 9 Dec 2026 (Brandon): after a gift, the thank-you page asks two optional questions: why they gave, and any feedback or
+   questions. The gift's private thank-you token proves it comes from the donor, so no bot check is needed; one note per gift.
+   Stored in contact_messages (payload.kind = 'donor_feedback') and emailed to staff with Reply-To set to the donor. */
+async function donorFeedback(body, meta) {
+  const t = typeof body.t === 'string' ? body.t.trim() : '';
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(t)) return { status: 422, error: 'invalid_fields' };
+  const why = clean(body.why, 3000), feedback = clean(body.feedback, 3000);
+  if (!why && !feedback) return { status: 422, error: 'empty' };
+  const H = sbHeaders(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const base = process.env.SUPABASE_URL + '/rest/v1/';
+  const r = await fetch(base + 'donation_intents?select=id,first_name,last_name,email,amount_cents,frequency,fund&public_token=eq.' + encodeURIComponent(t) + '&limit=1', { headers: H });
+  const it = r.ok ? (await r.json())[0] : null;
+  if (!it) return { status: 404, error: 'not_found' };
+  const dup = await fetch(base + 'contact_messages?select=id&payload->>intent_id=eq.' + encodeURIComponent(it.id) + '&limit=1', { headers: H });
+  if (dup.ok && (await dup.json()).length) return { status: 200, already: true };
+  const share = body.share === true;
+  const name = [it.first_name, it.last_name].filter(Boolean).join(' ');
+  const amount = '$' + (Number(it.amount_cents || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + (it.frequency === 'monthly' ? ' monthly' : '');
+  await insert('contact_messages', {
+    name: name || null, email: it.email || null, message: [why && 'Why I gave: ' + why, feedback && 'Feedback or questions: ' + feedback].filter(Boolean).join('\n\n'),
+    payload: { kind: 'donor_feedback', intent_id: it.id, why, feedback, share_ok: share, amount, fund: it.fund || null }, ...meta,
+  });
+  if (process.env.RESEND_API_KEY && process.env.STAFF_NOTIFY_TO && process.env.EMAIL_FROM) {
+    const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const tr = (k, v) => v ? '<tr><td style="padding:6px 14px 6px 0;color:#64748b;vertical-align:top;white-space:nowrap">' + k + '</td><td style="padding:6px 0">' + esc(v).replace(/\n/g, '<br>') + '</td></tr>' : '';
+    await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from: process.env.EMAIL_FROM,
+        to: process.env.STAFF_NOTIFY_TO.split(',').map((x) => x.trim()).filter(Boolean),
+        ...(it.email ? { reply_to: it.email } : {}),
+        subject: '[JDF site] Donor note from ' + (name || 'a donor') + ' (' + amount + ')',
+        html: '<table style="font:14px/1.55 Arial,sans-serif;color:#0f172a">' + tr('Donor', name) + tr('Email', it.email) + tr('Gift', amount) +
+          tr('Why they gave', why) + tr('Feedback or questions', feedback) +
+          tr('OK to share?', share ? 'Yes, with first name only' : 'No, keep private') + '</table>' +
+          '<p style="font:13px Arial,sans-serif;color:#64748b">Reply to this email to answer the donor directly.</p>',
+      }),
+    }).catch(() => {});
+  }
+  return { status: 200 };
+}
+
 const { verifyTurnstile, clientIp } = require('./_lib/turnstile');
 
 module.exports = async (req, res) => {
@@ -324,6 +369,16 @@ module.exports = async (req, res) => {
 
   const table = Object.prototype.hasOwnProperty.call(TYPES, body.type) ? TYPES[body.type] : null;
   if (!table) return res.status(400).json({ ok: false, error: 'unknown_type' });
+  if (body.type === 'donor_feedback') {
+    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return res.status(503).json({ ok: false, error: 'storage_not_configured' });
+    try {
+      const out = await donorFeedback(body, { page: clean(body.page, 120), user_agent: clean(req.headers['user-agent'], 300) });
+      return res.status(out.status).json(out.status === 200 ? { ok: true } : { ok: false, error: out.error });
+    } catch (err) {
+      console.error('donor feedback failed', String(err && err.message).slice(0, 12));
+      return res.status(502).json({ ok: false, error: 'storage_failed' });
+    }
+  }
   // Bot check on public forms. Gifts are not checked here: /api/square-pay has its own limits and Square's fraud checks.
   if (body.type !== 'donation_intent' && !(await verifyTurnstile(body.cf_turnstile, clientIp(req)))) return res.status(403).json({ ok: false, error: 'bot_check_failed' });
 
@@ -379,4 +434,4 @@ module.exports = async (req, res) => {
   }
 };
 
-module.exports._test = { requestGuard, row, notifyStaff, centsFrom, fundFor, tierFor, levelHasShirt };
+module.exports._test = { donorFeedback, requestGuard, row, notifyStaff, centsFrom, fundFor, tierFor, levelHasShirt };

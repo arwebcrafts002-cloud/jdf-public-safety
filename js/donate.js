@@ -243,6 +243,27 @@
     }
     function escapeText(x) { return String(x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
+    /* 9 Dec 2026: optional note after the gift (why they gave, feedback or questions). Emailed to staff by /api/intake. */
+    function offerFeedback() {
+      var box = $t('ty-fb'), f = $t('ty-fb-form');
+      if (!box || !f || box.getAttribute('data-on')) return;
+      box.setAttribute('data-on', '1'); box.hidden = false;
+      var msg = $t('ty-fb-msg');
+      f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var why = $t('ty-fb-why').value.trim(), q = $t('ty-fb-q').value.trim();
+        if (!why && !q) { msg.textContent = 'Write a few words in either box, or skip this. It is optional.'; return; }
+        var btn = $t('ty-fb-go'); btn.disabled = true; msg.textContent = 'Sending...';
+        fetch(INTAKE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'donor_feedback', t: t, why: why, feedback: q, share: $t('ty-fb-share').checked, page: 'thank-you' }) })
+          .then(function (r) { return r.json().catch(function () { return {}; }); })
+          .then(function (j) {
+            if (j && j.ok) { f.hidden = true; $t('ty-fb-done').hidden = false; return; }
+            btn.disabled = false; msg.textContent = 'That did not send. Please try again, or email info@lajdf.com.';
+          }, function () { btn.disabled = false; msg.textContent = 'That did not send. Please try again, or email info@lajdf.com.'; });
+      });
+    }
+
     function look() {
       fetch('/api/square-pay?t=' + encodeURIComponent(t), { cache: 'no-store' })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; }); })
@@ -251,13 +272,13 @@
           if (r.status === 404 || !j.ok) { lead.textContent = 'We could not find that gift. If you just gave, your receipt will arrive by email. Questions: (213) 260-0061 or info@lajdf.com.'; return; }
           if (j.status === 'paid') {
             lead.textContent = j.frequency === 'monthly' ? 'Your monthly gift is set up and your first payment is confirmed.' : 'Your payment is confirmed. Thank you.';
-            show(j); offerAccount(j);
+            show(j); offerAccount(j); offerFeedback();
             $t('thanks-pdf').href = '/api/receipt?t=' + encodeURIComponent(t); $t('thanks-pdf-wrap').hidden = false;
             if (j.founderNumber) note('Your founding seat number is assigned. We will be in touch about your Founders Club items.');
           } else if (j.status === 'pending' && j.method === 'ach') {
             // A bank transfer clears in days, not seconds: do not keep polling. The webhook sends the receipt when it is COMPLETED.
             lead.textContent = 'Thank you. Your bank transfer is on its way.';
-            show(j); offerAccount(j);
+            show(j); offerAccount(j); offerFeedback();
             note('Bank transfers take a few business days; your receipt follows when it clears.');
           } else if (j.status === 'pending') {
             lead.textContent = 'We have your gift and are confirming it with Square.';

@@ -415,3 +415,10 @@ body .x-give-hero.has-photo .eyebrow { color: #fbbf24; background: rgba(11, 19, 
 /* The Give button's light sweep (motion.css) needs the button as its box; "all: unset" had dropped that, so on
    desktop the sweep drew a pale slanted bar from the left of the form, visible over the dark hero photo. */
 @media (min-width: 761px) { .x-pane .x-btn-give { position: relative; overflow: hidden; } }
+
+/* 9 Dec 2026: optional donor note on the thank-you page */
+.d-fb textarea { width: 100%; padding: 12px 14px; border: 1px solid var(--slate-300); border-radius: 12px; font: inherit; font-size: 16px; resize: vertical; min-height: 84px; }
+.d-fb textarea:focus { outline: none; border-color: var(--brand-gold, #c9a227); box-shadow: 0 0 0 3px rgba(201, 162, 39, .18); }
+.d-fb .d-fb-share { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--slate-600, #475569); }
+.d-fb .d-fb-share input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+.d-fb .d-ac-done { font-size: 15px; line-height: 1.55; }
