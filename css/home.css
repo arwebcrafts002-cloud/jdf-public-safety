@@ -435,3 +435,26 @@ body .h-hero-badge { display: none; }
   body main.home .h-band .h-band-lead { font-size: clamp(18px, 1.25vw, 24px); }
   body main.home .h-band p:last-child { font-size: clamp(16px, 1.05vw, 20px); }
 }
+
+/* ---------- 10 Dec, round 5 ---------- */
+/* Hero: 911 line out, trust line in; on phones a bigger shield and bigger words beside it */
+body .h-hero-trust { display: flex; align-items: center; gap: 10px; margin: 22px 0 0; font: 600 14.5px/1.4 var(--font-main, 'Inter', sans-serif); color: var(--h-navy); }
+body .h-hero-trust span { flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--h-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 12px no-repeat; }
+@media (max-width: 960px) {
+  body .h-hero-in { padding-top: 32px; padding-bottom: 36px; }
+  body .calm .h-hero h1, body .h-hero h1 { margin-bottom: 18px; }
+  body .h-hero-row { gap: 14px; margin-bottom: 24px; }
+  body main.home .h-hero-row .h-hero-sub, body .h-hero-row .h-hero-sub { font-size: clamp(17px, 4.6vw, 21px); line-height: 1.45; color: var(--h-navy); }
+  body .h-hero-badge { width: clamp(132px, 38vw, 230px); margin-right: -6px; }
+  body .h-hero-trust { justify-content: center; margin-top: 18px; font-size: 13.5px; }
+}
+@media (max-width: 430px) { body .h-hero-trust { gap: 7px; font-size: 12.4px; letter-spacing: -.01em; } body .h-hero-trust span { width: 16px; height: 16px; background-size: 10px; } }
+/* Tablets (600 to 960): copy on the left, big shield on the right, like desktop */
+@media (min-width: 600px) and (max-width: 960px) {
+  body .h-hero-in { grid-template-columns: minmax(0, 1.45fr) minmax(0, .75fr); gap: 28px; align-items: center; padding-top: 48px; padding-bottom: 52px; }
+  body .h-hero-mark { display: grid; }
+  body .h-hero-mark img { width: min(100%, 280px); }
+  body .h-hero-badge { display: none; }
+  body .calm .h-hero h1, body .h-hero h1 { font-size: clamp(40px, 6.6vw, 60px) !important; }
+  body .h-hero-trust { justify-content: flex-start; }
+}
