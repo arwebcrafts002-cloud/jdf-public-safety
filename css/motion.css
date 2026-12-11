@@ -615,7 +615,7 @@ body .calm .hero h1 span { text-shadow: none !important; }
 .x-card-fold { cursor: pointer; }
 .x-card-fold:not(.is-open) > .x-card-sub { display: none !important; }
 .x-card-fold > b::after, .x-card-fold > strong::after, .x-card-fold > h3::after, .x-card-fold > h4::after { content: "+"; display: inline-block; margin-left: 8px; font-weight: 800; color: #b87403; }
-.x-card-fold.is-open > b::after, .x-card-fold.is-open > strong::after, .x-card-fold.is-open > h3::after, .x-card-fold.is-open > h4::after { content: "2"; }
+.x-card-fold.is-open > b::after, .x-card-fold.is-open > strong::after, .x-card-fold.is-open > h3::after, .x-card-fold.is-open > h4::after { content: "\2212"; }
 .x-card-fold:focus-visible { outline: 3px solid #e59a0e; outline-offset: 3px; }
 
 /* ---------- Photo banner (10 Dec): a full-width real JDF photo under a navy tint, the page headline centred in white.

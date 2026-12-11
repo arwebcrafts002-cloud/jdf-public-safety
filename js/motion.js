@@ -149,15 +149,24 @@
   // Never: cards with links, buttons or forms, anything mentioning 911, the header, footer, forms, member/staff pages.
   if (!doc.body.hasAttribute('data-portal')) {
     var mainC = $('main');
-    if (mainC) Array.prototype.forEach.call(mainC.querySelectorAll('li, div'), function (card) {
-      if (card.closest('form, nav, details, .x-911, .x-give-strip, [data-no-fold]') || card.querySelector('a, button, input, select, textarea, form')) return;
+    // Brandon, 10 Dec: "why are some collapsed and some aren't". A list folds all of its cards or none of them:
+    // if any card beside this one cannot fold (it has a link, mentions 911, and so on), every card in it stays open.
+    var foldable = function (card) {
+      if (card.closest('form, nav, details, .x-911, .x-give-strip, [data-no-fold]') || card.querySelector('a, button, input, select, textarea, form')) return false;
       var kids = Array.prototype.slice.call(card.children);
-      if (kids.length < 2 || kids.length > 4) return;
+      if (kids.length < 2 || kids.length > 4) return false;
       var sub = kids[kids.length - 1], title = kids[kids.length - 2];
-      if (!/^(B|STRONG|H3|H4)$/.test(title.tagName) || !/^(SPAN|P)$/.test(sub.tagName)) return;
-      if (kids.slice(0, -2).some(function (k) { return !/^(IMG|SVG|SPAN|I)$/i.test(k.tagName); })) return;
+      if (!/^(B|STRONG|H3|H4)$/.test(title.tagName) || !/^(SPAN|P)$/.test(sub.tagName)) return false;
+      if (kids.slice(0, -2).some(function (k) { return !/^(IMG|SVG|SPAN|I)$/i.test(k.tagName); })) return false;
       var t = (sub.textContent || '').trim();
-      if (!t || /911|LAPD|PO Box/i.test(t) || t.length > 240 || /^[0-9$+~]|%/.test((title.textContent || '').trim()) || card.hasAttribute('data-count') || card.querySelector('[data-count]')) return;   // never hide what a figure means
+      if (!t || /911|LAPD|PO Box/i.test(t) || t.length > 240 || /^[0-9$+~]|%/.test((title.textContent || '').trim()) || card.hasAttribute('data-count') || card.querySelector('[data-count]')) return false;   // never hide what a figure means
+      return sub;
+    };
+    if (mainC) Array.prototype.forEach.call(mainC.querySelectorAll('li, div'), function (card) {
+      var sub = foldable(card);
+      if (!sub) return;
+      var sibs = card.parentNode ? Array.prototype.filter.call(card.parentNode.children, function (k) { return k.tagName === card.tagName; }) : [card];
+      if (sibs.some(function (k) { return k !== card && !foldable(k); })) return;
       card.classList.add('x-card-fold'); sub.classList.add('x-card-sub');
       card.setAttribute('tabindex', '0'); card.setAttribute('role', 'button'); card.setAttribute('aria-expanded', 'false');
       var flipC = function () { card.setAttribute('aria-expanded', card.classList.toggle('is-open') ? 'true' : 'false'); };

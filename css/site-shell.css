@@ -486,3 +486,9 @@ body .site-footer .smallprint a.staff-link { color: #475569; font-weight: 500; t
 body .site-header .navbar, body .site-header .brand-logo { transition: none; }
 .site-header.is-scrolled .brand-mark { height: 56px; }
 @media (max-width: 560px) { .site-header.is-scrolled .brand-mark { height: 44px; } }
+
+/* 10 Dec (Brandon): page-top buttons on phones sit side by side and smaller, not two full-width bars */
+@media (max-width: 760px) {
+  body main .actions, body .hero .hero-btns { flex-direction: row !important; flex-wrap: nowrap !important; justify-content: center !important; width: 100% !important; gap: 10px !important; margin-top: 18px !important; }
+  body main .actions .btn, body .hero .hero-btns .btn { flex: 1 1 0; width: auto !important; min-width: 0; max-width: 220px; min-height: 46px; padding: 11px 10px !important; font-size: 12.5px !important; line-height: 1.25 !important; white-space: normal; text-align: center !important; justify-content: center !important; }
+}
