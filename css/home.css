@@ -458,3 +458,48 @@ body .h-hero-trust span { flex: none; width: 18px; height: 18px; border-radius: 
   body .calm .h-hero h1, body .h-hero h1 { font-size: clamp(40px, 6.6vw, 60px) !important; }
   body .h-hero-trust { justify-content: flex-start; }
 }
+
+/* ---------- 10 Dec, round 6 ---------- */
+/* Our programs: one big slide at a time, photo left and words right on desktop, photo on top on phones */
+body .h-programs { padding-top: clamp(40px, 5vw, 72px); padding-bottom: clamp(40px, 5vw, 72px); }
+body .h-prog-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+body main.home .h-prog-head h2 { margin: 0; }
+body .h-prog-nav { display: flex; gap: 10px; flex: none; }
+body .h-prog-arrow { display: grid; place-items: center; width: 48px; height: 48px; padding: 0 0 3px; border: 2px solid var(--h-navy); border-radius: 50%; background: #fff; color: var(--h-navy); font: 600 30px/1 var(--font-main, 'Inter', sans-serif); cursor: pointer; transition: background .2s, color .2s; }
+body .h-prog-arrow:hover, body .h-prog-arrow:focus-visible { background: var(--h-navy); color: #fff; }
+body .h-prog-track { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; overscroll-behavior-x: contain; border-radius: 20px; }
+body .h-prog-track::-webkit-scrollbar { display: none; }
+body .h-prog-track:focus-visible { outline: 3px solid var(--h-accent); outline-offset: 4px; }
+body .h-prog-slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); overflow: hidden; border-radius: 20px; background: #0b1329; color: #fff; }
+body .h-prog-img { display: block; overflow: hidden; }
+body .h-prog-img img { display: block; width: 100%; height: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: 50% 50%; transition: transform .5s ease; }
+body .h-prog-slide:first-child .h-prog-img img { object-position: 18% 50%; }
+body .h-prog-img:hover img { transform: scale(1.03); }
+body .h-prog-copy { display: flex; flex-direction: column; justify-content: center; padding: clamp(28px, 3.4vw, 52px); }
+body .h-prog-kicker { margin-bottom: 12px; font: 700 13px/1.35 var(--font-main, 'Inter', sans-serif); color: #fbbf24; }
+body main.home .h-prog-copy h3 { margin: 0 0 14px; font: 800 clamp(28px, 2.9vw, 42px)/1.1 var(--font-head, 'Outfit', sans-serif); letter-spacing: -.01em; text-transform: none; color: #fff; }
+body main.home .h-prog-copy p { margin: 0; max-width: 46ch; font-size: 17px; line-height: 1.6; color: #cbd5e1; }
+body main.home .h-prog-copy .h-prog-act { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin-top: 24px; }
+body .h-prog-link { font-weight: 700; color: #fff; text-decoration: underline; text-decoration-color: #fbbf24; text-underline-offset: 4px; }
+body .h-prog-link:hover { color: #fbbf24; }
+body .h-prog-dots { display: flex; justify-content: center; gap: 4px; margin-top: 14px; }
+body .h-prog-dots button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; }
+body .h-prog-dots button::after { content: ""; width: 10px; height: 10px; border-radius: 10px; background: #cbd5e1; transition: width .25s, background .25s; }
+body .h-prog-dots button[aria-current="true"]::after { width: 28px; background: var(--h-accent); }
+@media (max-width: 960px) {
+  body .h-prog-slide { grid-template-columns: 1fr; border-radius: 16px; }
+  body .h-prog-track { border-radius: 16px; }
+  body .h-prog-img img { aspect-ratio: 16 / 10.5; }
+  body .h-prog-copy { padding: 22px 20px 26px; }
+  body main.home .h-prog-copy h3 { font-size: clamp(26px, 7vw, 34px); margin-bottom: 10px; }
+  body main.home .h-prog-copy p { font-size: 16px; }
+  body .h-prog-arrow { width: 44px; height: 44px; font-size: 26px; }
+}
+@media (prefers-reduced-motion: reduce) { body .h-prog-track { scroll-behavior: auto; } body .h-prog-img img { transition: none; } }
+
+/* One neighborhood: photo on top, then the table beside the coverage schematic */
+body main.home .h-hood-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 56px; align-items: center; }
+body main.home .h-hood-copy .h-lead { margin: 0 0 24px; }
+body .h-hood > #zone { position: relative; top: -80px; display: block; }
+@media (max-width: 960px) { body main.home .h-hood-grid { grid-template-columns: 1fr; gap: 32px; } }
+body main.home .h-hood-k { color: var(--h-navy); font-weight: 800; }

@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="css/motion.css?v=8">
   <link rel="stylesheet" href="css/widget.css?v=2">
   <link rel="stylesheet" href="css/founders.css?v=2">
-  <link rel="stylesheet" href="css/home.css?v=13">
+  <link rel="stylesheet" href="css/home.css?v=14">
   <link rel="stylesheet" href="css/voices.css">
   <link rel="stylesheet" href="css/classes.css">
   <link rel="stylesheet" href="css/site-shell.css?v=9">
@@ -198,48 +198,44 @@
       </div>
     </section>
 
-    <section class="sd-feature-wrap" aria-label="Self-defense and combat training">
+    <!-- ======== 1c. OUR PROGRAMS (carousel: js/programs.js rotates it; arrows, dots and swipe) ======== -->
+    <section class="h-sec h-programs" id="programs" aria-labelledby="programs-heading">
       <div class="container">
-        <div class="sd-feature" data-reveal>
-          <a href="self-defense.html" aria-label="Self-defense and combat training: see the program"><img src="images/sm/real-class-kippot-sq.jpg" width="800" height="800" alt="A JDF instructor talks to a class of men, several in kippot, seated at long tables in a hall" loading="lazy" decoding="async"></a>
-          <div>
-            <span class="sd-kicker">New: a JDF &amp; IDF Veterans Joint Program</span>
-            <h2>Self-defense and combat training</h2>
-            <p>Taught by IDF veterans. Classes for men and women. Dates coming soon.</p>
-            <p class="sd-feature-act"><a href="self-defense.html" class="btn gold">See the program</a> <a class="pg-textlink" href="account.html?go=classes&amp;interest=1#signup">Pre-register now, no obligation</a></p>
+        <div class="h-prog-head">
+          <h2 id="programs-heading">Our programs</h2>
+          <div class="h-prog-nav"><button type="button" class="h-prog-arrow" data-prog-prev aria-label="Previous program"><span aria-hidden="true">&#8249;</span></button><button type="button" class="h-prog-arrow" data-prog-next aria-label="Next program"><span aria-hidden="true">&#8250;</span></button></div>
+        </div>
+        <div class="h-prog" data-programs aria-roledescription="carousel">
+          <div class="h-prog-track" tabindex="0" aria-label="Programs, scroll sideways for more">
+            <article class="h-prog-slide" aria-roledescription="slide" aria-label="1 of 3">
+              <a class="h-prog-img" href="self-defense.html" tabindex="-1" aria-hidden="true"><img src="images/real/real-firearms-class-wide.jpg" srcset="images/sm/real-firearms-class-wide.jpg 800w, images/real/real-firearms-class-wide.jpg 1600w" sizes="(max-width: 960px) 100vw, 720px" width="1600" height="900" alt="A JDF instructor demonstrates a two-handed shooting stance to a class of men seated at long tables" loading="lazy" decoding="async"></a>
+              <div class="h-prog-copy">
+                <span class="h-prog-kicker">New: a JDF &amp; IDF Veterans Joint Program</span>
+                <h3>Self-defense and combat training</h3>
+                <p>Taught by IDF veterans. Classes for men and women. Dates coming soon.</p>
+                <p class="h-prog-act"><a href="self-defense.html" class="btn gold">See the program</a><a class="h-prog-link" href="account.html?go=classes&amp;interest=1#signup">Pre-register now, no obligation</a></p>
+              </div>
+            </article>
+            <article class="h-prog-slide" aria-roledescription="slide" aria-label="2 of 3">
+              <a class="h-prog-img" href="volunteer.html" tabindex="-1" aria-hidden="true"><img src="images/real/real-community-group.jpg" srcset="images/sm/real-community-group.jpg 800w, images/real/real-community-group.jpg 1024w" sizes="(max-width: 960px) 100vw, 720px" width="1024" height="578" alt="A large group of JDF community members, men and women, standing together on wide outdoor steps" loading="lazy" decoding="async"></a>
+              <div class="h-prog-copy">
+                <span class="h-prog-kicker">Volunteer</span>
+                <h3>Volunteer with JDF</h3>
+                <p>Ride with JDF as a Community Ambassador on bike patrol, help at community events, or put your skills to work.</p>
+                <p class="h-prog-act"><a href="volunteer.html" class="btn gold">Ways to volunteer</a><a class="h-prog-link" href="bike-patrol.html">Apply to ride</a></p>
+              </div>
+            </article>
+            <article class="h-prog-slide" aria-roledescription="slide" aria-label="3 of 3">
+              <a class="h-prog-img" href="community-network.html" tabindex="-1" aria-hidden="true"><img src="images/community-shabbat-morning-sidewalk.jpg" srcset="images/sm/community-shabbat-morning-sidewalk.jpg 800w, images/community-shabbat-morning-sidewalk.jpg 1920w" sizes="(max-width: 960px) 100vw, 720px" width="1920" height="1080" alt="Families walk to synagogue on a sunny morning sidewalk as a JDF patrol vehicle waits at the curb" loading="lazy" decoding="async"></a>
+              <div class="h-prog-copy">
+                <span class="h-prog-kicker">For synagogues, schools and organizations</span>
+                <h3>Community partners</h3>
+                <p>Patrol, K-9 and dispatch serve the whole community. Bring JDF to your shul, school or event.</p>
+                <p class="h-prog-act"><a href="community-network.html" class="btn gold">Partner with JDF</a><a class="h-prog-link" href="programs.html">All programs</a></p>
+              </div>
+            </article>
           </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ======== 2. COVERAGE (abstract schematic: no street names, no zones) ======== -->
-    <section class="h-sec h-zone" id="zone" aria-labelledby="coverage-heading">
-      <div class="container h-zone-in">
-        <div class="h-zone-copy">
-          <h2 id="coverage-heading" data-reveal>One neighborhood at a time</h2>
-          <p class="h-lead" data-reveal>Patrol units cover the streets between the buildings, day and night. Nobody signs a contract or gets an invoice: the community funds the work, and everyone is protected.</p>
-        </div>
-        <div class="x-map" data-reveal>
-          <svg viewBox="0 0 650 430" role="img" aria-label="Schematic of patrol coverage spread across a neighborhood street grid">
-            <defs>
-              <radialGradient id="xsw" gradientUnits="userSpaceOnUse" cx="325" cy="215" r="380"><stop offset="0" stop-color="#b45309" stop-opacity=".30"/><stop offset=".6" stop-color="#b45309" stop-opacity=".12"/><stop offset="1" stop-color="#b45309" stop-opacity="0"/></radialGradient>
-              <radialGradient id="xzone" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#d97706" stop-opacity=".26"/><stop offset=".55" stop-color="#d97706" stop-opacity=".13"/><stop offset="1" stop-color="#d97706" stop-opacity="0"/></radialGradient>
-              <filter id="xsoft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter>
-            </defs>
-            <g class="st minor"><path d="M0 140H650M0 268H650M0 372H650M225 0V430M435 0V430M60 0V430M590 0V430"/></g>
-            <ellipse class="zone soft" cx="325" cy="212" rx="330" ry="235" fill="url(#xzone)"/>
-            <g filter="url(#xsoft)"><path class="sweep" d="M325 215 L325 -165 A380 380 0 0 1 676 70 Z" fill="url(#xsw)"/></g>
-            <path class="st" d="M0 82H650"/><path class="st" d="M0 205H650"/><path class="st" d="M0 320H650"/>
-            <path class="st" d="M120 0V430"/><path class="st" d="M330 0V430"/><path class="st" d="M530 0V430"/>
-
-            <g class="poi" tabindex="0" data-t="Synagogue" data-d="A unit is outside as services begin, so the location is visibly protected before anything happens." transform="translate(245 150)"><circle r="15"/><path d="M0-7 6 4H-6ZM0 7-6-4H6Z"/></g>
-            <g class="poi" tabindex="0" data-t="School" data-d="The street a child walks to school is the street JDF was built to cover. K-9 teams sweep campuses." transform="translate(440 262)"><circle r="15"/><path d="M-8-1 0-6 8-1 0 4ZM-5 1V6c3 2 7 2 10 0V1"/></g>
-            <g class="poi" tabindex="0" data-t="Home" data-d="Coverage between buildings, not just at addresses. Home and car break-ins are part of the job." transform="translate(190 262)"><circle r="15"/><path d="M-7 0 0-7 7 0M-5-1V6H5V-1"/></g>
-            <g class="poi" tabindex="0" data-t="Shops" data-d="Bicycle ambassadors and marked units keep a steady presence on the busy shopping streets." transform="translate(400 150)"><circle r="15"/><path d="M-8-6H-5L-3 3H6L7-3H-4M-2 6h.1M5 6h.1"/></g>
-            <g class="poi" tabindex="0" data-t="Work" data-d="Neighbors commuting to work are covered on the same streets by the same units." transform="translate(470 82)"><circle r="15"/><path d="M-7-3H7V6H-7ZM-3-3V-6H3V-3"/></g>
-          </svg>
-          <div class="x-map-tip"><b>Schematic map</b>Tap a marker to see what coverage means there.</div>
-          <div class="x-map-note">Schematic, not to scale. Markers are examples, not real locations.</div>
+          <div class="h-prog-dots" role="group" aria-label="Choose a program"></div>
         </div>
       </div>
     </section>
@@ -293,27 +289,6 @@
       </div>
     </section>
 
-    <section class="h-sec h-compare" id="compare" aria-labelledby="between-heading">
-      <div class="container h-compare-in">
-        <div class="h-compare-hero">
-          <img src="images/real/real-school-street-wide.jpg" srcset="images/sm/real-school-street-wide.jpg 800w, images/real/real-school-street-wide.jpg 1200w" sizes="(max-width: 1240px) calc(100vw - 40px), 1200px" width="1200" height="680" alt="The JDF Mobile Command Center on a residential street beside a school speed-limit sign, as children ride scooters along the sidewalk and a man waves" loading="lazy" decoding="async">
-          <div class="h-compare-over">
-            <h2 id="between-heading">Every alternative covers a piece. <span>Only JDF covers the neighborhood.</span></h2>
-            <p>The walk to school, the grocery run, the car parked overnight.</p>
-          </div>
-        </div>
-        <div class="h-compare-table">
-          <div class="x-compare" data-reveal>
-            <div class="x-compare-row"><span>Responder</span><span>Response</span><span>Coverage</span></div>
-            <div class="x-compare-row me"><b>JDF Public Safety</b><span>Already on patrol in the neighborhood</span><span>Streets, routes, public spaces</span></div>
-            <div class="x-compare-row"><b>LAPD</b><span>Dispatched citywide by call priority</span><span>Entire city</span></div>
-            <div class="x-compare-row"><b>Commercial patrol</b><span>Route-based, subscribers only</span><span>Paying clients</span></div>
-            <div class="x-compare-row"><b>Volunteer or guard</b><span>On-site only, during service hours</span><span>Inside one building</span></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
     <!-- ======== 5. HOW WE PROTECT (six parts) ======== -->
     <section class="h-sec h-warm h-protect" id="protect" aria-labelledby="protect-heading">
       <div class="container">
@@ -341,6 +316,53 @@
           <div class="h-stat"><b><span data-count="66">66</span></b><strong>Days a year of added coverage</strong><p>52 Shabbat days plus 14 High Holiday and elevated-security days.</p></div>
           <div class="h-stat"><b><span data-count="5">5</span>+</b><strong>Patrol units</strong><p>Supplemental units are added on Shabbat, holidays and elevated-security days.</p></div>
           <div class="h-stat"><b><span data-count="80">80</span>+</b><strong>K-9 explosive sweeps</strong><p>Certified K-9 teams at synagogues, schools and community venues.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======== 5b. ONE NEIGHBORHOOD (photo, then the comparison table beside the coverage schematic) ======== -->
+    <section class="h-sec h-compare h-hood" id="compare" aria-labelledby="between-heading">
+      <span id="zone" aria-hidden="true"></span>
+      <div class="container h-compare-in">
+        <div class="h-compare-hero">
+          <img src="images/real/real-school-street-wide.jpg" srcset="images/sm/real-school-street-wide.jpg 800w, images/real/real-school-street-wide.jpg 1200w" sizes="(max-width: 1240px) calc(100vw - 40px), 1200px" width="1200" height="680" alt="The JDF Mobile Command Center on a residential street beside a school speed-limit sign, as children ride scooters along the sidewalk and a man waves" loading="lazy" decoding="async">
+          <div class="h-compare-over">
+            <h2 id="between-heading">Every alternative covers a piece. <span>Only JDF covers the neighborhood.</span></h2>
+            <p>The walk to school, the grocery run, the car parked overnight.</p>
+          </div>
+        </div>
+        <div class="h-hood-grid">
+          <div class="h-hood-copy">
+            <p class="h-lead"><b class="h-hood-k">One neighborhood at a time.</b> Patrol units cover the streets between the buildings, day and night, and the community funds the work so everyone is protected.</p>
+          <div class="x-compare" data-reveal>
+              <div class="x-compare-row"><span>Responder</span><span>Response</span><span>Coverage</span></div>
+              <div class="x-compare-row me"><b>JDF Public Safety</b><span>Already on patrol in the neighborhood</span><span>Streets, routes, public spaces</span></div>
+              <div class="x-compare-row"><b>LAPD</b><span>Dispatched citywide by call priority</span><span>Entire city</span></div>
+              <div class="x-compare-row"><b>Commercial patrol</b><span>Route-based, subscribers only</span><span>Paying clients</span></div>
+              <div class="x-compare-row"><b>Volunteer or guard</b><span>On-site only, during service hours</span><span>Inside one building</span></div>
+            </div>
+          </div>
+        <div class="x-map" data-reveal>
+          <svg viewBox="0 0 650 430" role="img" aria-label="Schematic of patrol coverage spread across a neighborhood street grid">
+            <defs>
+              <radialGradient id="xsw" gradientUnits="userSpaceOnUse" cx="325" cy="215" r="380"><stop offset="0" stop-color="#b45309" stop-opacity=".30"/><stop offset=".6" stop-color="#b45309" stop-opacity=".12"/><stop offset="1" stop-color="#b45309" stop-opacity="0"/></radialGradient>
+              <radialGradient id="xzone" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#d97706" stop-opacity=".26"/><stop offset=".55" stop-color="#d97706" stop-opacity=".13"/><stop offset="1" stop-color="#d97706" stop-opacity="0"/></radialGradient>
+              <filter id="xsoft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter>
+            </defs>
+            <g class="st minor"><path d="M0 140H650M0 268H650M0 372H650M225 0V430M435 0V430M60 0V430M590 0V430"/></g>
+            <ellipse class="zone soft" cx="325" cy="212" rx="330" ry="235" fill="url(#xzone)"/>
+            <g filter="url(#xsoft)"><path class="sweep" d="M325 215 L325 -165 A380 380 0 0 1 676 70 Z" fill="url(#xsw)"/></g>
+            <path class="st" d="M0 82H650"/><path class="st" d="M0 205H650"/><path class="st" d="M0 320H650"/>
+            <path class="st" d="M120 0V430"/><path class="st" d="M330 0V430"/><path class="st" d="M530 0V430"/>
+
+            <g class="poi" tabindex="0" data-t="Synagogue" data-d="A unit is outside as services begin, so the location is visibly protected before anything happens." transform="translate(245 150)"><circle r="15"/><path d="M0-7 6 4H-6ZM0 7-6-4H6Z"/></g>
+            <g class="poi" tabindex="0" data-t="School" data-d="The street a child walks to school is the street JDF was built to cover. K-9 teams sweep campuses." transform="translate(440 262)"><circle r="15"/><path d="M-8-1 0-6 8-1 0 4ZM-5 1V6c3 2 7 2 10 0V1"/></g>
+            <g class="poi" tabindex="0" data-t="Home" data-d="Coverage between buildings, not just at addresses. Home and car break-ins are part of the job." transform="translate(190 262)"><circle r="15"/><path d="M-7 0 0-7 7 0M-5-1V6H5V-1"/></g>
+            <g class="poi" tabindex="0" data-t="Shops" data-d="Bicycle ambassadors and marked units keep a steady presence on the busy shopping streets." transform="translate(400 150)"><circle r="15"/><path d="M-8-6H-5L-3 3H6L7-3H-4M-2 6h.1M5 6h.1"/></g>
+            <g class="poi" tabindex="0" data-t="Work" data-d="Neighbors commuting to work are covered on the same streets by the same units." transform="translate(470 82)"><circle r="15"/><path d="M-7-3H7V6H-7ZM-3-3V-6H3V-3"/></g>
+          </svg>
+          <div class="x-map-tip"><b>Schematic map</b>Tap a marker to see what coverage means there.</div>
+          <div class="x-map-note">Schematic, not to scale. Markers are examples, not real locations.</div>
         </div>
       </div>
     </section>
@@ -535,5 +557,6 @@
   <script src="js/gallery.js" defer></script>
   <script src="js/voices.js" defer></script>
   <script src="js/promo-video.js?v=2" defer></script>
+  <script src="js/programs.js" defer></script>
 </body>
 </html>
