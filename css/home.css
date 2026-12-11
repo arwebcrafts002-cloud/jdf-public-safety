@@ -503,3 +503,75 @@ body main.home .h-hood-copy .h-lead { margin: 0 0 24px; }
 body .h-hood > #zone { position: relative; top: -80px; display: block; }
 @media (max-width: 960px) { body main.home .h-hood-grid { grid-template-columns: 1fr; gap: 32px; } }
 body main.home .h-hood-k { color: var(--h-navy); font-weight: 800; }
+
+/* ---------- 10 Dec, round 7 ---------- */
+/* Gap band: one line plus the heading now (the law-enforcement line moved to How we protect) */
+body main.home .h-band p.h-band-lead { margin: 0 0 14px; font-size: 19px; font-weight: 400; color: #fff; }
+@media (min-width: 961px) { body main.home .h-band p.h-band-lead { font-size: clamp(18px, 1.25vw, 24px); } }
+body main.home .h-band h2 { margin-bottom: 0; }
+/* Phones and tablets: shorter band, words laid over the lower part of the photo */
+@media (max-width: 960px) {
+  body .h-band { display: block; min-height: 0; }
+  body .h-band picture { position: absolute; inset: 0; height: 100%; }
+  body .h-band-img { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; object-position: 66% 30%; }
+  body .h-band::after { display: block; inset: 0; height: auto; padding-top: 0; background: linear-gradient(180deg, rgba(11, 19, 41, 0) 0%, rgba(11, 19, 41, .05) 34%, rgba(11, 19, 41, .82) 64%, rgba(11, 19, 41, .96) 100%); }
+  body .h-band .container { position: relative; z-index: 1; display: block; min-height: 0; }
+  body .h-band-copy { margin-top: 0; padding: clamp(190px, 50vw, 380px) 0 30px; }
+  body main.home .h-band p.h-band-lead { margin-bottom: 8px; font-size: 16px; line-height: 1.45; }
+  body main.home .h-band h2 { font-size: clamp(30px, 8vw, 40px) !important; }
+}
+
+/* How we protect: the law-enforcement line */
+body main.home .h-partners { display: flex; align-items: flex-start; gap: 12px; margin: -8px 0 28px; max-width: 62ch; font: 700 17px/1.5 var(--font-main, 'Inter', sans-serif); color: var(--h-navy); }
+body main.home .h-partners span { flex: none; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; background: var(--h-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 13px no-repeat; }
+@media (max-width: 960px) { body main.home .h-partners { font-size: 15.5px; margin: -4px 0 22px; } }
+
+/* Threat: two numbers per row on phones, the 80% dial as the fourth */
+body .h-unreported b { margin-right: 6px; }
+@media (max-width: 960px) {
+  body main.home .x-threat { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 18px; align-items: stretch; margin-top: 20px; }
+  body main.home .x-threat-nums { display: contents; }
+  body main.home .x-num, body main.home .x-threat > [data-reveal="zoom"] { display: block; padding: 16px 0; border-top: 1px solid var(--h-warm-line); border-bottom: 0; }
+  body main.home .x-num:nth-child(3) { border-bottom: 1px solid var(--h-warm-line); }
+  body main.home .x-threat > [data-reveal="zoom"] { border-bottom: 1px solid var(--h-warm-line); }
+  body main.home .x-num b { display: block; margin-bottom: 6px; font-size: clamp(32px, 9vw, 42px); }
+  body main.home .x-num small { margin-bottom: 2px; font-size: 13px; }
+  body main.home .x-num p { font-size: 13.5px; line-height: 1.45; }
+  body main.home .x-dial { display: block; width: 100%; aspect-ratio: auto; margin: 0; }
+  body main.home .x-dial svg { display: none; }
+  body main.home .x-dial-c { position: static; display: block; padding: 0; text-align: left; }
+  body main.home .x-dial-c b { display: block; margin-bottom: 6px; font-size: clamp(32px, 9vw, 42px); line-height: 1; }
+  body main.home .x-dial-c > span { display: block; margin: 0; font-size: 13.5px; line-height: 1.45; text-align: left; }
+  body .h-unreported { margin-top: 22px; font-size: 16px; }
+  body .h-unreported b { font-size: 26px; }
+  body main.home .x-src { font-size: 11.5px; }
+}
+
+/* Programs on phones: kicker and title sit on the photo, shorter card */
+@media (max-width: 960px) {
+  body .h-prog-slide { display: grid; grid-template-columns: minmax(0, 1fr); }
+  body .h-prog-img { grid-area: 1 / 1; position: relative; }
+  body .h-prog-img::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11, 19, 41, 0) 30%, rgba(11, 19, 41, .55) 58%, rgba(11, 19, 41, .95) 100%); pointer-events: none; }
+  body .h-prog-img img { aspect-ratio: 4 / 3; }
+  body .h-prog-copy { display: contents; }
+  body .h-prog-title { grid-area: 1 / 1; align-self: end; position: relative; z-index: 1; padding: 0 18px 14px; pointer-events: none; }
+  body .h-prog-kicker { display: block; margin-bottom: 6px; font-size: 12px; text-shadow: 0 1px 6px rgba(0, 0, 0, .6); }
+  body main.home .h-prog-copy h3 { margin: 0; font-size: clamp(24px, 6.6vw, 30px); text-shadow: 0 2px 12px rgba(0, 0, 0, .5); }
+  body main.home .h-prog-copy p:not(.h-prog-act) { padding: 4px 18px 0; font-size: 15px; line-height: 1.5; }
+  body main.home .h-prog-copy .h-prog-act { margin: 0; padding: 14px 18px 20px; gap: 10px 18px; }
+  body .h-prog-act .btn { padding: 13px 20px; font-size: 13px; }
+  body .h-prog-link { font-size: 14px; }
+}
+
+/* Comparison photo on phones: heading back on the photo, line under it dropped */
+@media (max-width: 960px) {
+  body .h-compare-hero img { aspect-ratio: 16 / 11; object-position: 0% 50%; }
+  body .h-compare-hero::after { display: block; background: linear-gradient(180deg, rgba(11, 19, 41, 0) 34%, rgba(11, 19, 41, .7) 62%, rgba(11, 19, 41, .95) 100%); }
+  body .h-compare-over { position: absolute; padding: 0 18px 16px; }
+  body main.home .h-compare-over h2 { margin: 0; max-width: 18ch; font-size: clamp(22px, 6vw, 30px) !important; line-height: 1.12; }
+  body main.home .h-compare-over p { display: none; }
+}
+@media (max-width: 960px) {
+  body main.home .x-dial-c b { place-self: auto; grid-area: auto; }
+  body .h-compare-hero img { aspect-ratio: 3 / 2; object-position: 22% 50%; }
+}
